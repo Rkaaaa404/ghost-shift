@@ -34,42 +34,42 @@ Conventions for every task: pure TypeScript in `src/sim/` (no React, DOM, networ
     - Run `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`; all must pass.
     - _Requirements: 1.2, 10.6_
 
-- [ ] 2. PRNG and simulated clock
-  - [ ] 2.1 Implement `src/sim/errors.ts` and `src/sim/prng.ts`
+- [x] 2. PRNG and simulated clock
+  - [x] 2.1 Implement `src/sim/errors.ts` and `src/sim/prng.ts`
     - `SimError` class (invariant violations, always a bug).
     - mulberry32 with `Math.imul` and shifts only. Pure API: `nextUint32(state) → { value, state }`, `nextIntInRange(state, lo, hi)` using `value % (hi − lo + 1)`, `assertValidSeed` (integer in `[0, 2³² − 1]`, else `RangeError`).
     - _Requirements: 1.1_
-  - [ ] 2.2 Property test P1 in `src/sim/prng.pbt.test.ts`
+  - [x] 2.2 Property test P1 in `src/sim/prng.pbt.test.ts`
     - Same seed gives the same sequence; `nextIntInRange` stays within `[lo, hi]` for generated `lo ≤ hi`; invalid seeds throw `RangeError`.
     - _Requirements: 1.1_
-  - [ ] 2.3 Implement `src/sim/clock.ts` with an example test `src/sim/clock.test.ts`
+  - [x] 2.3 Implement `src/sim/clock.ts` with an example test `src/sim/clock.test.ts`
     - Export `SCAN_MS = 100`, `POLL_MS = 1000`, `WINDOW_START_WALL_S = 6600`, `msToT(ms)` (`Math.floor(ms / 1000)`), `hhmmss(t)`, `hhmm(t)` using `(6600 + t) mod 86400` (non-negative modulo).
     - Test: `hhmmss(370) = '015610'`, `hhmmss(380) = '015620'`, `hhmmss(605) = '020005'`, `hhmmss(−129000) = '140000'`, `hhmm(−28800) = '1750'`, `hhmm(−60) = '0149'`.
     - _Requirements: 1.4, 3.6_
 
-- [ ] 3. Modbus codec and server
-  - [ ] 3.1 Implement `src/sim/modbus/frames.ts` and `src/sim/modbus/errors.ts`
+- [x] 3. Modbus codec and server
+  - [x] 3.1 Implement `src/sim/modbus/frames.ts` and `src/sim/modbus/errors.ts`
     - Types `Fc03Request`, `Fc03Response`, `Fc03Exception`, `RegisterBlock`, `Result<T, E>`, `ModbusDecodeError`, `ModbusDecodeErrorCode`; class `ModbusEncodeError extends RangeError` with codes `NOT_UINT16 | NOT_UINT8 | BAD_QUANTITY | ADDRESS_OVERFLOW`.
     - _Requirements: 2.4, 2.6_
-  - [ ] 3.2 Implement encoding in `src/sim/modbus/codec.ts` with an example test `src/sim/modbus/codec.test.ts`
+  - [x] 3.2 Implement encoding in `src/sim/modbus/codec.ts` with an example test `src/sim/modbus/codec.test.ts`
     - `encodeRequest` (12 bytes), `encodeResponse` (9 + 2N), `encodeException` (9), `toHex`. MBAP layout: transaction ID, protocol ID `0x0000`, length (bytes that follow, including unit ID), unit ID. Values big-endian.
     - Invalid input throws `ModbusEncodeError`.
     - Test pins the exact bytes for the design's example (`00 01 00 00 00 06 01 03 00 00 00 05`), one response, and one exception (`0x83`, code `0x02`).
     - _Requirements: 2.1, 2.2, 2.4_
-  - [ ] 3.3 Implement decoding in `src/sim/modbus/codec.ts`
+  - [x] 3.3 Implement decoding in `src/sim/modbus/codec.ts`
     - `decodeRequest` and `decodeResponse` (the latter returns a response or an exception). They never throw on untrusted bytes; each failure returns `{ ok: false, error: { code, message, offset } }` using the eight codes in the design, with messages like `"MBAP length 6 but 4 bytes follow"`.
     - Add example cases to `codec.test.ts`: truncated header, bad protocol ID, wrong function code, quantity 0 and 126, byte count mismatch.
     - _Requirements: 2.5, 2.6_
-  - [ ] 3.4 Property test P3 in `src/sim/modbus/codec.pbt.test.ts`
+  - [x] 3.4 Property test P3 in `src/sim/modbus/codec.pbt.test.ts`
     - Generate valid requests, responses, and exceptions; encode then decode returns the original transaction ID, unit ID, address, quantity, values, and exception code.
     - _Requirements: 2.1, 2.2, 2.4, 2.5, 2.7_
-  - [ ] 3.5 Property test P4 in `src/sim/modbus/codec.pbt.test.ts`
+  - [x] 3.5 Property test P4 in `src/sim/modbus/codec.pbt.test.ts`
     - Mutate or truncate valid frames; the decoder returns `ok: false` with the expected code (length, protocol ID, function code, quantity, byte count mismatches) and never throws.
     - _Requirements: 2.6_
-  - [ ] 3.6 Implement `src/sim/modbus/server.ts` (`serveFc03`)
+  - [x] 3.6 Implement `src/sim/modbus/server.ts` (`serveFc03`)
     - `serveFc03(registers, request)`: wrong function → exception `0x01`; quantity outside 1–125 → `0x03`; `start + quantity − 1 > 4` → `0x02`; returns `null` when the MBAP header is unreadable or the unit ID is not 1. Otherwise returns an encoded response with the requested registers.
     - _Requirements: 2.3_
-  - [ ] 3.7 Property test P5 in `src/sim/modbus/server.pbt.test.ts`
+  - [x] 3.7 Property test P5 in `src/sim/modbus/server.pbt.test.ts`
     - Exception `0x02` exactly when `start + qty − 1 > 4` (for quantity 1–125); otherwise the response values equal `registers.slice(start, start + qty)`.
     - _Requirements: 2.3_
 
