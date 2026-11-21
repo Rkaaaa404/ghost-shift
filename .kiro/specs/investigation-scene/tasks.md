@@ -257,11 +257,11 @@ A task is done when its own tests pass and `npm run typecheck` and `npm run lint
     - _Requirements: 12.4_
 
 - [ ] 9. Scene entry and integration with `SceneSlot`
-  - [ ] 9.1 Switch `src/scene/model.ts` to the published `src/ui/scene-model.ts`
+  - [x] 9.1 Switch `src/scene/model.ts` to the published `src/ui/scene-model.ts`
     - Precondition: `src/ui/scene-model.ts` exists and exports `SceneFlags`, `SceneViewModel`, `SceneProps` and `deriveSceneViewModel` (`investigation-ui` task 11.1). If it does not, stop here, keep the local double, and report to the user.
     - Replace the double with `export type { SceneFlags, SceneViewModel, SceneProps } from '../ui/scene-model';`. If a published field name or type differs from the double, follow the published file (A2): update `mapping.ts`, `test-support/arbitraries.ts` and the affected tests, and update the design's "Consumed interface" block to match. Never edit `src/ui`.
     - _Requirements: 1.1, 2.1_
-  - [ ] 9.2 Create `src/scene/index.tsx`
+  - [x] 9.2 Create `src/scene/index.tsx`
     - `export { Scene } from './Scene';` only, with `Scene` typed `(props: SceneProps) => JSX.Element`. No default export.
     - _Requirements: 1.1_
   - [ ] 9.3 Check the integration with `SceneSlot` (no `src/ui` edits)
@@ -269,7 +269,7 @@ A task is done when its own tests pass and `npm run typecheck` and `npm run lint
     - Run `investigation-ui`'s `SceneSlot` tests and the full suite; P11 still passes with the real glob. The 2D Witness_Panel stays complete.
     - Check that the UI's 2D witness radios carry `data-gs-witness="<witness>"` (interpretation 4). If they do not, report it to the user as an open `investigation-ui` item; until it lands, the fallback leaves focus to the browser, which 11.5 allows only as a stopgap.
     - _Requirements: 1.2, 7.7, 11.5, 11.6_
-  - [ ] 9.4 Contract example test `src/scene/model-contract.test.ts`
+  - [x] 9.4 Contract example test `src/scene/model-contract.test.ts`
     - Uses the D16 test allowance: the default-seed ledger from `runCase('case-1', CASE_1_DEFAULT_SEED)` built once at file scope and the real `deriveSceneViewModel`. Through `toVisualParams`: beacon dark at 379 and lit at 380; lights on at 604 and off at 605; belt rate at 371 lower than at 370; clipboard blank at 339 and written at 340; phase `cold-open` → not selectable.
     - _Requirements: 2.1, 5.10_
   - [ ] 9.5 Build with the real scene chunk and inspect the chunk list
