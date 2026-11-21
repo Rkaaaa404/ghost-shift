@@ -199,61 +199,61 @@ A task is done when its own tests pass and `npm run typecheck` and `npm run lint
   - [x] 6.7 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 12.4_
 
-- [ ] 7. Witness_List overlay, selection and focus
-  - [ ] 7.1 Implement `src/scene/WitnessList.tsx` and render it from `Scene`
+- [x] 7. Witness_List overlay, selection and focus
+  - [x] 7.1 Implement `src/scene/WitnessList.tsx` and render it from `Scene`
     - `role="toolbar"`, `aria-label="Scene witnesses"`, `aria-orientation="horizontal"`; seven `<button type="button">` in `PART_ORDER`, labelled "<Model name>, <part label>", `aria-pressed` only on the selected witness, roving `tabindex` (selected witness, else the first); ArrowRight/ArrowDown and ArrowLeft/ArrowUp with wrap-around, Home and End, Enter and Space through the native `click`; keys handled only in the toolbar's `onKeyDown`. Activation calls `onSelectWitness` once and keeps focus on the button. Focus and blur report the focused witness to `Scene`; `data-hover` marks the hovered part's button.
     - `scene.css`: buttons at least 24×24 CSS px, `:focus-visible { outline: 2px solid var(--gs-focus, #6ad8ff); outline-offset: 2px }`, `data-hover` as underline plus a 1 px border.
     - Not rendered in the cold-open phase.
     - _Requirements: 1.4, 2.3, 7.3, 7.5, 7.7, 7.8_
-  - [ ] 7.2 Add hit proxies and pointer handlers in `CanvasContent.tsx`
+  - [x] 7.2 Add hit proxies and pointer handlers in `CanvasContent.tsx`
     - Handlers only on the seven proxies: `onClick` stops propagation and calls `onSelectWitness(selectTarget(params, w))` once when it is non-null; no `onPointerMissed`; `onPointerOver`/`onPointerOut` set `hovered`, set `gl.domElement.style.cursor` to `pointer` or `''`, and report the hovered witness to `Scene`. No proxies are mounted in the cold-open phase.
     - The root's `onMouseDown` calls `preventDefault()` so a canvas click does not blur the focused element.
     - _Requirements: 7.2, 7.4, 7.8, 15.4_
-  - [ ] 7.3 Wire the focus outline and selected marker
+  - [x] 7.3 Wire the focus outline and selected marker
     - The outline goes on `outlineTarget(focused, hovered)`'s hit box; the marker sits at `markerAt` of `selectedPart` and is hidden when null; both are separate shapes (box edges, near-white, versus an amber pyramid) and differ in shape and brightness. Hover, focus and selection changes invalidate a demand frame.
     - _Requirements: 5.7, 7.4_
-  - [ ] 7.4 Implement `src/scene/health/focus-fallback.ts`
+  - [x] 7.4 Implement `src/scene/health/focus-fallback.ts`
     - `moveFocusToWitnessPanel(witness)`: returns without a query unless `isWitness(witness)`; otherwise `document.querySelector('[data-gs-witness="<witness>"]')` and `focus()` if it is an `HTMLElement`; if nothing matches, focus is left to the browser (confirmed interpretation 4, replacing the label-text match).
     - _Requirements: 11.5_
-  - [ ] 7.5 DOM test `src/scene/WitnessList.test.ts` (`// @vitest-environment jsdom`)
+  - [x] 7.5 DOM test `src/scene/WitnessList.test.ts` (`// @vitest-environment jsdom`)
     - Seven buttons in order with "name, part" labels; one tab stop; arrows with wrap-around, Home and End; Enter and Space each call `onSelectWitness` exactly once with the right witness; `aria-pressed` only on the selected one; focus stays on the activated button; `data-hover` follows the hover prop; nothing rendered in the cold-open phase; no `keydown` listener added to `document` or `window` (spy).
     - 17.3 is Should, but this test runs here because it is the only automated check of Must 7.3, 7.5 and 7.8.
     - _Requirements: 1.4, 7.3, 7.5, 7.8, 17.3_
-  - [ ] 7.6 DOM test `src/scene/health/focus-fallback.test.ts` (`// @vitest-environment jsdom`)
+  - [x] 7.6 DOM test `src/scene/health/focus-fallback.test.ts` (`// @vitest-environment jsdom`)
     - An element with `data-gs-witness="belt"` receives focus for `'belt'`; with no match, `document.activeElement` is unchanged; a non-witness string makes no query (spy on `querySelector`).
     - _Requirements: 11.5_
-  - [ ] 7.7 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 7.7 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 12.4_
 
-- [ ] 8. Robustness: WebGL 2 check, context loss, error boundary, low-fps monitor, session-off
-  - [ ] 8.1 Implement `src/scene/health/session.ts` with example tests `src/scene/health/session.test.ts`
+- [x] 8. Robustness: WebGL 2 check, context loss, error boundary, low-fps monitor, session-off
+  - [x] 8.1 Implement `src/scene/health/session.ts` with example tests `src/scene/health/session.test.ts`
     - Module-level `sessionDisabled` flag with `isSessionDisabled()` and `disableForSession()` (S8). Tests use `vi.resetModules()` and a fresh dynamic import per case: false at first, true after `disableForSession()`, and it stays true.
     - _Requirements: 11.1, 11.2, 11.3, 11.4_
-  - [ ] 8.2 Implement `src/scene/health/webgl2.ts`
+  - [x] 8.2 Implement `src/scene/health/webgl2.ts`
     - `probeWebGL2()`: `getContext('webgl2', { failIfMajorPerformanceCaveat: true })` on a detached canvas inside `try/catch`, then `WEBGL_lose_context.loseContext()` to free it; result cached for the session. Returns false when the context is null or anything throws.
     - _Requirements: 11.1_
-  - [ ] 8.3 Implement `src/scene/health/fps-monitor.ts` with example tests `src/scene/health/fps-monitor.test.ts`
+  - [x] 8.3 Implement `src/scene/health/fps-monitor.ts` with example tests `src/scene/health/fps-monitor.test.ts`
     - `initFps()`, `stepFps(state, nowMs)`, `pauseFps(state)` returning `'ok' | 'measuring' | 'too-slow'`: ignore the first 2000 ms, count frames over 5000 ms, reset to warm-up on a gap > 250 ms or a pause, one verdict per mount, no measuring after `'ok'`.
     - Tests: 30 fps → `'ok'`; 20 fps → `'too-slow'`; a 300 ms gap resets; frames in the first 2000 ms are ignored; a pause resets.
     - _Requirements: 11.4_
-  - [ ] 8.4 Implement `src/scene/SceneBoundary.tsx` and `src/scene/health/dev-log.ts`
+  - [x] 8.4 Implement `src/scene/SceneBoundary.tsx` and `src/scene/health/dev-log.ts`
     - `SceneBoundary`: class error boundary whose `componentDidCatch` calls `onFail('render-error')` and which renders an empty fragment after an error.
     - `devLog(reason)`: logs the reason code only, and only when `import.meta.env.DEV`; never Model contents.
     - _Requirements: 11.3, 11.7_
-  - [ ] 8.5 Add the context-loss listener and fps feeding in `CanvasContent.tsx`
+  - [x] 8.5 Add the context-loss listener and fps feeding in `CanvasContent.tsx`
     - A `webglcontextlost` listener on `gl.domElement` (added in an effect, removed in its cleanup) calls `onFail('context-lost')`, unless the `unmounting` ref from `Scene` is set (r3f's own release on unmount).
     - The frame callback feeds `stepFps` only while the frame loop is `'always'` and the scene is visible; switching away calls `pauseFps`; `'too-slow'` calls `onFail('too-slow')`.
     - _Requirements: 11.2, 11.4_
-  - [ ] 8.6 Complete the robustness paths in `Scene.tsx`
+  - [x] 8.6 Complete the robustness paths in `Scene.tsx`
     - Render an empty fragment when `isSessionDisabled()`; render no canvas when `probeWebGL2()` is false (disabling the session); `SceneBoundary` around `<Canvas>`; set the `unmounting` ref first in the effect cleanup.
     - `failOnce(reason)`: `disableForSession()`; if `document.activeElement` is inside the Witness_List, `moveFocusToWitnessPanel(model.selectedWitness)`; set `failed`, which renders an empty fragment and unmounts the canvas; `devLog(reason)`. No message, dialog or notice. Runs once per mount.
     - _Requirements: 1.4, 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7_
-  - [ ] 8.7 DOM test `src/scene/Scene.test.ts` (`// @vitest-environment jsdom`)
+  - [x] 8.7 DOM test `src/scene/Scene.test.ts` (`// @vitest-environment jsdom`)
     - With `vi.mock('./health/webgl2')` returning false: nothing is rendered, no `canvas` element exists, `onSelectWitness` is never called, and the session is disabled.
     - With the probe returning true and `vi.mock('@react-three/fiber')` replacing `Canvas` with a plain `div` (and `vi.mock('./CanvasContent')`): the canvas wrapper has `aria-hidden="true"`; the Witness_List is present in the investigation phase and absent in the cold-open phase; mounting does not change `document.activeElement`; no `keydown` listener is added to `document` or `window`.
     - Failure: a mocked `CanvasContent` that throws makes `SceneBoundary` call `failOnce`; the scene renders nothing afterwards and on a later mount; if focus was in the Witness_List it moves to the `[data-gs-witness]` element of the selected witness; sibling DOM outside the scene is untouched. Each case uses `vi.resetModules()` so session state does not leak.
     - _Requirements: 1.4, 7.6, 7.8, 11.1, 11.3, 11.5_
-  - [ ] 8.8 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 8.8 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 12.4_
 
 - [ ] 9. Scene entry and integration with `SceneSlot`

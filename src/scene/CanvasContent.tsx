@@ -1,4 +1,4 @@
-import { useFrame, useThree } from '@react-three/fiber';
+﻿import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { useEffect, useRef, useState } from 'react';
 import type { JSX, MutableRefObject } from 'react';
 import type { PerspectiveCamera } from 'three';
@@ -10,7 +10,16 @@ import {
 } from './animator';
 import { frameloopFor } from './health/frameloop';
 import type { FailReason } from './health/fail-reason';
+import {
+  initFps,
+  pauseFps,
+  stepFps,
+  type FpsState,
+} from './health/fps-monitor';
 import type { LatestModel } from './latest';
+import type { Witness } from './model';
+import { PART_ORDER } from './witness-parts';
+import { selectTarget } from './picking';
 import { makeRenderTarget } from './materials/upscale';
 import {
   applyFrame,
@@ -25,6 +34,14 @@ export interface CanvasContentProps {
   /** Tab visible and scene on screen (`useVisible`). */
   visible: boolean;
   onFail: (reason: FailReason) => void;
+  /** Set by Scene first thing on unmount: r3f's own context release is not a failure. */
+  unmounting: MutableRefObject<boolean>;
+  /** Whose outline to draw (focus wins over hover); written by Scene, read each frame. */
+  interaction: MutableRefObject<{ outline: Witness | null }>;
+  /** Hit proxies are mounted only in the investigation phase (7.8). */
+  proxiesActive: boolean;
+  onSelectWitness: (witness: Witness) => void;
+  onHover: (witness: Witness | null) => void;
 }
 
 /** Inside `<Canvas>`: resources, the priority-1 frame callback, resize and frame-loop control. */
@@ -32,21 +49,29 @@ export function CanvasContent({
   latest,
   visible,
   onFail,
+  unmounting,
+  interaction,
+  proxiesActive,
+  onSelectWitness,
+  onHover,
 }: CanvasContentProps): JSX.Element {
   const [res] = useState(() => buildSceneResources(makeRenderTarget));
   const scene = useThree((s) => s.scene);
   const size = useThree((s) => s.size);
   const invalidate = useThree((s) => s.invalidate);
   const setFrameloop = useThree((s) => s.setFrameloop);
+  const gl = useThree((s) => s.gl);
 
   const animator = useRef<AnimatorState>(createAnimator());
   const appliedSeq = useRef<number | null>(null);
   const busyRef = useRef(false);
   const visibleRef = useRef(visible);
   const failedRef = useRef(false);
-  const wake = useRef<{ at: number; timer: ReturnType<typeof setTimeout> } | null>(
-    null,
-  );
+  const fps = useRef<FpsState>(initFps());
+  const wake = useRef<{
+    at: number;
+    timer: ReturnType<typeof setTimeout>;
+  } | null>(null);
 
   // Fog and clear colour are constant for the scene's lifetime.
   useEffect(() => {
@@ -64,12 +89,22 @@ export function CanvasContent({
       const now = performance.now();
       const cur = latest.current;
       if (appliedSeq.current !== cur.seq) {
-        animator.current = onModel(animator.current, cur.params, cur.cursor, now);
+        animator.current = onModel(
+          animator.current,
+          cur.params,
+          cur.cursor,
+          now,
+        );
         appliedSeq.current = cur.seq;
       }
       const step = stepAnimator(animator.current, cur.params, now);
       animator.current = step.state;
-      applyFrame(res, step.frame, state.camera as PerspectiveCamera);
+      applyFrame(
+        res,
+        step.frame,
+        state.camera as PerspectiveCamera,
+        interaction.current.outline,
+      );
 
       state.gl.setRenderTarget(res.target);
       state.gl.render(state.scene, state.camera);
@@ -77,6 +112,20 @@ export function CanvasContent({
       state.gl.render(res.post.scene, res.post.camera);
 
       busyRef.current = step.frame.busy;
+
+      // Frame-rate check: only while frames run continuously and the scene is on screen (11.4).
+      if (state.frameloop === 'always' && visibleRef.current) {
+        const f = stepFps(fps.current, now);
+        fps.current = f.state;
+        if (f.result === 'too-slow') {
+          failedRef.current = true;
+          queueMicrotask(() => {
+            onFail('too-slow');
+          });
+        }
+      } else {
+        fps.current = pauseFps(fps.current);
+      }
       const next = frameloopFor({
         visible: visibleRef.current,
         animating: cur.params.animating,
@@ -110,6 +159,20 @@ export function CanvasContent({
     }
   }, 1);
 
+  // A lost WebGL context gives the scene up for the session (11.2).
+  useEffect(() => {
+    const el = gl.domElement;
+    const onLost = (): void => {
+      if (unmounting.current) return;
+      failedRef.current = true;
+      onFail('context-lost');
+    };
+    el.addEventListener('webglcontextlost', onLost);
+    return () => {
+      el.removeEventListener('webglcontextlost', onLost);
+    };
+  }, [gl, onFail, unmounting]);
+
   // Resize: the render target and the size uniforms change in place, then one frame.
   useEffect(() => {
     resizeResources(res, size.width, size.height);
@@ -139,5 +202,41 @@ export function CanvasContent({
     [res],
   );
 
-  return <primitive object={res.root} />;
+  const setCursor = (value: string): void => {
+    gl.domElement.style.cursor = value;
+  };
+  // Leaving the investigation phase or unmounting must not leave a pointer cursor behind.
+  useEffect(
+    () => () => {
+      gl.domElement.style.cursor = '';
+    },
+    [gl, proxiesActive],
+  );
+
+  return (
+    <>
+      <primitive object={res.root} />
+      {proxiesActive &&
+        PART_ORDER.map((w) => (
+          <primitive
+            key={w}
+            object={res.proxies[w]}
+            onClick={(e: ThreeEvent<MouseEvent>) => {
+              e.stopPropagation();
+              const target = selectTarget(latest.current.params, w);
+              if (target !== null) onSelectWitness(target);
+            }}
+            onPointerOver={(e: ThreeEvent<PointerEvent>) => {
+              e.stopPropagation();
+              setCursor('pointer');
+              onHover(w);
+            }}
+            onPointerOut={() => {
+              setCursor('');
+              onHover(null);
+            }}
+          />
+        ))}
+    </>
+  );
 }

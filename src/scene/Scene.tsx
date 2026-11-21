@@ -1,61 +1,136 @@
-import { Canvas } from '@react-three/fiber';
+﻿import { Canvas } from '@react-three/fiber';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
 import { CanvasContent } from './CanvasContent';
+import { devLog } from './health/dev-log';
+import type { FailReason } from './health/fail-reason';
+import { moveFocusToWitnessPanel } from './health/focus-fallback';
+import { disableForSession, isSessionDisabled } from './health/session';
 import { useVisible } from './health/use-visible';
+import { probeWebGL2 } from './health/webgl2';
 import { makeLatest, type LatestModel } from './latest';
-import type { SceneProps } from './model';
+import type { SceneProps, Witness } from './model';
+import { outlineTarget } from './picking';
+import { SceneBoundary } from './SceneBoundary';
+import { WitnessList } from './WitnessList';
 import './scene.css';
 
 /**
  * The scene: a low-resolution PSX render of Line 3 driven only by the Model.
  * Model updates write into a ref and invalidate one frame; the r3f tree does not re-render (S11).
  */
-export function Scene({ model }: SceneProps): JSX.Element {
+export function Scene({ model, onSelectWitness }: SceneProps): JSX.Element {
   const rootRef = useRef<HTMLDivElement>(null);
   const [latest] = useState<{ current: LatestModel }>(() => ({
     current: makeLatest(model, 0),
   }));
+  const interaction = useRef<{ outline: Witness | null }>({ outline: null });
   const invalidateRef = useRef<(() => void) | null>(null);
   const visible = useVisible(rootRef);
   const [failed, setFailed] = useState(false);
+  const unmounting = useRef(false);
+  const failedOnce = useRef(false);
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const modelRef = useRef(model);
+  modelRef.current = model;
+  // Checked once per mount: the answer is cached, and a mid-life change would remount the canvas.
+  const [canRender] = useState(() => {
+    if (isSessionDisabled()) return false;
+    if (!probeWebGL2()) {
+      disableForSession();
+      return false;
+    }
+    return true;
+  });
+  const [focused, setFocused] = useState<Witness | null>(null);
+  const [hovered, setHovered] = useState<Witness | null>(null);
 
   useEffect(() => {
     latest.current = makeLatest(model, latest.current.seq + 1);
     invalidateRef.current?.();
   }, [model, latest]);
 
-  const onFail = useCallback(() => {
+  // Focus and hover changes redraw one demand frame (7.4).
+  const investigation = model.phase === 'investigation';
+  useEffect(() => {
+    interaction.current.outline = investigation
+      ? outlineTarget(focused, hovered)
+      : null;
+    invalidateRef.current?.();
+  }, [focused, hovered, investigation]);
+  // Proxies unmount in the cold open without a pointer-out event.
+  useEffect(() => {
+    if (!investigation) setHovered(null);
+  }, [investigation]);
+
+  // Set first on unmount so r3f's own context release is not read as a failure.
+  useEffect(
+    () => () => {
+      unmounting.current = true;
+    },
+    [],
+  );
+
+  const failOnce = useCallback((reason: FailReason) => {
+    if (failedOnce.current || unmounting.current) return;
+    failedOnce.current = true;
+    disableForSession();
+    const toolbar = toolbarRef.current;
+    if (toolbar !== null && toolbar.contains(document.activeElement)) {
+      moveFocusToWitnessPanel(modelRef.current.selectedWitness);
+    }
     setFailed(true);
+    devLog(reason);
   }, []);
 
-  if (failed) return <></>;
+  if (!canRender || failed) return <></>;
 
   return (
     <div ref={rootRef} className="gs-scene">
-      <div className="gs-scene-canvas" aria-hidden="true">
-        <Canvas
-          flat
-          dpr={[1, 2]}
-          frameloop="demand"
-          gl={{
-            antialias: false,
-            alpha: false,
-            stencil: false,
-            powerPreference: 'default',
-            failIfMajorPerformanceCaveat: true,
-          }}
-          onCreated={(state) => {
-            invalidateRef.current = state.invalidate;
-          }}
-        >
-          <CanvasContent
-            latest={latest}
-            visible={visible}
-            onFail={onFail}
-          />
-        </Canvas>
+      <div
+        className="gs-scene-canvas"
+        aria-hidden="true"
+        onMouseDown={(e) => {
+          // A canvas click must not blur the focused element (15.4).
+          e.preventDefault();
+        }}
+      >
+        <SceneBoundary onFail={failOnce}>
+          <Canvas
+            flat
+            dpr={[1, 2]}
+            frameloop="demand"
+            gl={{
+              antialias: false,
+              alpha: false,
+              stencil: false,
+              powerPreference: 'default',
+              failIfMajorPerformanceCaveat: true,
+            }}
+            onCreated={(state) => {
+              invalidateRef.current = state.invalidate;
+            }}
+          >
+            <CanvasContent
+              latest={latest}
+              visible={visible}
+              onFail={failOnce}
+              unmounting={unmounting}
+              interaction={interaction}
+              proxiesActive={investigation}
+              onSelectWitness={onSelectWitness}
+              onHover={setHovered}
+            />
+          </Canvas>
+        </SceneBoundary>
       </div>
+      <WitnessList
+        model={model}
+        hovered={hovered}
+        onSelectWitness={onSelectWitness}
+        onFocusChange={setFocused}
+        toolbarRef={toolbarRef}
+      />
     </div>
   );
 }
