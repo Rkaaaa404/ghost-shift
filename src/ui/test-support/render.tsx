@@ -32,6 +32,8 @@ export interface RenderAppOptions {
   preferences?: PreferenceStore;
   /** Replaces the injected loader, for example to reject or to never settle. */
   loadCase?: () => Promise<CaseData>;
+  /** Test scene module loader; production code never passes one. */
+  sceneLoader?: () => Promise<unknown>;
 }
 
 export function memoryPreferences(
@@ -69,6 +71,9 @@ export function renderApp(options: RenderAppOptions = {}) {
         Promise.reject(new Error('fetch is not available in tests')),
       ) as unknown as typeof fetch),
     preferences: options.preferences ?? memoryPreferences(),
+    ...(options.sceneLoader === undefined
+      ? {}
+      : { sceneLoader: options.sceneLoader }),
   };
   const user = userEvent.setup();
   const utils = render(<App deps={deps} />);

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import type { ReactNode } from 'react';
 import { useReducedMotion } from '../a11y/use-reduced-motion';
 import { SimulatedLabel } from '../components/SimulatedLabel';
 import { copy } from '../copy';
@@ -10,8 +11,11 @@ import { copy } from '../copy';
  */
 export function ColdOpen({
   onOpen,
+  scene = null,
 }: {
   onOpen: () => void;
+  /** Optional scene slot; this component reads nothing from it. */
+  scene?: ReactNode;
 }): React.JSX.Element {
   const reducedMotion = useReducedMotion();
   const button = useRef<HTMLButtonElement>(null);
@@ -46,6 +50,7 @@ export function ColdOpen({
         />
         <span>{copy.coldOpen.alarm}</span>
       </div>
+      {scene}
       <p className="gs-cold-open-line">{copy.coldOpen.stopped}</p>
       <h1>{copy.coldOpen.title}</h1>
       <SimulatedLabel />

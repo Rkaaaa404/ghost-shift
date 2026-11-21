@@ -309,43 +309,43 @@ Conventions for every task: this spec owns `src/ui/**`, `src/main.tsx`, `index.h
   - [x] 10.9 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 19.4_
 
-- [ ] 11. Scene view model and SceneSlot
-  - [ ] 11.1 Implement `src/ui/scene-model.ts` with example tests `src/ui/scene-model.test.ts` (Node)
+- [x] 11. Scene view model and SceneSlot
+  - [x] 11.1 Implement `src/ui/scene-model.ts` with example tests `src/ui/scene-model.test.ts` (Node)
     - `SceneFlags`, `SceneViewModel`, `SceneProps`, `deriveSceneViewModel` exactly as in the design: reads only `ledger.visibleAt(cursor)`, returns no IDs or summaries, imports only types from `src/sim` and `WITNESSES`, `WITNESS_NAMES`, `wallClock` from the engine barrel; no React, DOM or network.
     - Test (16.6): `beaconOn` false at 379 and true at 380; `lightsOn` true at 604 and false at 605; SPD < 1150 at 371; The Night Watch silent at 339 and not at 340; the serialized model contains no `EV-` string.
     - _Requirements: 16.1, 16.2, 16.3, 16.4, 16.6_
-  - [ ] 11.2 Property test P17 in `src/ui/scene-model.pbt.test.ts`
+  - [x] 11.2 Property test P17 in `src/ui/scene-model.pbt.test.ts`
     - Scene no-future: for generated seeds and cursors, `deriveSceneViewModel(ledger, c, flags)` deep-equals the result on `truncated(c)`, failing seed printed. **25** runs, each with 1–8 cursors on one seed (at most 25 `runCase` calls), timeout **180 s**.
     - _Requirements: 16.4, 16.5_
-  - [ ] 11.3 Implement `src/ui/panels/SceneSlot.tsx` and wire it into `InvestigationLayer` and `ColdOpen`
+  - [x] 11.3 Implement `src/ui/panels/SceneSlot.tsx` and wire it into `InvestigationLayer` and `ColdOpen`
     - Add `data-gs-witness="<witness>"` to each witness radio in the Witness_Panel, so the scene's fallback can return focus to the matching 2D control (investigation-scene design, Interpretations item 4).
     - Default loader from `import.meta.glob('../scene/index.tsx')` (empty until the scene spec adds the file); a test-only `loader` prop; `React.lazy` around the module's named `Scene`, inside `Suspense` (fallback null) and an error boundary rendering null; renders null unless a loader exists and `canvas.getContext('webgl2')` succeeds (checked once). `InvestigationLayer` computes the model only when a loader exists.
     - Scene callback: `onSelectWitness(w)` dispatches `witnessSelected` and calls `ask({ intent: 'observe' }, w)` without moving focus; a no-op on the cold open. On the cold open, `SceneSlot` renders with phase `cold-open` only if the ledger was ready the first time the screen rendered (latched); `ColdOpen` itself reads no ledger data.
     - No scene is rendered in this spec, and nothing in the 2D layer depends on it.
     - _Requirements: 16.7, 16.8_
-  - [ ] 11.4 Example tests in `src/ui/panels/SceneSlot.test.tsx`
+  - [x] 11.4 Example tests in `src/ui/panels/SceneSlot.test.tsx`
     - Null without a loader (the production glob in this repo); null with a loader but no WebGL 2 context (jsdom); with a stubbed `webgl2` context and a loader returning a test `Scene`, the component receives the model and `onSelectWitness`; a rejecting loader renders null and the rest of the layer works; `onSelectWitness('belt')` selects The Belt, asks `observe`, and leaves focus where it was; the cold-open latch (ledger loaded later → no scene on the cold open).
     - _Requirements: 16.7, 16.8_
-  - [ ] 11.5 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 11.5 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 19.4_
 
-- [ ] 12. Full-DOM no-future properties and the keyboard-only solve
-  - [ ] 12.1 Implement `src/ui/test-support/dom-tokens.ts` with an example test `src/ui/test-support/dom-tokens.test.ts`
+- [x] 12. Full-DOM no-future properties and the keyboard-only solve
+  - [x] 12.1 Implement `src/ui/test-support/dom-tokens.ts` with an example test `src/ui/test-support/dom-tokens.test.ts`
     - Collects every text node and attribute value (including `aria-*`, `title`, SVG coordinates and `data-*`); extracts evidence IDs and the tokens `\d{2}:\d{2}:\d{2}` and `\d+(\.\d+)?`; `STATIC_TOKENS` from every `copy.ts` constant, the axis tick labels, the window bounds and `wallClock(c)`; `futureOnlyTokens(dom, ledger, c)` per the design, skipping `[data-player-time]` text for time tokens only (still scanned for IDs and values).
     - Test: a hand-built DOM with a future ID, a future-only value, a static token and a `data-player-time` time gives exactly the expected findings.
     - _Requirements: 20.1, 20.4_
-  - [ ] 12.2 Property test P18 in `src/ui/InvestigationLayer.nofuture.pbt.test.tsx`
+  - [x] 12.2 Property test P18 in `src/ui/InvestigationLayer.nofuture.pbt.test.tsx`
     - Truncation equivalence: for a cursor c and a UI state reachable at c (pins including Hidden_Pins, a selected witness, questions asked at c through Local_Narrate), the Investigation_Layer DOM rendered with the full default ledger equals the DOM rendered with `truncated(c)`. The cold open is not covered (3.8).
     - The file holds only P18 and P19 and builds the ledger once at file scope. **15** generated runs plus the 15 `BOUNDARY_CURSORS` as explicit examples; timeout **180 s** per test.
     - _Requirements: 3.8, 20.1, 20.2, 20.3, 20.5_
-  - [ ] 12.3 Property test P19 in `src/ui/InvestigationLayer.nofuture.pbt.test.tsx`
+  - [x] 12.3 Property test P19 in `src/ui/InvestigationLayer.nofuture.pbt.test.tsx`
     - DOM no-future: after generated action sequences (scrub, pin, unpin, ask, accuse, Reveal), the DOM at the resulting c contains no ID of an entry with t > c and no Future-only token (`dom-tokens.ts`), failing seed printed. **15** runs, timeout **180 s**.
     - _Requirements: 20.1, 20.4, 20.5_
-  - [ ] 12.4 End-to-end keyboard-only solve `src/ui/case-1.solve.scenario.test.tsx`
+  - [x] 12.4 End-to-end keyboard-only solve `src/ui/case-1.solve.scenario.test.tsx`
     - Real default ledger and committed cache through the injected `loadCase`; Séance offline stored as `on`; a `fetch` stub that throws and fails the test if called. Only `userEvent.keyboard` and `userEvent.tab`, with a `tabTo(name)` helper (Tab until the focused element has that accessible name, at most 300 presses).
     - Steps from the design: Enter on the cold open; choose "Motor overheated", Accuse, see "CONTRADICTED"; Scrubber Page Down ×5 and Right ×10 to 370, pin `EV-SPD-015610` from the SPD Readout; Right, pin `EV-SPD-015611`; Right ×9, pin `EV-STS-015620-B1` in the Alarm_Log; select The Belt, press "What do you see now?", read the testimony; choose "Conveyor jammed", Accuse, see "SUPPORTED"; find the step labels "The belt still runs at normal speed", "The belt slows: the jam begins", "The drive strains; the torque warning latches and is never acknowledged". No scene is present. Timeout **120 s**.
     - _Requirements: 14.12, 16.7, 18.1, 22.3, 22.4_
-  - [ ] 12.5 Checkpoint: run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run test:scenario`; all pass
+  - [x] 12.5 Checkpoint: run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run test:scenario`; all pass
     - `test:scenario` now runs the sim and engine scenario tests plus the new solve.
     - _Requirements: 19.4, 22.3_
 

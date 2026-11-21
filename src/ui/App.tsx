@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { AppDeps } from './app-deps';
 import { LoadingScreen } from './screens/LoadingScreen';
+import { useReducedMotion } from './a11y/use-reduced-motion';
+import { ColdOpenScene } from './panels/SceneSlot';
 import { ColdOpen } from './screens/ColdOpen';
 import { InvestigationLayer } from './screens/InvestigationLayer';
 import { CaseDataContext, DispatchContext } from './state/context';
@@ -50,13 +52,25 @@ export function App({ deps }: { deps: AppDeps }): React.JSX.Element {
     setAttempt((n) => n + 1);
   }, []);
 
+  const reducedMotion = useReducedMotion();
   const phase = phaseOf(state);
   const load = state.load;
 
   return (
     <DispatchContext.Provider value={dispatch}>
       <style>{tokensToCss()}</style>
-      {phase === 'cold-open' ? <ColdOpen onOpen={onOpen} /> : null}
+      {phase === 'cold-open' ? (
+        <ColdOpen
+          onOpen={onOpen}
+          scene={
+            <ColdOpenScene
+              data={state.load.status === 'ready' ? state.load.data : null}
+              reducedMotion={reducedMotion}
+              loader={deps.sceneLoader}
+            />
+          }
+        />
+      ) : null}
       {phase === 'loading' || phase === 'load-error' ? (
         <LoadingScreen
           status={phase === 'loading' ? 'loading' : 'error'}
@@ -65,7 +79,12 @@ export function App({ deps }: { deps: AppDeps }): React.JSX.Element {
       ) : null}
       {phase === 'investigation' && load.status === 'ready' ? (
         <CaseDataContext.Provider value={load.data}>
-          <InvestigationLayer state={state} data={load.data} ask={ask} />
+          <InvestigationLayer
+            state={state}
+            data={load.data}
+            ask={ask}
+            sceneLoader={deps.sceneLoader}
+          />
         </CaseDataContext.Provider>
       ) : null}
     </DispatchContext.Provider>

@@ -1,3 +1,4 @@
+import type { EvidenceEntry } from '../../sim';
 import type { LedgerIndex } from '../data/ledger-index';
 
 /** Bit 1 of the status word: the torque warning, latched until acknowledged. */
@@ -28,11 +29,49 @@ export function statusWordAt(
       changed = { id: row.id, raw: row.raw };
     }
   }
-  if (changed !== undefined) return changed;
   const sample = index.sampleAt('STS', cursor);
-  return sample === undefined ? undefined : { id: sample.id, raw: sample.raw };
+  return pickStatusWord(
+    changed,
+    sample === undefined ? undefined : { id: sample.id, raw: sample.raw },
+  );
 }
 
+/**
+ * The same rule over a ledger slice (entries with t <= cursor, sorted by t),
+ * for code that has no LedgerIndex, such as the scene model.
+ */
+export function statusWordFromEntries(
+  visible: readonly EvidenceEntry[],
+  cursor: number,
+): StatusWord | undefined {
+  let changed: StatusWord | undefined;
+  let sample: StatusWord | undefined;
+  for (let i = visible.length - 1; i >= 0; i -= 1) {
+    const e = visible[i];
+    if (e === undefined) continue;
+    if (e.t < cursor && sample !== undefined) break;
+    if (e.t === cursor && e.kind === 'status-change' && changed === undefined) {
+      // The last change at exactly t is the word after all changes at t.
+      changed = { id: e.id, raw: e.raw };
+    } else if (
+      e.kind === 'sample' &&
+      e.code === 'STS' &&
+      sample === undefined
+    ) {
+      sample = { id: e.id, raw: e.raw };
+    }
+    if (changed !== undefined && sample !== undefined) break;
+  }
+  return pickStatusWord(changed, sample);
+}
+
+/** A status-change entry at exactly the cursor wins over the poll sample. */
+function pickStatusWord(
+  changedAtCursor: StatusWord | undefined,
+  sample: StatusWord | undefined,
+): StatusWord | undefined {
+  return changedAtCursor ?? sample;
+}
 /** True while the torque-warning bit is set at the cursor. */
 export function torqueLatched(index: LedgerIndex, cursor: number): boolean {
   const word = statusWordAt(index, cursor);

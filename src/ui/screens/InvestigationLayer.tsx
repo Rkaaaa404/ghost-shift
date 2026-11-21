@@ -1,12 +1,16 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { LiveRegions } from '../a11y/LiveRegions';
+import { useReducedMotion } from '../a11y/use-reduced-motion';
 import { Panel } from '../components/Panel';
 import { PanelBoundary } from '../components/PanelBoundary';
 import { SimulatedLabel } from '../components/SimulatedLabel';
 import { MAX_PINS } from '../constants';
 import { copy } from '../copy';
 import type { CaseData } from '../data/load-case';
-import { PinStateContext } from '../state/context';
+import { PinStateContext, useDispatch } from '../state/context';
+import { deriveSceneViewModel } from '../scene-model';
+import { DEFAULT_SCENE_LOADER, SceneSlot } from '../panels/SceneSlot';
+import type { SceneLoader } from '../panels/SceneSlot';
 import type { PinState } from '../state/context';
 import { EventList } from '../panels/EventList';
 import { Scrubber } from '../panels/Scrubber';
@@ -25,6 +29,7 @@ import { WitnessPanel } from '../panels/WitnessPanel';
 import { StatusPanel } from '../panels/StatusPanel';
 import { VerdictPanel } from '../panels/VerdictPanel';
 import { WireTapPanel } from '../panels/WireTapPanel';
+import type { Witness } from '../../sim';
 import type { Ask } from '../narration/use-questions';
 import { hiddenPinCount, visiblePins } from '../state/selectors';
 import type { UiState } from '../state/state';
@@ -33,6 +38,8 @@ interface InvestigationLayerProps {
   state: UiState;
   data: CaseData;
   ask: Ask;
+  /** Test-only scene loader; production code leaves it unset. */
+  sceneLoader?: SceneLoader;
 }
 
 /**
@@ -43,6 +50,7 @@ export function InvestigationLayer({
   state,
   data,
   ask,
+  sceneLoader = DEFAULT_SCENE_LOADER,
 }: InvestigationLayerProps): React.JSX.Element {
   const slider = useRef<HTMLDivElement>(null);
   const boardHeading = useRef<HTMLHeadingElement>(null);
@@ -53,6 +61,35 @@ export function InvestigationLayer({
   useEffect(() => {
     slider.current?.focus();
   }, []);
+
+  const dispatch = useDispatch();
+  const reducedMotion = useReducedMotion();
+  // The model is derived only when a scene could attach (16.7).
+  const sceneModel = useMemo(
+    () =>
+      sceneLoader === undefined
+        ? undefined
+        : deriveSceneViewModel(data.ledger, state.cursor, {
+            phase: 'investigation',
+            reducedMotion,
+            selectedWitness: state.selectedWitness,
+          }),
+    [
+      sceneLoader,
+      data.ledger,
+      state.cursor,
+      state.selectedWitness,
+      reducedMotion,
+    ],
+  );
+  // Same handler as a Witness_List choice, and it moves no focus (16.7, 18.4).
+  const onSelectWitness = useCallback(
+    (witness: Witness) => {
+      dispatch({ type: 'witnessSelected', witness });
+      ask({ intent: 'observe' }, witness);
+    },
+    [dispatch, ask],
+  );
 
   const pins = useMemo(
     () => visiblePins(state, data.index),
@@ -76,6 +113,11 @@ export function InvestigationLayer({
           />
         </header>
         <main className="gs-main">
+          <SceneSlot
+            model={sceneModel}
+            onSelectWitness={onSelectWitness}
+            loader={sceneLoader}
+          />
           <div className="gs-top">
             <PanelBoundary heading={copy.h.timeline}>
               <Panel heading={copy.h.timeline}>

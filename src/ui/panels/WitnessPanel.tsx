@@ -36,6 +36,7 @@ export const WitnessPanel = memo(function WitnessPanel({
         value: w,
         label: WITNESS_NAMES[w],
         description: copy.source[w],
+        data: { 'data-gs-witness': w },
       })),
     [],
   );

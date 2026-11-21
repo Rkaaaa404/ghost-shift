@@ -103,14 +103,12 @@ const scriptArb = (n: Narration): fc.Arbitrary<FetchScript> =>
       weight: 3,
       arbitrary: fc
         .constantFrom('live', 'cache', 'template')
-        .map(
-          (source): FetchScript => ({
-            kind: 'reply',
-            status: 200,
-            headers: { 'Content-Type': 'application/json' },
-            body: n.kind === 'testimony' ? { ...n, source } : { ...n },
-          }),
-        ),
+        .map((source): FetchScript => ({
+          kind: 'reply',
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+          body: n.kind === 'testimony' ? { ...n, source } : { ...n },
+        })),
     },
     {
       weight: 6,

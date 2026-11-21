@@ -705,3 +705,7 @@ a,
   color: var(--gs-amber);
   font-weight: 700;
 }
+
+.gs-scene {
+  grid-column: 1 / -1;
+}
