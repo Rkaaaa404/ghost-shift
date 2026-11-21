@@ -46,7 +46,7 @@ export interface SceneProps { model: SceneViewModel; onSelectWitness(witness: Wi
 | `project_vertex` chunk | Ends with `gl_Position = projectionMatrix * mvPosition;`, so code appended after `#include <project_vertex>` sees the clip-space position. | https://raw.githubusercontent.com/mrdoob/three.js/dev/src/renderers/shaders/ShaderChunk/project_vertex.glsl.js |
 | PSX reference (MIT) | Vertex snap after projection: `ndc.xy = floor(ndc.xy * grid + 0.5) / grid` with `grid = res * 0.5`, injected after `#include <project_vertex>` on Basic/Lambert/Phong/Standard; dither and colour reduction happen after conversion to display values; scene rendered to a ~320×240 target and upscaled nearest. | https://raw.githubusercontent.com/lferreira457/threejs-psx-shader/main/src/PSXMaterial.js, https://github.com/lferreira457/threejs-psx-shader |
 | Context loss in r3f | No built-in recovery. The community pattern is a `webglcontextlost` listener on `gl.domElement`. r3f's own unmount releases the renderer after the React tree is removed. | https://github.com/pmndrs/react-three-fiber/discussions/723, https://raw.githubusercontent.com/pmndrs/react-three-fiber/v9.8.2/packages/fiber/src/core/root.tsx (`unmountComponentAtNode`, `releaseRenderer`) |
-| Versions | three r187 is Latest (Oct 30); `@types/three` r187 is Latest (Oct 30); `@react-three/fiber` v9.8.2 tag peers: `react` and `react-dom` `>=19 <19.4`, `three >=0.156`. The `package.json` at that tag still reads `"version": "9.8.1"`, so confirm the published patch with `npm view` at install. | https://github.com/mrdoob/three.js/releases, https://github.com/three-types/three-ts-types/releases, https://raw.githubusercontent.com/pmndrs/react-three-fiber/v9.8.2/packages/fiber/package.json |
+| Versions | three r187 is Latest (Oct 30); `@types/three` r187 is Latest (Oct 30); `@react-three/fiber` v9.8.2 tag peers: `react` and `react-dom` `>=19 <19.4`, `three >=0.156`. The `package.json` at that tag still reads `"version": "9.8.1"`, and `npm view` at install (2026-11-22) confirmed `three` 0.187.0, `@types/three` 0.187.0 and `@react-three/fiber` 9.8.2 (peers `react` and `react-dom` `>=19 <19.4`, `three >=0.156`). | https://github.com/mrdoob/three.js/releases, https://github.com/three-types/three-ts-types/releases, https://raw.githubusercontent.com/pmndrs/react-three-fiber/v9.8.2/packages/fiber/package.json |
 | Lint | ESLint core `no-restricted-imports` supports `regex` patterns and `allowTypeImports` on paths and patterns (TypeScript only) since v9.37, so the typescript-eslint extension rule is not needed. | https://eslint.org/docs/latest/rules/no-restricted-imports, https://typescript-eslint.io/rules/no-restricted-imports/ |
 | Flashes | WCAG 2.3.1: nothing flashes more than three times in any one-second period. | https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold |
 
@@ -475,12 +475,12 @@ Therefore nothing on screen at cursor c derives from evidence with t > c.
 
 | Package | Range | Reason |
 |---|---|---|
-| `three` | `~0.187.0` (dependency) | WebGL 2 renderer, primitives and render targets for the PSX scene; `~` because each three minor is a breaking release |
-| `@react-three/fiber` | `~9.8.2` (dependency) | Declarative scene graph, frame loop control (`demand`, priorities) and pointer events in React 19; v10 is alpha and WebGPU-first |
-| `@types/three` | `~0.187.0` (devDependency) | Types matching three r187 for `strict` TypeScript |
+| `three` | `~0.187.0` (dependency; confirmed 0.187.0) | WebGL 2 renderer, primitives and render targets for the PSX scene; `~` because each three minor is a breaking release |
+| `@react-three/fiber` | `~9.8.2` (dependency; confirmed 9.8.2) | Declarative scene graph, frame loop control (`demand`, priorities) and pointer events in React 19; v10 is alpha and WebGPU-first |
+| `@types/three` | `~0.187.0` (devDependency; confirmed 0.187.0) | Types matching three r187 for `strict` TypeScript |
 | `react`, `react-dom` | `~19.3.1` (change from `^19.3.1`) | Fiber 9.8.x peers require `react` and `react-dom` `>=19 <19.4` |
 
-No `@react-three/drei` (S10). Confirm the exact published patches with `npm view three version`, `npm view @react-three/fiber version` and `npm view @types/three version` at install.
+No `@react-three/drei` (S10). The published patches were confirmed with `npm view` on 2026-11-22.
 
 ### `tsconfig.app.json`
 

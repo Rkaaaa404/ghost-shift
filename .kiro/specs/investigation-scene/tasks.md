@@ -10,104 +10,104 @@ A task is done when its own tests pass and `npm run typecheck` and `npm run lint
 
 ## Tasks
 
-- [ ] 1. Dependencies and tooling
-  - [ ] 1.1 Confirm the published versions with `npm view`
+- [x] 1. Dependencies and tooling
+  - [x] 1.1 Confirm the published versions with `npm view`
     - Run `npm view three@0.187 version`, `npm view @types/three@0.187 version`, `npm view @react-three/fiber@9.8 version`, and `npm view @react-three/fiber@<latest 9.8.x> peerDependencies`.
     - Expected: a `0.187.x` release of `three` and `@types/three`, a `9.8.x` release of `@react-three/fiber` (at least 9.8.2; the tag's `package.json` read 9.8.1), and fiber peers `react` and `react-dom` `>=19 <19.4`, `three >=0.156`.
     - If `three` 0.187 or fiber 9.8.x is missing, or fiber's peer range excludes `react` 19.3.x, stop and report to the user instead of picking other versions.
     - Write the confirmed patch numbers into this spec's `design.md` Versions row and the `package.json` table (scene-owned), replacing "confirm the published patch with `npm view`".
     - _Requirements: 12.1, 12.5_
-  - [ ] 1.2 Add the scene dependencies and pin React in `package.json`
+  - [x] 1.2 Add the scene dependencies and pin React in `package.json`
     - `dependencies`: `three` `~0.187.N` and `@react-three/fiber` `~9.8.N`, with N the patches confirmed in 1.1. `devDependencies`: `@types/three` `~0.187.N`. Change `react` and `react-dom` from `^19.3.1` to `~19.3.1`. No `@react-three/drei` (D1, S10) and no other package.
     - Run `npm install` and commit the lockfile. `npm ls react react-dom three @react-three/fiber` shows one copy of each, and the install prints no peer-dependency warning for fiber.
     - The one-line reasons are already in `design.md` (Dependencies and tooling); update them only if 1.1 changed a version.
     - _Requirements: 12.1, 12.5_
-  - [ ] 1.3 Add `src/scene` to `tsconfig.app.json`
+  - [x] 1.3 Add `src/scene` to `tsconfig.app.json`
     - `"include": ["src/ui", "src/main.tsx", "src/scene", "vite.config.ts", "tests"]`. No other option changes. `tsconfig.sim.json` and `tsconfig.server.json` stay unchanged.
     - _Requirements: 12.5_
-  - [ ] 1.4 Append the scene block to `eslint.config.js`
+  - [x] 1.4 Append the scene block to `eslint.config.js`
     - Exactly the design's block: `scenePaths`, `scenePatterns` and `sceneShippedOnly` (with `allowTypeImports` for `ui/scene-model` and the `sim` barrel), applied to `src/scene/**/*.ts` and `src/scene/**/*.tsx` with `nodeBuiltinNames`; then the test-file override for `src/scene/**/*.test.ts` and `src/scene/**/*.test.tsx` with `scenePaths` and `scenePatterns` only (D16). Appended after every existing block so it overrides the base `src/**` bans on `react` and `**/scene/**` for scene files only.
     - Confirm the existing TypeScript parser configuration applies to `src/scene/**/*.tsx`. Every existing block and ban stays unchanged.
     - _Requirements: 12.3, 12.6_
-  - [ ] 1.5 Add the scene cases to `scripts/lint-rules.test.ts`
+  - [x] 1.5 Add the scene cases to `scripts/lint-rules.test.ts`
     - New `describe('investigation-scene lint rules')` with every row of the design's lint-case table, plus the four `src/scene/x.tsx` rows from `investigation-ui` design (`import type { SceneProps } from '../ui/scene-model'` clean; value `deriveSceneViewModel` import an error; `import type { X } from '../ui/App'` an error; `import '../engine'` an error). Existing cases keep passing.
     - _Requirements: 12.3, 12.6_
-  - [ ] 1.6 Import-boundary test P11 in `src/scene/imports.test.ts`
+  - [x] 1.6 Import-boundary test P11 in `src/scene/imports.test.ts`
     - Parses every non-test `.ts` and `.tsx` file under `src/scene` with the TypeScript compiler API (`ts.createSourceFile`) and fails on any import, `export … from`, dynamic `import()` or `import.meta.glob` outside the 12.3 allow-list: `react`; `three` and `three/addons/*`; `@react-three/fiber`; relative files inside `src/scene` (including `.css`); `import type` only from the `src/sim` barrel and `src/ui/scene-model.ts` (type-only means `importClause.isTypeOnly`, or every named specifier `isTypeOnly`). Files matching `*.test.ts`, `*.test.tsx` or `src/scene/test-support/**` are test code; the test fails if a shipped file imports `test-support`.
     - Also scans `src/ui`, `src/main.tsx`, `src/sim`, `src/engine`, `api`, `scripts` and `tests`: none imports `three` or `@react-three/*`, and `src/scene` is reached only through `import()` or `import.meta.glob` in `src/ui`.
     - Passes now with an empty `src/scene` and keeps guarding every later task. Include one self-check per rule: an in-memory source string with a banned import is reported.
     - Property P11. _Requirements: 1.2, 2.2, 12.2, 12.3, 13.4, 13.5_
-  - [ ] 1.7 Early build and three-bundle probe for the `AQ.` key pattern
+  - [x] 1.7 Early build and three-bundle probe for the `AQ.` key pattern
     - Run `npm run build`; it passes with the new dependencies, include and lint block. Nothing imports `three` yet, so this build does not contain it.
     - Probe: in `node_modules/.cache/scene-probe/` (git-ignored, inside the repo so `three` resolves), create an entry that imports `* as THREE from 'three'` and `{ Canvas, useFrame }` from `@react-three/fiber` and uses them so nothing is tree-shaken, and a probe Vite config with that entry as `build.rollupOptions.input` and its own `outDir`. Build it with the repo's Vite and the default minifier (`npx vite build --config node_modules/.cache/scene-probe/vite.probe.config.ts`), then run `npx tsx scripts/check-bundle.ts node_modules/.cache/scene-probe/dist`.
     - If check-bundle reports `AQ. key pattern` (or any label) on the probe output: **stop and report** to the user with the file name and label. The fix belongs to `investigation-engine`; do not edit `scripts/` or `vite.config.ts` (D15, 12.7), and do not start group 2 until the user decides.
     - Delete the probe folder and `dist/` afterwards. Give the user the result (clean or flagged) for `docs/kiro-log.md`.
     - _Requirements: 12.4, 12.7_
-  - [ ] 1.8 Checkpoint: run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build`; all pass
+  - [x] 1.8 Checkpoint: run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build`; all pass
     - `build` is included because `package.json` and `tsconfig.app.json` changed.
     - _Requirements: 12.4_
 
-- [ ] 2. Constants, mapping, animation, flicker schedule and transition governor
-  - [ ] 2.1 Create the type gateway `src/scene/model.ts`
+- [x] 2. Constants, mapping, animation, flicker schedule and transition governor
+  - [x] 2.1 Create the type gateway `src/scene/model.ts`
     - Until `src/ui/scene-model.ts` exists, a local type-only test double: `SceneFlags`, `SceneViewModel` and `SceneProps` copied verbatim from the design's "Consumed interface", with `import type { Witness } from '../sim'`. No runtime export. Every scene file and test takes these types from `./model` (or `../model`), so task 9.1 swaps the source in one place.
-    - This file is a small addition to the design's module layout.
+    - This file is a small addition to the design's module layout. `src/ui/scene-model.ts` already exists, so `model.ts` re-exports its types (`export type { ... } from '../ui/scene-model'`) instead of holding a copy.
     - _Requirements: 1.1, 2.1_
-  - [ ] 2.2 Create `src/scene/constants.ts`
+  - [x] 2.2 Create `src/scene/constants.ts`
     - Every constant of the design's constants table with its value and a one-line comment, and `FEATURES = { snap: true, flicker: true, coldOpenPreset: true, drift: true }`. `TMP_IN_BAND_MAX = 670` and `VIB_IN_BAND_MAX = 240` are copied (D5); `src/scene` may not import `src/data`.
     - _Requirements: 5.1, 5.2, 5.3, 9.2, 10.2_
-  - [ ] 2.3 Implement `src/scene/mapping.ts`
+  - [x] 2.3 Implement `src/scene/mapping.ts`
     - `VisualParams`, `EVIDENCE_KEYS` (`beltUvRate`, `glow`, `shakePx`, `beaconLit`, `lightsOn`, `notes`, `selectedPart`), `isWitness`, and `toVisualParams(model)` with exactly the design's `num`, `clamp`, `ramp` and field formulas. Reads only its argument, allocates a fresh object, imports only `constants.ts` and types. Unused Model fields: `clock`, `cursor`, `status.*`.
     - _Requirements: 2.1, 2.3, 2.7, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.11, 7.8, 9.3, 10.3_
-  - [ ] 2.4 Example tests in `src/scene/mapping.test.ts`
+  - [x] 2.4 Example tests in `src/scene/mapping.test.ts`
     - Edges: TMP 670 → glow 0, 671 → > 0, 1180 → 1; VIB 240 → 0, 241 → > 0, 1000 → 2; SPD 0 → 0, 1500 → 3; `null` and `NaN` → 0; ±Infinity clamped.
     - The 5.10 examples as hand-built Models (no Ledger): `beaconOn` false/true (379/380) → `beaconLit` false/true; `lightsOn` true/false (604/605); SPD 1200 (370) → 2.4 and SPD 1100 (371) → 2.2; Night Watch `silent: true` (339) → `nightWatch: 'blank'`, `false` (340) → `'written'`; a missing `witnesses` entry → `'blank'`.
     - Phase `cold-open` → `selectable` false and `selectedPart` null (7.8); camera preset rule (5.11) with `FEATURES.coldOpenPreset` true, and `'investigation'` in both phases when it is false; Reduced_Motion keeps `glow` but zeroes every motion field.
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.10, 5.11, 7.8, 13.2_
-  - [ ] 2.5 Create the camera presets in `src/scene/look.ts` and implement `src/scene/animation.ts`
+  - [x] 2.5 Create the camera presets in `src/scene/look.ts` and implement `src/scene/animation.ts`
     - `look.ts` starts with the design's camera preset table (`investigation`, `cold-open`: position, target, fov); task 5.1 adds the rest.
     - `animation.ts`: `advanceBelt`, `beaconAngle`, `beaconLampLevel`, `flickerFactor` (the 7000 ms schedule with dips at 2000 and 5500 ms, 120 ms each), `shakeOffset`, `cameraPose` and `sampleFrame` exactly as in the design's Animation table. Pure: Animation_Time is a parameter; no clock, React, DOM or renderer.
     - _Requirements: 5.3, 9.2, 9.3, 15.2, 15.3_
-  - [ ] 2.6 Example tests in `src/scene/animation.test.ts`
+  - [x] 2.6 Example tests in `src/scene/animation.test.ts`
     - Flicker dips only in [2000, 2120) and [5500, 5620) of each loop, level 0.82 inside; `flickerFactor(a, 0)` is 1; lit lamp level in [0.85, 1.0]; beacon period 2000 ms; `shakeOffset` components are integers within ±2 and (0, 0) for `px` 0; `advanceBelt` caps `dtS` at 0.1 and stays in [0, 1); `cameraPose` returns the preset at u = 0 and u = 1 and adds at most `DRIFT_M` of drift.
     - _Requirements: 5.3, 9.2, 9.3, 15.2_
-  - [ ] 2.7 Implement the transition governor `src/scene/transitions.ts`
+  - [x] 2.7 Implement the transition governor `src/scene/transitions.ts`
     - `initChannel`, `updateChannel` (rules 1–4 on a Model update: same target, backward cut when `c < p` and `srcMax > c`, the `GATE_MS` reversal hold with `pendingWakeAt`, ramp over `rampMs × |v − value|`), `stepChannel(state, now)` (advance ramps, resolve a due hold), `displayLevel`, and `busy`. Channels `lights` (300 ms), `beacon` (150 ms) and `glow` (500 ms); ramps are 0 ms under Reduced_Motion.
     - _Requirements: 2.6, 5.5, 9.1, 9.3_
-  - [ ] 2.8 Example tests in `src/scene/transitions.test.ts`
+  - [x] 2.8 Example tests in `src/scene/transitions.test.ts`
     - Scrub 604 → 605: lights reach 0 within 300 ms; 605 → 604: immediate cut to on; alternating 604/605 every 100 ms for 3 s gives at most two transitions per rolling second; Reduced_Motion gives a cut plus one `pendingWakeAt` when gated; a stable target never changes `value`.
     - _Requirements: 5.5, 9.1, 9.3_
-  - [ ] 2.9 Implement the animator `src/scene/animator.ts` with example tests `src/scene/animator.test.ts`
+  - [x] 2.9 Implement the animator `src/scene/animator.ts` with example tests `src/scene/animator.test.ts`
     - Pure state plus functions used by the frame callback: `createAnimator()`, `onModel(state, params, cursor, now)` (feeds the three governor channels and starts an `CAMERA_MOVE_MS` move on an in-place preset change, a cut under Reduced_Motion), and `stepAnimator(state, params, now)` returning the frame (`sampleFrame` output, channel levels, camera pose), plus `busy` and the next `wakeAt`. A small addition to the design's module layout; the design's `animator.step` call maps to it.
     - Tests: belt phase advances by `rate × min(dt, 0.1)`; the frame's `evidence` equals `pick(params, EVIDENCE_KEYS)`; `busy` is true only while a ramp or move runs; a preset change moves over 800 ms, or cuts under Reduced_Motion.
     - _Requirements: 2.4, 6.3, 9.3, 10.3_
-  - [ ] 2.10 Create `src/scene/test-support/arbitraries.ts` and `src/scene/test-support/flash-count.ts`, with `src/scene/test-support/flash-count.test.ts`
+  - [x] 2.10 Create `src/scene/test-support/arbitraries.ts` and `src/scene/test-support/flash-count.ts`, with `src/scene/test-support/flash-count.test.ts`
     - `arbModel()` and `arbModelSequence()` exactly as in the design's Testing strategy (raw values including null, NaN, ±Infinity and doubles; both phases; shuffled `witnesses` subsets; `selectedWitness` from the seven, null or any string; boundary cursors 339, 340, 370, 371, 379, 380, 604, 605, 660; latched light and beacon boundaries).
     - `countFlashes(series, sampleHz)`: maximal monotone runs ignoring wiggles under 0.10, runs with amplitude ≥ 0.10 whose lower end is below 0.80, `⌊runs / 2⌋` per one-second window; returns the worst window.
     - Tests: a 0.85–1.0 sweep gives 0; one 1 → 0 ramp gives 0; a 0/1 square wave at 4 Hz gives at least 3; a 1.0 → 0.82 dip gives 0.
     - _Requirements: 9.6, 13.3_
-  - [ ] 2.11 Property tests P1 and P2 in `src/scene/mapping.pbt.test.ts`
+  - [x] 2.11 Property tests P1 and P2 in `src/scene/mapping.pbt.test.ts`
     - P1 time independence: for all Models, Animation_Times a1, a2 and belt phases, `sampleFrame(toVisualParams(m), a1, φ).evidence` deep-equals the same at a2.
     - P2 purity: `toVisualParams(m)` deep-equals `toVisualParams(structuredClone(m))`, and `m` deep-equals its pre-call clone.
     - _Requirements: 2.4, 2.5, 13.3_
-  - [ ] 2.12 Property tests P3 and P4 in `src/scene/mapping.pbt.test.ts`
+  - [x] 2.12 Property tests P3 and P4 in `src/scene/mapping.pbt.test.ts`
     - P3 totality: never throws; `beltUvRate` in [0, 3], `glow` in [0, 1], `shakePx` in [0, 2], `beaconSpin` in {0, π}, `flickerDepth` in {0, 0.18}, `driftM` in {0, 0.25}, all finite; `selectedPart` is a Witness or null.
     - P4 monotonicity: for Models differing only in one raw value x ≤ y (any non-NaN number), belt rate in SPD, glow in TMP and shake in VIB are non-decreasing.
     - _Requirements: 5.1, 5.2, 5.3, 5.8, 5.9, 13.3_
-  - [ ] 2.13 Property tests P5 and P7 (animating flag) in `src/scene/mapping.pbt.test.ts`
+  - [x] 2.13 Property tests P5 and P7 (animating flag) in `src/scene/mapping.pbt.test.ts`
     - P5 reduced motion: with `reducedMotion` true, `animating` is false; `beltUvRate`, `shakePx`, `beaconSpin`, `flickerDepth`, `driftM` are 0; `shakeOffset(a, shakePx)` is (0, 0) for every a; every governor ramp length is 0.
     - P7, first part: `animating` is false exactly when every motion field is 0. Task 6.2 adds the `frameloopFor` part.
     - _Requirements: 9.3, 9.4, 9.5, 10.3, 10.6, 13.3_
-  - [ ] 2.14 Property test P6 in `src/scene/animation.pbt.test.ts`
+  - [x] 2.14 Property test P6 in `src/scene/animation.pbt.test.ts`
     - Flash safety for a fixed Model: for all Models and start times, the beacon lamp level and the overhead level (lights fully on, times `flickerFactor`) from `animation.ts`, sampled at 60 Hz for 10 s, have at most 3 flashes in every one-second window by `countFlashes` (expected 0); `BEACON_PERIOD_MS ≥ 1000`.
     - _Requirements: 9.1, 9.2, 9.6, 13.3, 15.2_
-  - [ ] 2.15 Property test P8 in `src/scene/transitions.pbt.test.ts`
+  - [x] 2.15 Property test P8 in `src/scene/transitions.pbt.test.ts`
     - Governor no-future: for all `arbModelSequence()` runs, after every update and every 16.7 ms sample, each channel's `srcMax` ≤ the current cursor, and its value lies between values the channel had for Models with cursor ≤ the current one.
     - _Requirements: 2.6, 13.3_
-  - [ ] 2.16 Property tests P9 and P10 in `src/scene/transitions.pbt.test.ts`
+  - [x] 2.16 Property tests P9 and P10 in `src/scene/transitions.pbt.test.ts`
     - P9 governor flash safety (`numRuns` 300): lights and beacon levels (times sweep and flicker) sampled at 60 Hz give at most 1 flash per channel and at most 3 summed in every one-second window.
     - P10 governor latency: once the Model stops changing, every channel equals its target within `GATE_MS` plus its ramp (≤ 1300 ms); if the previous change was ≥ `GATE_MS` earlier, lights reach 0 within 300 ms of `lightsOn` becoming false.
     - _Requirements: 5.5, 9.1, 9.6, 13.3_
-  - [ ] 2.17 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 2.17 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 12.4_
 
 - [ ] 3. Internal size, witness parts and picking helpers
