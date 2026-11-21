@@ -110,46 +110,46 @@ A task is done when its own tests pass and `npm run typecheck` and `npm run lint
   - [x] 2.17 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 12.4_
 
-- [ ] 3. Internal size, witness parts and picking helpers
-  - [ ] 3.1 Implement `src/scene/pipeline/internal-size.ts` with example tests `src/scene/pipeline/internal-size.test.ts`
+- [x] 3. Internal size, witness parts and picking helpers
+  - [x] 3.1 Implement `src/scene/pipeline/internal-size.ts` with example tests `src/scene/pipeline/internal-size.test.ts`
     - `internalSize(cssW, cssH)` exactly as in the design.
     - Tests: 640×480 → 320×240; 1920×1080 → 427×240; 300×150 → 300×150 (smaller than 240 high, ×1 upscale); 4000×300 → width capped at 640; 0, negative and NaN sizes → 1×1.
     - _Requirements: 8.1, 8.5_
-  - [ ] 3.2 Property test P14 in `src/scene/pipeline/internal-size.pbt.test.ts`
+  - [x] 3.2 Property test P14 in `src/scene/pipeline/internal-size.pbt.test.ts`
     - For all positive sizes: `h ≤ 240`, `h ≤ cssH`, `w ≤ cssW`, `w ≤ 640`, `|w/h − cssW/cssH| ≤ 1/h` unless capped, and `cssH / h ≥ 1`. P14 is listed as Should in the design; it runs here because it is the only automated check of 8.5.
     - _Requirements: 8.1, 8.5_
-  - [ ] 3.3 Implement `src/scene/witness-parts.ts`
+  - [x] 3.3 Implement `src/scene/witness-parts.ts`
     - `PartSpec`, `WITNESS_PARTS: Record<Witness, PartSpec>` with the design's labels and hit boxes, `markerAt` above each part, and `PART_ORDER` in the 7.1 table order.
     - _Requirements: 7.1, 7.3_
-  - [ ] 3.4 Property test P12 in `src/scene/witness-parts.test.ts`
+  - [x] 3.4 Property test P12 in `src/scene/witness-parts.test.ts`
     - `PART_ORDER` holds the seven witnesses once each; every `WITNESS_PARTS` key is in it; labels are unique Static_Text with no time, number or safety wording; hit boxes do not overlap (`Box3.intersectsBox` false for every pair).
     - _Requirements: 3.6, 7.1, 13.6_
-  - [ ] 3.5 Implement `src/scene/picking.ts`
+  - [x] 3.5 Implement `src/scene/picking.ts`
     - `proxyBoxes()` (a `Box3` per witness from `WITNESS_PARTS`), `ndcFromOffset(offsetX, offsetY, width, height)` (the same formula as r3f's default `events.compute`, S3), `selectTarget(params, witness)` (the witness when `params.selectable`, else null), and `outlineTarget(focused, hovered)` (focus wins over hover). A small addition to the design's module layout so the selection rules are testable in Node.
     - _Requirements: 7.2, 7.4, 7.8_
-  - [ ] 3.6 Example tests in `src/scene/picking.test.ts`
+  - [x] 3.6 Example tests in `src/scene/picking.test.ts`
     - With a `PerspectiveCamera` at the investigation preset and a 427×240 aspect, a ray from `ndcFromOffset` at each hit box's projected centre hits that witness's proxy first (three `Raycaster`, no renderer); a ray at an empty corner hits nothing; every proxy projects to at least about 12×10 internal pixels; a shake offset applied with `setViewOffset` moves the hit point with the image.
     - `selectTarget` returns null in the cold-open phase; `outlineTarget` prefers focus.
     - _Requirements: 7.2, 7.4, 7.8_
-  - [ ] 3.7 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 3.7 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 12.4_
 
-- [ ] 4. PSX material patch and upscale/dither pass
-  - [ ] 4.1 Implement `src/scene/materials/psx-material.ts`
+- [x] 4. PSX material patch and upscale/dither pass
+  - [x] 4.1 Implement `src/scene/materials/psx-material.ts`
     - `psxUniforms` (shared `uSnapRes` object), `SNAP_CHUNK`, and `makePsxMaterial(params)` exactly as in the design: `MeshLambertMaterial` with `fog: true`, `onBeforeCompile` adding the uniform declaration and replacing `#include <project_vertex>`, `GS_SNAP` defined only when `FEATURES.snap`, and one `customProgramCacheKey` for every scene material. The patch throws if either include string is missing, so a silent no-op `.replace` cannot ship.
     - _Requirements: 8.3, 8.6, 15.1_
-  - [ ] 4.2 Implement `src/scene/materials/upscale.ts`
+  - [x] 4.2 Implement `src/scene/materials/upscale.ts`
     - The quad vertex and fragment GLSL from the design (`texelFetch`, the 16-entry Bayer table, `toSrgb`, `floor(… * 31.0 + t) / 31.0`), `makeUpscaleMaterial(rtTexture)` (`ShaderMaterial` with `tScene` and `uRes`, `depthTest: false`, `depthWrite: false`, `toneMapped: false`), `makePostScene()` (orthographic camera and a 2×2 plane with `frustumCulled = false`), `RENDER_TARGET_OPTIONS` (`NearestFilter` both ways, `generateMipmaps: false`, `SRGBColorSpace`, depth buffer on, `samples: 0`) and `makeRenderTarget(w, h)`, the factory passed to `buildSceneResources`.
     - _Requirements: 8.1, 8.2, 8.4_
-  - [ ] 4.3 Shader-string guard test `src/scene/materials/psx-material.test.ts`
+  - [x] 4.3 Shader-string guard test `src/scene/materials/psx-material.test.ts`
     - `ShaderLib.lambert.vertexShader` contains `#include <common>` and `#include <project_vertex>` exactly once each (guards the string patch against a three update).
     - Calling `onBeforeCompile` on `{ vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader, uniforms: {}, defines: {} }` yields a source with `uniform vec2 uSnapRes;`, `#ifdef GS_SNAP` and `floor(ndc * grid + 0.5)`; `shader.uniforms.uSnapRes` is the shared `psxUniforms.uSnapRes` object; `GS_SNAP` is defined when `FEATURES.snap` is true.
     - `customProgramCacheKey()` is identical for every material `makePsxMaterial` returns; `fog` is true.
     - _Requirements: 8.3, 8.6, 13.1, 15.1_
-  - [ ] 4.4 Example tests in `src/scene/materials/upscale.test.ts`
+  - [x] 4.4 Example tests in `src/scene/materials/upscale.test.ts`
     - The fragment shader samples only with `texelFetch` (no `texture(` or `texture2D(`); the Bayer table is the standard 4×4 matrix (a permutation of 0–15); quantisation uses 31 steps (5 bits per channel); the material has no time-like uniform, so the dither cannot animate; `RENDER_TARGET_OPTIONS` and the material flags are as in 4.2.
     - _Requirements: 8.1, 8.2, 8.4_
-  - [ ] 4.5 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 4.5 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 12.4_
 
 - [ ] 5. Scene graph, lights and cameras

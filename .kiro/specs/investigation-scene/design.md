@@ -397,11 +397,11 @@ export const PART_ORDER: readonly Witness[] = ['drive', 'stator', 'belt', 'logbo
 |---|---|---|---|
 | `drive` | Drive cabinet | "drive cabinet" | (3.1, 0.7, −1.4); 0.8 × 1.5 × 0.6 |
 | `stator` | Motor housing | "motor housing" | (2.0, 0.9, −1.4); 0.8 × 0.8 × 1.0 |
-| `belt` | Belt and encoder wheel | "conveyor belt" | (−1.0, 0.9, 0.1); 6.2 × 0.3 × 1.2 |
+| `belt` | Belt and encoder wheel | "conveyor belt" | (−1.0, 0.9, 0.1); 6.2 × 0.3 × 1.0 (depth reduced from 1.2 so it clears the bearing box) |
 | `logbook` | PLC cabinet | "PLC cabinet" | (4.2, 1.0, −5.6); 0.8 × 1.7 × 0.6 |
 | `bearing` | Bearing housing | "bearing housing" | (2.0, 0.9, −0.65); 0.5 × 0.6 × 0.4 |
 | `day-shift` | Wall note | "wall note" | (3.8, 1.6, −2.95); 0.6 × 0.5 × 0.2 (enlarged) |
-| `night-watch` | Clipboard | "clipboard" | (5.4, 0.85, −3.95); 0.6 × 0.3 × 0.5 (enlarged) |
+| `night-watch` | Clipboard | "clipboard" | (5.4, 0.85, −3.95); 0.6 × 0.4 × 0.5 (enlarged; height raised from 0.3 to reach 10 internal pixels) |
 
 Hit boxes do not overlap. Small parts get enlarged proxies so they are at least about 12 × 10 internal pixels from the investigation camera.
 
