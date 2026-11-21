@@ -10,7 +10,7 @@ inclusion: always
 /                          repository root (public GitHub repo)
 ├─ .kiro/
 │  ├─ steering/            these files
-│  ├─ specs/               incident-sim, investigation-engine, investigation-ui
+│  ├─ specs/               incident-sim, investigation-engine, investigation-ui, investigation-scene
 │  └─ hooks/
 ├─ api/
 │  └─ narrate.ts           serverless adapter → src/engine/narrator (server side only)
@@ -25,7 +25,8 @@ inclusion: always
 │  ├─ engine/              Spec 2: investigation-engine
 │  │  ├─ checker/          hypotheses, rules, verdicts
 │  │  └─ narrator/         contract, schema, validator, cache lookup, templates, prompts/
-│  ├─ ui/                  Spec 3: investigation-ui (components, screens, theme)
+│  ├─ ui/                  Spec 3: investigation-ui (2D components, screens, theme)
+│  ├─ scene/               Spec 4: investigation-scene (3D PSX scene, shaders, lazy-loaded)
 │  ├─ data/cases/case-1/   scenario parameters, human notes, cached testimony
 │  └─ main.tsx
 ├─ scripts/
@@ -43,7 +44,8 @@ inclusion: always
 
 - `src/sim` imports nothing from `src/engine`, `src/ui`, or `api`.
 - `src/engine` may import types and the ledger from `src/sim`, never from `src/ui`.
-- `src/ui` may import from `src/sim` and `src/engine`.
+- `src/ui` may import from `src/sim` and `src/engine`. It loads `src/scene` only through a lazy dynamic import.
+- `src/scene` receives a cursor-derived view model as props from `src/ui` and may import types from `src/sim`. It never imports `src/engine` or reads the ledger beyond what it is given, so it cannot show future evidence.
 - `api/` imports only from `src/engine/narrator` and shared types. It never imports UI code.
 - Nothing imports from `planning/`.
 
@@ -54,6 +56,7 @@ inclusion: always
 | `incident-sim` | `src/sim/**`, `src/data/cases/**` (except cached testimony and eval fixtures), `docs/physics.md` |
 | `investigation-engine` | `src/engine/**`, `api/**`, `scripts/eval-grounding.ts`, cached testimony files, eval fixtures |
 | `investigation-ui` | `src/ui/**`, `src/main.tsx` |
+| `investigation-scene` | `src/scene/**`, CC0 asset files under `public/assets/scene/` |
 
 A task in one spec must not rewrite another spec's files except to consume a published type. If a change is needed across specs, update the owning spec first.
 
