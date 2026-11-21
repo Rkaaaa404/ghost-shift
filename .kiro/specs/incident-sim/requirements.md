@@ -64,11 +64,11 @@ The Incident Simulator generates a fully deterministic evidence ledger from indu
 4. WHEN a PLC status bit transitions, THE Evidence_Ledger SHALL record a Status_Bit_Change event with format EV-STS-HHMMSS-B{bit} where the timestamp is computed as floor(scan time in seconds)
 5. WHEN the PLC_Controller generates an alarm, THE Evidence_Ledger SHALL record the alarm entry with timestamp computed as floor(scan time in seconds)
 6. THE Evidence_Ledger SHALL assign unique identifiers following the formats in register-map.md (EV-{CODE}-{HHMMSS}, EV-ALM-{n}, EV-NOTE-{n}, EV-TRD-{CODE}-{HHMM})
-6. THE Evidence_Ledger SHALL include Context_Trend entries (one sample per minute for VIB and TMP over 8 hours before the Incident_Window)
-7. WHEN the Simulator runs with the same seed, THE Evidence_Ledger SHALL assign identical Evidence_Entry IDs to corresponding events (ID stability property)
-8. THE Evidence_Ledger SHALL provide a visibleAt method that returns only entries with timestamp less than or equal to the given time
-9. FOR ALL time values t, calling visibleAt(t) SHALL return zero entries with timestamp greater than t (no-future-knowledge property)
-10. THE Evidence_Ledger SHALL use Timestamp_t values where negative values are always visible regardless of scrub cursor position
+7. THE Evidence_Ledger SHALL include Context_Trend entries (one sample per minute for VIB and TMP over 8 hours before the Incident_Window)
+8. WHEN the Simulator runs with the same seed, THE Evidence_Ledger SHALL assign identical Evidence_Entry IDs to corresponding events (ID stability property)
+9. THE Evidence_Ledger SHALL provide a visibleAt method that returns only entries with timestamp less than or equal to the given time
+10. FOR ALL time values t, calling visibleAt(t) SHALL return zero entries with timestamp greater than t (no-future-knowledge property)
+11. THE Evidence_Ledger SHALL use Timestamp_t values where negative values are always visible regardless of scrub cursor position
 
 ### Requirement 4: Case 1 Scenario Execution
 

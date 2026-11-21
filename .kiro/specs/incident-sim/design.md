@@ -269,7 +269,7 @@ class ModbusEncodeError extends RangeError { code: 'NOT_UINT16' | 'NOT_UINT8' | 
 - **Notes** come from `notes.ts`: (1, −129000, day-shift), (2, 340, night-watch), (3, 660, night-watch) with the exact texts in Req 6. Summaries quote the text verbatim.
 - **Order:** stable sort by `t`; ties keep emission order (sim entries in tick order, within a scan bit/alarm events then samples), then notes. `buildLedger` throws `SimError` on a duplicate ID, an unsorted input, or a raw value out of range.
 - **Summaries** (`summary.ts`) use fixed formatting (`(raw/10).toFixed(1)`), never `Date` or locale APIs. Examples: `Speed 1103 rpm`, `Current 39.0 A`, `Status 0x0003: Run, Torque warning`, `Torque warning bit (1) set`.
-- **`visibleAt(t)`** returns entries with `entry.t ≤ t` by binary search for the upper bound over the sorted array (a frozen slice). It accepts any finite `t` and throws `RangeError` on NaN. Scrub cursors are in `[0, 900]`, so every negative-`t` entry (trend, `EV-NOTE-1`) is visible at every cursor position (Req 3.10). `wireTapAt(t)` applies the same rule to wire-tap records.
+- **`visibleAt(t)`** returns entries with `entry.t ≤ t` by binary search for the upper bound over the sorted array (a frozen slice). It accepts any finite `t` and throws `RangeError` on NaN. Scrub cursors are in `[0, 900]`, so every negative-`t` entry (trend, `EV-NOTE-1`) is visible at every cursor position (Req 3.11). `wireTapAt(t)` applies the same rule to wire-tap records.
 - **`serializeLedger`** gives canonical JSON (fixed key order, bytes as hex). Determinism tests compare this string, and the scenario test snapshots its SHA-256 so any change that would invalidate cached testimony fails loudly.
 - **Case 1 counts:** 4505 samples, 960 trend, 4 status changes, 3 alarms, 3 notes (5475 entries).
 - `ledgerFromEntries(entries, wireTap)` rebuilds the indexed ledger on the main thread after a worker transfer, re-running the same validation.
@@ -327,13 +327,13 @@ All property tests use fast-check. The simulation seed is a generated `fc.intege
 | # | Property | Requirements | Test file |
 |---|---|---|---|
 | P1 | Same PRNG seed gives the same sequence; `nextIntInRange` stays within `[lo, hi]` | 1.1 | `src/sim/prng.pbt.test.ts` |
-| P2 | Two `runCase` calls with the same seed give identical `serializeLedger` output; IDs are identical | 1.3, 1.4, 1.5, 3.7 | `src/sim/scenario/run-case.pbt.test.ts` |
+| P2 | Two `runCase` calls with the same seed give identical `serializeLedger` output; IDs are identical | 1.3, 1.4, 1.5, 3.8 | `src/sim/scenario/run-case.pbt.test.ts` |
 | P3 | Encode → decode returns the original request, response, or exception (txId, unitId, address, quantity, values) | 2.1, 2.2, 2.4, 2.5, 2.7 | `src/sim/modbus/codec.pbt.test.ts` |
 | P4 | Mutated or truncated valid frames return `ok: false` with the expected code and never throw | 2.6 | `src/sim/modbus/codec.pbt.test.ts` |
 | P5 | `serveFc03` returns exception `0x02` exactly when `start + qty − 1 > 4`; otherwise it returns the requested registers | 2.3 | `src/sim/modbus/server.pbt.test.ts` |
 | P6 | Every sample's `raw` equals the value decoded from its poll's retained response bytes, and every poll has a wire-tap record | 3.1, 3.2, 3.3 | `src/sim/historian/poller.pbt.test.ts` |
 | P7 | All IDs are unique and match the register-map regexes; status-change and alarm `t = floor(scanMs/1000)` | 3.4, 3.5, 3.6 | `src/sim/historian/ledger.pbt.test.ts` |
-| P8 | For any finite `t`: `visibleAt(t)` has no entry with `e.t > t` and equals the linear filter; every `t < 0` entry is visible for all `t ∈ [0, 900]`; same for `wireTapAt` | 3.8, 3.9, 3.10 | `src/sim/historian/ledger.pbt.test.ts` |
+| P8 | For any finite `t`: `visibleAt(t)` has no entry with `e.t > t` and equals the linear filter; every `t < 0` entry is visible for all `t ∈ [0, 900]`; same for `wireTapAt` | 3.9, 3.10, 3.11 | `src/sim/historian/ledger.pbt.test.ts` |
 | P9 | Ordering invariants hold: SPD < 1150 at least 2 s before CUR > 140; CUR > 140 before TMP > 670; ALM-1 before ALM-2; no TMP > 670 before 370; all trend VIB in 180–240 | 4.2–4.7 | `src/sim/scenario/case-1.pbt.test.ts` |
 | P10 | Fixed event timing: B1 `scanMs ∈ [380 000, 381 000)`; B2, B3, B0 `scanMs ∈ [605 000, 606 000)`; speed-drop start = 370, for every seed | 5.1–5.5, 5.7 | `src/sim/scenario/case-1.pbt.test.ts` |
 | P11 | Noise isolation: for any seed, the PLC event list and status words equal those of a zero-noise run, and each `raw − raw₀` is within `±A` | 5.6, 7.1, 7.5, 8.4, 8.5 | `src/sim/scenario/case-1.pbt.test.ts` |

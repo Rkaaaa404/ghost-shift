@@ -1,0 +1,205 @@
+# Implementation Plan: incident-sim
+
+Conventions for every task: pure TypeScript in `src/sim/` (no React, DOM, network, `Math.random`, `Date.now`); named exports; tests next to the code (`*.test.ts`, `*.pbt.test.ts`); property tests draw the simulation seed with `fc.integer({ min: 0, max: 0xFFFFFFFF })` so a failure prints it. A task is done when its own tests pass and `npm run typecheck` and `npm run lint` stay green. Values, formulas, and tables come from `design.md`; `register-map.md` and `case-1.md` win on any disagreement.
+
+## Tasks
+
+- [ ] 1. Project scaffold and quality gates
+  - [ ] 1.1 Create `package.json`, extend `.gitignore`, add Prettier config
+    - `package.json` scripts exactly: `dev` = `vite`; `build` = `tsc -p tsconfig.app.json --noEmit && vite build`; `typecheck` = `tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.sim.json`; `lint` = `eslint .`; `test` = `vitest run`; `test:scenario` = `vitest run .scenario.test`; `eval:grounding` = `tsx scripts/eval-grounding.ts`. Set `"type": "module"`.
+    - Dependencies from the design's list (`react`, `react-dom`, `vite`, `@vitejs/plugin-react`, `typescript`, `vitest`, `fast-check`, `@testing-library/react`, `jsdom`, `eslint`, `typescript-eslint`, `prettier`, `eslint-config-prettier`, `tsx`) plus `@types/node` and `@types/react`, `@types/react-dom` as dev dependencies (Node types are needed for `node:crypto` in the digest test and the ESLint API in `scripts/lint-rules.test.ts`).
+    - `.gitignore` already exists: confirm it ignores `planning/`, `node_modules/`, `dist/`, `.env*` and does not ignore `.kiro/`; add only what is missing.
+    - Add a minimal `.prettierrc` (Prettier defaults plus `singleQuote: true`, matching the code style in the spec).
+    - Run `npm install` and commit the lockfile.
+    - _Requirements: 10.1, 10.2_
+  - [ ] 1.2 Create `tsconfig.app.json`, `tsconfig.sim.json`, `index.html`, a placeholder `src/main.tsx`
+    - `tsconfig.sim.json`: `strict: true`, `lib: ["ES2022"]` (no DOM), `types: ["node"]`, `noEmit`, includes `src/sim`, `src/engine`, `src/data`.
+    - `tsconfig.app.json`: `strict: true`, `lib: ["ES2022", "DOM", "DOM.Iterable"]`, `jsx: "react-jsx"`, `types: ["vite/client", "node"]`, includes `src/ui`, `src/main.tsx`, `scripts`, `vite.config.ts`.
+    - `index.html` and a placeholder `src/main.tsx` (renders an empty root) exist only so `npm run build` succeeds. The `investigation-ui` spec owns both files and replaces them; this spec does not change them again.
+    - `vite.config.ts` uses `@vitejs/plugin-react`.
+    - _Requirements: 10.1, 10.6_
+  - [ ] 1.3 Configure Vitest and add a passing smoke test
+    - In `vite.config.ts`, add `test: { include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'], environment: 'node' }` (via `vitest/config`).
+    - `src/sim/smoke.test.ts` has two tests: a trivial assertion that the harness runs, and a property check showing that a deliberately failing `fc.assert` throws an error whose message contains the failing `seed`, which is the replay mechanism every later property test relies on.
+    - Run `npm test`; it must pass.
+    - _Requirements: 10.1, 10.4, 10.5_
+  - [ ] 1.4 Create `eslint.config.js` (flat config) with the purity rules
+    - Base: `typescript-eslint` recommended plus `eslint-config-prettier`. Ignore `dist`, `node_modules`, `planning`, `coverage`.
+    - Block for `src/sim/**` and `src/engine/**` exactly as in design "Lint rule and purity guard": `no-restricted-properties` (`Math.random`, `Date.now`, `performance.now`, `crypto.getRandomValues`), `no-restricted-syntax` (`NewExpression[callee.name='Date']`, `CallExpression[callee.name='Date']`), `no-restricted-globals` (`window`, `document`, `fetch`, `XMLHttpRequest`, `WebSocket`, `localStorage`, `sessionStorage`, `navigator`), `no-restricted-imports` (`react`, `react-dom`, `react/*`, `**/ui/**`, `**/planning/**`).
+    - The rules also apply to `*.test.ts` files under those directories.
+    - Run `npm run lint`; it must pass on the scaffold.
+    - _Requirements: 1.2, 10.6_
+  - [ ] 1.5 Add `scripts/lint-rules.test.ts` and run all scaffold gates
+    - Use the ESLint Node API (`lintText` with `filePath: 'src/sim/fixture.ts'`) on four snippets: `Math.random()`, `Date.now()`, `new Date()`, `import 'react'`. Assert each produces at least one error. Add one clean snippet that produces none.
+    - Run `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`; all must pass.
+    - _Requirements: 1.2, 10.6_
+
+- [ ] 2. PRNG and simulated clock
+  - [ ] 2.1 Implement `src/sim/errors.ts` and `src/sim/prng.ts`
+    - `SimError` class (invariant violations, always a bug).
+    - mulberry32 with `Math.imul` and shifts only. Pure API: `nextUint32(state) → { value, state }`, `nextIntInRange(state, lo, hi)` using `value % (hi − lo + 1)`, `assertValidSeed` (integer in `[0, 2³² − 1]`, else `RangeError`).
+    - _Requirements: 1.1_
+  - [ ] 2.2 Property test P1 in `src/sim/prng.pbt.test.ts`
+    - Same seed gives the same sequence; `nextIntInRange` stays within `[lo, hi]` for generated `lo ≤ hi`; invalid seeds throw `RangeError`.
+    - _Requirements: 1.1_
+  - [ ] 2.3 Implement `src/sim/clock.ts` with an example test `src/sim/clock.test.ts`
+    - Export `SCAN_MS = 100`, `POLL_MS = 1000`, `WINDOW_START_WALL_S = 6600`, `msToT(ms)` (`Math.floor(ms / 1000)`), `hhmmss(t)`, `hhmm(t)` using `(6600 + t) mod 86400` (non-negative modulo).
+    - Test: `hhmmss(370) = '015610'`, `hhmmss(380) = '015620'`, `hhmmss(605) = '020005'`, `hhmmss(−129000) = '140000'`, `hhmm(−28800) = '1750'`, `hhmm(−60) = '0149'`.
+    - _Requirements: 1.4, 3.6_
+
+- [ ] 3. Modbus codec and server
+  - [ ] 3.1 Implement `src/sim/modbus/frames.ts` and `src/sim/modbus/errors.ts`
+    - Types `Fc03Request`, `Fc03Response`, `Fc03Exception`, `RegisterBlock`, `Result<T, E>`, `ModbusDecodeError`, `ModbusDecodeErrorCode`; class `ModbusEncodeError extends RangeError` with codes `NOT_UINT16 | NOT_UINT8 | BAD_QUANTITY | ADDRESS_OVERFLOW`.
+    - _Requirements: 2.4, 2.6_
+  - [ ] 3.2 Implement encoding in `src/sim/modbus/codec.ts` with an example test `src/sim/modbus/codec.test.ts`
+    - `encodeRequest` (12 bytes), `encodeResponse` (9 + 2N), `encodeException` (9), `toHex`. MBAP layout: transaction ID, protocol ID `0x0000`, length (bytes that follow, including unit ID), unit ID. Values big-endian.
+    - Invalid input throws `ModbusEncodeError`.
+    - Test pins the exact bytes for the design's example (`00 01 00 00 00 06 01 03 00 00 00 05`), one response, and one exception (`0x83`, code `0x02`).
+    - _Requirements: 2.1, 2.2, 2.4_
+  - [ ] 3.3 Implement decoding in `src/sim/modbus/codec.ts`
+    - `decodeRequest` and `decodeResponse` (the latter returns a response or an exception). They never throw on untrusted bytes; each failure returns `{ ok: false, error: { code, message, offset } }` using the eight codes in the design, with messages like `"MBAP length 6 but 4 bytes follow"`.
+    - Add example cases to `codec.test.ts`: truncated header, bad protocol ID, wrong function code, quantity 0 and 126, byte count mismatch.
+    - _Requirements: 2.5, 2.6_
+  - [ ] 3.4 Property test P3 in `src/sim/modbus/codec.pbt.test.ts`
+    - Generate valid requests, responses, and exceptions; encode then decode returns the original transaction ID, unit ID, address, quantity, values, and exception code.
+    - _Requirements: 2.1, 2.2, 2.4, 2.5, 2.7_
+  - [ ] 3.5 Property test P4 in `src/sim/modbus/codec.pbt.test.ts`
+    - Mutate or truncate valid frames; the decoder returns `ok: false` with the expected code (length, protocol ID, function code, quantity, byte count mismatches) and never throws.
+    - _Requirements: 2.6_
+  - [ ] 3.6 Implement `src/sim/modbus/server.ts` (`serveFc03`)
+    - `serveFc03(registers, request)`: wrong function → exception `0x01`; quantity outside 1–125 → `0x03`; `start + quantity − 1 > 4` → `0x02`; returns `null` when the MBAP header is unreadable or the unit ID is not 1. Otherwise returns an encoded response with the requested registers.
+    - _Requirements: 2.3_
+  - [ ] 3.7 Property test P5 in `src/sim/modbus/server.pbt.test.ts`
+    - Exception `0x02` exactly when `start + qty − 1 > 4` (for quantity 1–125); otherwise the response values equal `registers.slice(start, start + qty)`.
+    - _Requirements: 2.3_
+
+- [ ] 4. Case script types, keyframes, and Case 1 data
+  - [ ] 4.1 Implement `src/sim/scenario/types.ts` and `src/sim/scenario/keyframes.ts` with an example test `src/sim/scenario/keyframes.test.ts`
+    - Types `Keyframe`, `Bands`, `CaseScript` exactly as in the design.
+    - `evalKeyframes(frames, ms)`: piecewise-linear over integer ms, held at the first value before the first keyframe and at the last value after the last. Only `+ − × /`.
+    - Test against the design's `speedProfile` (1200 at 370 000, 420 at 378 000, 810 at 374 000) and `loadProfile` (`Math.round(10 × value)` equals `120 + 0.16·m` at `m` ticks after 370.0, so 136 at 380.0).
+    - _Requirements: 4.1, 7.1_
+  - [ ] 4.2 Create `src/data/cases/case-1/scenario.ts` and `src/data/cases/case-1/notes.ts`
+    - `scenario.ts` exports `CASE_1: CaseScript`, `CASE_1_BANDS`, `CASE_1_DEFAULT_SEED = 0x20261031` with every value from the design's "Case 1 parameters" table (profiles, drive, thermal, PLC, noise, bands, window and trend settings).
+    - `notes.ts` exports `CASE_1_NOTES`: (1, −129000, day-shift), (2, 340, night-watch), (3, 660, night-watch) with the exact texts from Requirement 6.
+    - These files import only types from `src/sim/scenario/types.ts`.
+    - _Requirements: 4.1, 6.2, 6.3, 6.4_
+  - [ ] 4.3 Implement `src/sim/scenario/registry.ts`
+    - `getCaseScript(caseId)` maps `'case-1'` to `CASE_1`, and throws on an unknown ID. This is the only module in `src/sim` that imports `src/data/cases/*`.
+    - _Requirements: 4.1_
+
+- [ ] 5. Plant model
+  - [ ] 5.1 Implement `src/sim/plant/drive.ts`
+    - Integer deci-ampere (dA) current: convert script amperes once with `Math.round(x × 10)`. Stall detection (speed `< stallSpeedRpm` for `≥ stallConfirmMs`, then latch `current-limit`), normal-mode target `Math.round(10 × evalKeyframes(loadProfile, τ))`, slew `±slewAPerScan`, clamp to the limit, run off gives 0.
+    - _Requirements: 7.1, 7.2_
+  - [ ] 5.2 Implement `src/sim/plant/thermal.ts`
+    - First-order winding model with transport delay: `T += (Tss[k−1−D] − T) · SCAN_MS / (τ[k−1−D] · 1000)`, `Tss = run ? tempC + c·(iA² − I_nom²) : ambientC`, delay line of `deadTimeScans` entries initialised to the steady state. `iA = dA / 10`. No `Math.exp` or `Math.pow`.
+    - _Requirements: 7.1, 7.3_
+  - [ ] 5.3 Implement `src/sim/plant/plant.ts`
+    - `PlantState` and `stepPlant(prev, prevRunBit, τ, script)`: speed from `speedProfile` while running (0 when stopped), current from `drive.ts`, temperature from `thermal.ts`, vibration from `vibProfile` while running and `vibStoppedMmS` when stopped. State is noise-free and contains no PRNG input.
+    - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5_
+  - [ ] 5.4 Property test P16 in `src/sim/plant/plant.pbt.test.ts`
+    - Using `CASE_1`: the new temperature lies between the previous temperature and the delayed target; with constant current it converges monotonically; drive current never exceeds the limit; in normal mode the current is an integer dA equal to the rounded `loadProfile` target and never exceeds 136.
+    - _Requirements: 7.2, 7.3_
+  - [ ] 5.5 Example tests in `src/sim/plant/plant.test.ts`
+    - Load-drag ramp: current 120 dA at 370.0, 136 dA at 380.0, integer dA, no step above 1 dA per scan.
+    - Jam spike: vibration jumps to 18.00 mm/s at 370.5, decays to 6.50 by 372.0 and stays elevated; after run-off it is 0.30.
+    - Stall timer: speed first below 600 rpm at 376.2 and the mode switches to current limit at 380.0 (not before).
+    - _Requirements: 7.2, 7.4_
+
+- [ ] 6. PLC
+  - [ ] 6.1 Implement `src/sim/plc/status.ts`
+    - Bit constants (Run 0, Torque warning 1, Thermal trip 2, E-stop 3), `setBit`, `clearBit`, `assertStatusWord` (throws `SimError` when any of bits 4–15 is set).
+    - _Requirements: 8.1, 8.2, 9.5_
+  - [ ] 6.2 Implement `src/sim/plc/i2t.ts`
+    - Integer accumulator: `i2t = max(0, i2t + i² − pickup²)` in dA²·scan with `pickup² = 40 000`; trip limit is `i2tTripA2Scan × 100`; helper that reports whether the limit is reached.
+    - _Requirements: 8.2_
+  - [ ] 6.3 Implement `src/sim/plc/registers.ts`
+    - `writeRegisters(plant, status, noise)`: `raw₀ = Math.round(value × scale)`; `raw = clamp(raw₀ + (raw₀ === 0 ? 0 : noise), 0, max)` for CUR, TMP, SPD, VIB using the register-map scales and ranges; STS gets the status word without noise. Takes four noise draws, always.
+    - _Requirements: 7.5, 8.4, 9.1, 9.2, 9.3, 9.4, 9.5_
+  - [ ] 6.4 Property test P15 (register half) in `src/sim/plc/registers.pbt.test.ts`
+    - For any plant values (extreme floats included, no NaN) and any noise within the script amplitudes, every written register is within its register-map range and the status word has bits 4–15 clear.
+    - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5_
+  - [ ] 6.5 Implement `src/sim/plc/plc.ts` (`scanPlc`)
+    - `PlcState`, `PlcEvent`, `scanPlc(prev, plant, nowMs, script, noise)` returning `{ next, events }`, pure. Scan order: torque warning with debounce (latched, never acknowledged), then I²t trip (emit in order: bit 2 + `MOTOR OVERTEMP TRIP`, bit 3 + `E-STOP`, bit 0 cleared), then register write. All interlock decisions use noise-free values and integer dA.
+    - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7_
+  - [ ] 6.6 Property test P14 in `src/sim/plc/plc.pbt.test.ts`
+    - For arbitrary integer-dA current traces: bit 1 sets at the first scan after `≥ debounce` of continuous time at or above the threshold and never clears; bits 2 and 3 set on the first scan with `i2t ≥ trip` and bit 0 clears in the same scan; bits 4–15 stay 0.
+    - _Requirements: 8.1, 8.2, 8.3, 8.6, 9.5_
+
+- [ ] 7. Case runner
+  - [ ] 7.1 Implement `src/sim/scenario/run-case.ts` (plant and PLC loop)
+    - `runCase(caseId, seed, options?)` with `options.noise: 'seeded' | 'off'` (default `'seeded'`). Tick `k` runs at `τ = −28 800 000 + 100·k`: `stepPlant`, four PRNG draws in order CUR, TMP, SPD, VIB (drawn on every scan), `scanPlc`. Runs through the window end.
+    - Returns the PLC events (with `scanMs`), the register block at every poll tick (1 Hz for `t ∈ [0, windowEndT]`, 1/min for the trend range), and the first tick at which noise-free speed drops below nominal (`speedDropStartMs`). Validates the seed with `assertValidSeed`. The historian is added in task 8.7.
+    - _Requirements: 1.1, 1.4, 4.1, 5.6, 7.1, 7.5, 8.4, 8.5_
+  - [ ] 7.2 Property tests P10 and P11 in `src/sim/scenario/case-1.pbt.test.ts` (`numRuns: 25`)
+    - P10: for every seed, bit-1 `scanMs ∈ [380 000, 381 000)`; bit 2, bit 3, bit 0 `scanMs ∈ [605 000, 606 000)`; `speedDropStartMs` identical across seeds and floors to 370.
+    - P11: for every seed, the PLC event list and status words equal those of the `noise: 'off'` run, and each `raw − raw₀` of a seeded poll register is within `±A` of its noise-free value (`A` from the script).
+    - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 7.1, 7.5, 8.4, 8.5_
+  - [ ] 7.3 Margin test P13 in `src/sim/scenario/case-1.scenario.test.ts` (deterministic, noise off)
+    - Using the zero-noise run: each crossing sample in the design's margin table is more than `A` from its band edge (SPD t=370/371, CUR t=380/381, TMP t=402/403, trend VIB all within 180–240 with margin > 6). Every noise-free CUR raw in `t ∈ [370, 380]` is within 120–136 and non-decreasing. If a TMP margin fails, adjust `deadTimeScans` or `copperCoeffCPerA2` in `scenario.ts` and update `design.md`.
+    - _Requirements: 4.2, 4.3, 7.6_
+
+- [ ] 8. Historian and ledger
+  - [ ] 8.1 Implement `src/sim/historian/evidence.ts` and `src/sim/historian/ids.ts`
+    - Evidence types exactly as in the design (`SampleEntry`, `TrendEntry`, `StatusChangeEntry`, `AlarmEntry`, `NoteEntry`, `EvidenceEntry`, `WireTapRecord`, `EvidenceLedger`, `Witness`, branded `EvidenceId`), the single shared evidence module. Witness mapping per `product.md`.
+    - ID builders and the register-map regexes: `EV-<CODE>-<hhmmss>`, `EV-STS-<hhmmss>-B<bit>`, `EV-ALM-<n>`, `EV-NOTE-<n>`, `EV-TRD-<CODE>-<hhmm>`.
+    - _Requirements: 3.6_
+  - [ ] 8.2 Implement `src/sim/historian/summary.ts` with an example test `src/sim/historian/summary.test.ts`
+    - Fixed-format summaries using `(raw / 10).toFixed(1)`, no `Date` or locale APIs. Test the design's examples: `Speed 1103 rpm`, `Current 39.0 A`, `Status 0x0003: Run, Torque warning`, `Torque warning bit (1) set`.
+    - _Requirements: 1.4, 3.1_
+  - [ ] 8.3 Implement `src/sim/historian/poller.ts`
+    - `poll(registers, t, transactionId, kind)`: encode the FC03 request (`unitId 1`, start 0, quantity 5), call `serveFc03`, decode the response, return the sample entries and a `WireTapRecord` with the exact bytes. A decode failure or an exception throws `SimError`. Window polls emit 5 `SampleEntry`s in register order; trend polls emit TMP and VIB `TrendEntry`s only. Never reads `PlantState` or `PlcState`.
+    - _Requirements: 3.1, 3.2, 3.3, 3.7_
+  - [ ] 8.4 Property test P6 in `src/sim/historian/poller.pbt.test.ts`
+    - For generated valid register blocks and times: each sample's `raw` equals the value decoded from the retained response bytes, and every poll has exactly one wire-tap record whose request and response decode cleanly.
+    - _Requirements: 3.1, 3.2, 3.3_
+  - [ ] 8.5 Implement `src/sim/historian/ledger.ts`
+    - `buildLedger(simEntries, notes)`, `ledgerFromEntries(entries, wireTap)`, `visibleAt(t)` (binary search upper bound, frozen slice, `RangeError` on NaN), `wireTapAt(t)`, `byId`, `serializeLedger` (canonical JSON: fixed key order, bytes as hex).
+    - Order: stable sort by `t`, ties keep emission order then notes. Throws `SimError` on a duplicate ID, unsorted input, or raw value out of range. Alarm numbering `n` assigned in emission order.
+    - _Requirements: 3.6, 3.9, 3.10, 3.11_
+  - [ ] 8.6 Property test P8 in `src/sim/historian/ledger.pbt.test.ts`
+    - On generated sorted entry sets (with negative-`t` entries) and any finite `t`: `visibleAt(t)` has no entry with `e.t > t` and equals the linear filter; every `t < 0` entry is visible for all `t ∈ [0, 900]`; the same holds for `wireTapAt`.
+    - _Requirements: 3.9, 3.10, 3.11_
+  - [ ] 8.7 Wire the historian into `runCase` and add `src/sim/index.ts`
+    - `runCase` additionally polls on poll ticks (`τ mod 1000 = 0` for `t ∈ [0, 900]`, `τ mod 60 000 = 0` for `t ∈ [−28 800, −60]`, transaction IDs from 1), converts PLC events into status-change and alarm entries (`t = floor(scanMs / 1000)`), and returns the built ledger together with the earlier outputs. The exported `runCase` result type must keep the poll register snapshots, because the worker handler serves frames from them.
+    - `src/sim/index.ts` exports `runCase`, `buildLedger`, `ledgerFromEntries`, and the public types.
+    - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.7, 6.5_
+  - [ ] 8.8 Property test P7 in `src/sim/historian/ledger.pbt.test.ts` (`numRuns: 25`)
+    - For a full seeded `runCase`: all IDs are unique and match the register-map regexes; every status-change and alarm entry has `t = floor(scanMs / 1000)`.
+    - _Requirements: 3.4, 3.5, 3.6_
+  - [ ] 8.9 Property test P15 (ledger half) in `src/sim/plc/registers.pbt.test.ts` (`numRuns: 25`)
+    - For a full seeded `runCase`: every ledger entry with a `register` has a `raw` within that register's range.
+    - _Requirements: 9.6_
+  - [ ] 8.10 Property test P2 in `src/sim/scenario/run-case.pbt.test.ts` (`numRuns: 25`)
+    - Two `runCase` calls with the same seed give identical `serializeLedger` output and identical entry IDs.
+    - _Requirements: 1.3, 1.4, 1.5, 3.8_
+  - [ ] 8.11 Property tests P9 and P12 in `src/sim/scenario/case-1.pbt.test.ts` (`numRuns: 25`)
+    - P9: first SPD < 1150 is at least 2 s before the first CUR > 140; first CUR > 140 is before the first TMP > 670; `EV-ALM-1` before `EV-ALM-2`; no TMP > 670 before `t=370`; all trend VIB within 180–240.
+    - P12: exactly the three alarms (`TORQUE WARNING`, `MOTOR OVERTEMP TRIP`, `E-STOP`), the three notes (IDs, `t`, exact texts), and the four status changes (`EV-STS-015620-B1`, `EV-STS-020005-B2`, `EV-STS-020005-B3`, `EV-STS-020005-B0`); nothing else of those kinds.
+    - _Requirements: 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8_
+
+- [ ] 9. Worker handler
+  - [ ] 9.1 Implement `src/sim/plc/worker-protocol.ts` and `src/sim/plc/worker-handler.ts` with an example test `src/sim/plc/worker-handler.test.ts`
+    - Message types as in the design. `createWorkerHandler()` returns `(msg: WorkerRequest) => WorkerResponse`: `load` runs `runCase` and keeps the per-second register snapshots; `fc03` serves the frame with `serveFc03` against the snapshot for `floor(t)`; `t` outside `[0, windowEndT]` returns `{ type: 'error' }`.
+    - Test: `load` returns the ledger entries and wire tap; an `fc03` frame at `t=381` decodes to the same five raw values as the `EV-CUR-015621` / `EV-SPD-015621` / etc. samples at `t=381`; `t=−1` and `t=901` return errors; an `fc03` before `load` returns an error.
+    - _Requirements: 3.2, 8.7_
+  - [ ] 9.2 Implement `src/sim/plc/plc.worker.ts`
+    - Begins with `/// <reference lib="webworker" />`, wires `self.onmessage` to the handler and posts the response. It is the only file that uses the WebWorker lib. Run `npm run typecheck` and `npm run lint`.
+    - _Requirements: 8.7, 10.6_
+
+- [ ] 10. Physics documentation
+  - [ ] 10.1 Write `docs/physics.md`
+    - Explain, with the numeric values from `scenario.ts`: current limit 39 A and slew; the 12.0 → 13.6 A load-drag phase (the speed encoder sits on the belt and sees the jam first; the drive pulley slips and load torque builds, so current climbs inside the band; the drive saturates only once the stall is confirmed, speed < 600 rpm for 3.8 s at 380.0, then current slews to 39 A); temperature rise and the winding-model constants (ambient 30 °C, 0.0395 K/A², τ 60 s running and 300 s stopped, 20 s dead time and why); vibration spike (18.00 mm/s at 370.5, decay to 6.50, stopped 0.30) and why; I²t pickup and trip limit (about 18 s at 6 × FLA).
+    - Check every number in the document against `scenario.ts`.
+    - _Requirements: 7.7_
+
+- [ ] 11. Golden scenario test and final verification
+  - [ ] 11.1 Extend `src/sim/scenario/case-1.scenario.test.ts` with the default-seed golden checks
+    - Run `runCase('case-1', CASE_1_DEFAULT_SEED)` and assert counts: 4505 samples, 960 trend, 4 status changes, 3 alarms, 3 notes, 5475 entries total.
+    - Assert the derived timeline: bit 1 `scanMs = 380 800`, bits 2, 3, 0 `scanMs = 605 500`, status words 1 → 3 → 14, first SPD < 1150 at `t=371` (`EV-SPD-015611`), first CUR > 140 at `t=381` (`EV-CUR-015621`), first TMP > 670 at `t=403`.
+    - Snapshot the SHA-256 (via `node:crypto`) of `serializeLedger`. Generate the value once, review it, then pin it with a comment that a change invalidates the cached testimony owned by `investigation-engine`.
+    - _Requirements: 4.2, 4.3, 4.4, 4.5, 5.1, 5.2, 6.1, 6.5, 10.3_
+  - [ ] 11.2 Run the full gate
+    - `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario`, `npm run build` all pass. `npm run eval:grounding` is out of scope here: it fails until `investigation-engine` creates `scripts/eval-grounding.ts`.
+    - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6_
