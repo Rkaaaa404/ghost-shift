@@ -21,8 +21,24 @@ const restrictedGlobals = (names) =>
     message: `'${name}' is not allowed in pure sim/engine code.`,
   }));
 
-const baseImportPatterns = ['**/ui/**', '**/planning/**', 'react/*'];
-const baseImportPaths = ['react', 'react-dom'];
+const baseImportPatterns = [
+  '**/ui/**',
+  '**/planning/**',
+  'react/*',
+  '**/api/**',
+  '**/scene/**',
+  '@google/genai/*',
+];
+const baseImportPaths = ['react', 'react-dom', '@google/genai'];
+
+const serverImportPaths = ['react', 'react-dom'];
+const serverImportPatterns = [
+  '**/ui/**',
+  '**/scene/**',
+  '**/planning/**',
+  'react/*',
+  'react-dom/*',
+];
 
 const nodeBuiltinNames = builtinModules.filter((name) => !name.startsWith('_'));
 
@@ -31,6 +47,16 @@ export default tseslint.config(
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
   prettier,
+  {
+    // Only api/ and scripts/ may import the Gemini SDK; no src code reaches into api/ or scene/ by path.
+    files: ['src/**/*.ts', 'src/**/*.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { paths: baseImportPaths, patterns: baseImportPatterns },
+      ],
+    },
+  },
   {
     files: ['src/sim/**/*.ts', 'src/engine/**/*.ts'],
     rules: {
@@ -85,6 +111,29 @@ export default tseslint.config(
         {
           paths: [...baseImportPaths, ...nodeBuiltinNames],
           patterns: [...baseImportPatterns, 'node:*'],
+        },
+      ],
+    },
+  },
+  {
+    // Server-side code: Node APIs allowed; no UI, scene or planning imports.
+    files: ['api/**/*.ts', 'scripts/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { paths: serverImportPaths, patterns: serverImportPatterns },
+      ],
+    },
+  },
+  {
+    // api/ may not reach into scripts/.
+    files: ['api/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: serverImportPaths,
+          patterns: [...serverImportPatterns, '**/scripts/**'],
         },
       ],
     },

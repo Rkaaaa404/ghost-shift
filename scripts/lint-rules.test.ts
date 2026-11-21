@@ -72,3 +72,46 @@ describe('sim/engine purity lint rules', () => {
     ).toBeGreaterThanOrEqual(1);
   });
 });
+
+describe('server/client split lint rules', () => {
+  const sdk = "import '@google/genai';\n";
+
+  it.each(['src/ui/x.ts', 'src/engine/narrator/x.ts'])(
+    'rejects the Gemini SDK in %s',
+    async (filePath) => {
+      expect(await errorCount(sdk, filePath)).toBeGreaterThanOrEqual(1);
+    },
+  );
+
+  it('rejects a Gemini SDK subpath import in src/ui', async () => {
+    expect(
+      await errorCount("import '@google/genai/web';\n", 'src/ui/x.ts'),
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it('accepts the Gemini SDK in api/_lib and scripts', async () => {
+    expect(await errorCount(sdk, 'api/_lib/x.ts')).toBe(0);
+    expect(await errorCount(sdk, 'scripts/x.ts')).toBe(0);
+  });
+
+  it('rejects process in src/engine/narrator but accepts it in api/_lib and scripts', async () => {
+    const code = 'export const x = process.env.X;\n';
+    expect(
+      await errorCount(code, 'src/engine/narrator/x.ts'),
+    ).toBeGreaterThanOrEqual(1);
+    expect(await errorCount(code, 'api/_lib/x.ts')).toBe(0);
+    expect(await errorCount(code, 'scripts/x.ts')).toBe(0);
+  });
+
+  it('rejects importing UI code from api/_lib', async () => {
+    expect(
+      await errorCount("import '../../src/ui/x';\n", 'api/_lib/x.ts'),
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it('rejects importing scripts from api', async () => {
+    expect(
+      await errorCount("import '../scripts/x';\n", 'api/x.ts'),
+    ).toBeGreaterThanOrEqual(1);
+  });
+});
