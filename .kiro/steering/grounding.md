@@ -35,7 +35,7 @@ Reject the whole response if any of these hold:
 2. An ID does not exist in the ledger, or has `t > cursor`.
 3. An ID belongs to another witness and is not pinned by the player.
 4. A number in `text` does not match the cited evidence (after unit conversion and rounding to the displayed precision).
-5. Before a `supported` verdict exists for the current accusation: the claim contains causal language (`because`, `caused`, `due to`, `led to`, `resulted in`, `so the`) or names a hypothesis using any term in the blocked-terms list at `src/engine/narrator/blocked-terms.ts` (owned by `investigation-engine`; includes hypothesis IDs and their canonical descriptions).
+5. Before a `supported` verdict exists for the current accusation: the claim contains any causal phrase, diagnosis term, or hypothesis term (inflected forms included) from the single list in `src/engine/narrator/blocked-terms.ts` (owned by `investigation-engine`; see its requirements for the full lists). This is a lexical screen; subtle paraphrases are caught by the grounding evaluation's manual review.
 6. The response is not valid JSON or does not match the schema.
 
 On rejection: regenerate **once**, then use the fallback tiers.

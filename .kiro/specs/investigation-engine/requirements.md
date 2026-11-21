@@ -49,13 +49,14 @@ All UI: screens, pin board, charts, the "Séance offline" toggle, and how verdic
 - **Band**: The inclusive raw-value steady-state range for a signal in `CASE_1_BANDS` (CUR 100–140, TMP 630–670, SPD 1150–1250, VIB 180–240).
 - **Coroner_Report**: The causal chain for the case, as ordered steps, each with a fixed label and evidence IDs, plus pin coverage on the supported path.
 - **Reveal_Request**: An explicit player request to see the Coroner_Report after any verdict.
-- **Supported_State**: True when the current Accusation has a `supported` verdict. While it is false, validator check 5 applies.
+- **Supported_State**: True when the current Accusation has a `supported` verdict and its `cursor` is ≤ the request Cursor. An Accusation made at a later cursor than the request counts as no verdict. While Supported_State is false, validator check 5 applies.
 - **Narrator**: The code in `src/engine/narrator/` that produces witness testimony.
 - **Narrator_Input**: The only data passed to a provider: witness, question, selected visible evidence, pinned entries, current verdict, and prompt version.
 - **Narrator_Input_Builder**: The function that builds Narrator_Input from the Ledger and the request.
 - **Narrator_Response**: `{ claims: [{ text, evidence_ids }], unsupported }` as defined in `grounding.md`.
 - **Validator**: The code that applies the six checks in `grounding.md` to a raw provider output or cached response.
-- **Blocked_Terms**: The phrase lists exported by `src/engine/narrator/blocked-terms.ts`: hypothesis terms and causal phrases.
+- **Blocked_Terms**: The phrase lists exported by `src/engine/narrator/blocked-terms.ts`: hypothesis terms, diagnosis terms, and causal phrases, each with its inflected forms (Requirement 5, criterion 5).
+- **Mandatory_Entries**: The entries of the questioned witness that the Narrator_Input_Builder always includes when visible (Requirement 4, criterion 1).
 - **Display_Precision**: Decimal places used when showing a value: CUR 1 (A), TMP 1 (°C), SPD 0 (rpm), VIB 2 (mm/s RMS). These match the summaries in `src/sim/historian/summary.ts`.
 - **Question_Intent**: A member of a closed list of question kinds defined by the Engine, including `other`.
 - **Intent_Classifier**: The pure function that maps free question text to a Question_Intent.
@@ -144,7 +145,12 @@ All UI: screens, pin board, charts, the "Séance offline" toggle, and how verdic
 
 #### Acceptance Criteria
 
-1. THE Narrator_Input_Builder SHALL build Narrator_Input from (Ledger, witness, Cursor, question, Pin_Set, current verdict) and SHALL include only: the witness; the Question_Intent and optional free text; a bounded, deterministic selection of the witness's own Visible_Evidence; the pinned entries; the current verdict as `{ hypothesis, verdict }` or null; and the prompt version.
+1. THE Narrator_Input_Builder SHALL build Narrator_Input from (Ledger, witness, Cursor, question, Pin_Set, current verdict) and SHALL include only: the witness; the Question_Intent and optional free text; a bounded, deterministic selection of the witness's own Visible_Evidence; the pinned entries; the current verdict as `{ hypothesis, verdict }` or null (null when there is no verdict, including an Accusation whose `cursor` is greater than the request Cursor); and the prompt version. THE selection SHALL always include the following Mandatory_Entries, each only if it belongs to the questioned witness and has t ≤ Cursor, and SHALL then fill with the most recent remaining samples of the witness, latest t first and ties by ID, up to the bound defined in the design:
+   1. for each of the witness's signals that has a Band, its first `sample` entry with raw outside the Band, and the last in-band `sample` entry with a smaller t;
+   2. all of the witness's status-change, alarm, and note entries;
+   3. for each of the witness's signals that has context-trend entries, the latest in-band `trend` entry.
+
+   THE bound SHALL be at least the largest number of Mandatory_Entries any witness can have at any Cursor in Case 1, so that filling never drops a Mandatory_Entry.
 2. THE Narrator_Input SHALL NOT contain Future_Entries, entries of other witnesses unless pinned, `case-1.md` content, `CaseScript` parameters, Coroner_Report content, checker rules, or any statement of which hypothesis is true.
 3. THE Narrator_Input_Builder SHALL NOT import from `src/engine/checker/` except the verdict types, and SHALL NOT import `CaseScript` profiles or thresholds; a dependency test SHALL enforce this.
 4. IF a pinned ID is unknown or belongs to a Future_Entry, THEN THE Narrator_Input_Builder SHALL reject the request with an input error.
@@ -157,6 +163,7 @@ All UI: screens, pin board, charts, the "Séance offline" toggle, and how verdic
 11. IF `GEMINI_API_KEY` is unset or empty, THEN creating the Gemini_Provider SHALL fail with a configuration error that contains no environment values, and no network request SHALL be made.
 12. THE Fake_Provider SHALL be deterministic, need no key or network, return by default a valid Narrator_Response derived from its Narrator_Input, support scripted outputs (fixed raw text, a thrown error, a hang until aborted), and record every Narrator_Input it receives.
 13. FOR ALL Cursors, witnesses, visible Pin_Sets, and verdicts, every entry in the Narrator_Input, and every entry recorded by the Fake_Provider during `narrate()`, SHALL have t ≤ Cursor and SHALL belong to the questioned witness unless pinned (narrator no-future-knowledge property).
+14. FOR ALL Cursors, witnesses, Pin_Sets, verdicts, and Question_Intents, every Mandatory_Entry that is visible at the Cursor SHALL be present in the Narrator_Input, and the selection SHALL be identical for identical inputs (mandatory-selection property). The Engine SHALL include example tests on the default seed that at Cursor 900 The Belt's input still contains `EV-SPD-015610` and `EV-SPD-015611` although the most recent samples are all after the trip, and that at Cursor 900 The Stator's input contains the latest in-band `EV-TRD-TMP-*` entry, `EV-TMP-015643`, and the last in-band TMP sample before it.
 
 ### Requirement 5: Response schema and validator
 
@@ -174,13 +181,19 @@ All UI: screens, pin board, charts, the "Séance offline" toggle, and how verdic
    6. the output is not valid JSON or does not match the schema.
 3. THE Validator SHALL accept a number in `text` only if it matches one of the following for some cited entry: the value at Display_Precision, or that value rounded to fewer decimal places when the text uses fewer; the entry's wall-clock time as HH:MM:SS or HH:MM; the whole-second difference between the t values of two cited entries; the entry's register address, status bit number, or alarm or note number; or a number that appears in the cited note or alarm text.
 4. THE Validator SHALL treat spelled-out cardinal numbers followed by a unit or time word as numbers under criterion 3. The word lists are defined in the design.
-5. `blocked-terms.ts` SHALL export the hypothesis terms (each Hypothesis_ID, its short code, its canonical description, and its short name) and the causal phrases `because`, `caused`, `due to`, `led to`, `resulted in`, and `so the`. THE Validator SHALL match them case-insensitively on whole words after converting hyphens and underscores to spaces and collapsing whitespace.
+5. `blocked-terms.ts` SHALL export three lists, each with explicit inflected forms (plural, possessive, `-s`, `-ed`, `-ing`, and noun forms), not a stemmer:
+   1. the hypothesis terms: each Hypothesis_ID, its short code, its canonical description, and its short name, plus the forms of each;
+   2. the diagnosis terms and their forms, at least `jam`, `jams`, `jammed`, `jamming`; `seize`, `seizes`, `seized`, `seizing`, `seizure`; and `burn out`, `burns out`, `burned out`, `burnt out`, `burning out`, `burnout`;
+   3. the causal phrases `because`, `caused`, `due to`, `led to`, `resulted in`, and `so the`, plus the diagnosis verbs and causal connectors `triggered`, `therefore`, `as a result`, `which made`, `resulting in`, and `responsible for`, and the forms of each (for example `causes`, `causing`, `leads to`, `leading to`).
+
+   THE Validator SHALL match all of them case-insensitively on whole words after converting hyphens and underscores to spaces and collapsing whitespace, so that `Jammed`, `burnt-out`, and `as  a result` are all caught.
 6. THE Blocked_Terms SHALL NOT match any `summary` or `text` field of any Case 1 Ledger entry or any witness display name, and a test SHALL enforce this so that quoting evidence never fails check 5.
 7. THE Validator SHALL return either the parsed Narrator_Response or a list of failures, each with its check number and claim index. It SHALL be pure and deterministic, and the client, the Narrate_Adapter, and both scripts SHALL use the same implementation.
 8. FOR ALL responses that pass the Validator, adding to any claim an ID that does not exist in the Ledger, or an ID with t > Cursor, SHALL cause rejection (unknown-ID and future-ID rejection property).
 9. FOR ALL responses, emptying any claim's `evidence_ids` SHALL cause rejection (uncited-claim rejection property).
 10. FOR ALL generated responses built only from visible own-witness IDs, observational text, and numbers derived from the cited entries, THE Validator SHALL accept them (no-false-rejection property).
-11. THE Engine SHALL include example tests for checks 3, 4, 5, and 6, including a causal sentence rejected before a supported verdict and accepted after one.
+11. THE Engine SHALL include example tests for checks 3, 4, 5, and 6, including a causal sentence rejected before a supported verdict and accepted after one, and rejection before a supported verdict of sentences containing `jammed`, `seizing`, `burnt out`, `therefore`, `as a result`, and `responsible for`.
+12. Check 5 is a lexical screen. THE Engine SHALL NOT claim that check 5 catches subtle paraphrases of a cause or diagnosis that use no Blocked_Term; those are covered by the Grounding_Eval manual review (Requirement 10, criterion 8), not by check 5.
 
 ### Requirement 6: Question intents, time buckets, and the testimony cache
 
@@ -189,13 +202,14 @@ All UI: screens, pin board, charts, the "Séance offline" toggle, and how verdic
 #### Acceptance Criteria
 
 1. THE Narrator SHALL define a closed list of Question_Intents that includes `other`, plus an Intent_Classifier that maps free text to an intent deterministically.
-2. THE Narrator SHALL define, per case, an ordered list of Time_Buckets that is contiguous and covers [0, 900], so that every Cursor maps to exactly one bucket.
+2. THE Narrator SHALL define, per case, an ordered list of Time_Buckets that is contiguous and covers [0, 900], so that every Cursor maps to exactly one bucket. For the default-seed Ledger, the bucket boundaries SHALL include every t at which any witness's own visible evidence changes meaning, so that cached testimony cannot go stale inside a bucket: the t of every note, alarm, and status-change entry, and, for each signal, the t of its first out-of-band `sample` (raw outside the Band), of the last in-band `sample` before it, and of its first back-in-band `sample` after it. Each such t SHALL be the `bucketStart` of a bucket. For Case 1 this includes at least 340, 370, 371, 380, 381, 403, 605, and 660.
 3. THE Testimony_Cache SHALL contain `schemaVersion`, `caseId`, `seed`, `ledgerDigest` (SHA-256 of `serializeLedger` for that seed), `promptVersion`, `model`, and `entries`. Each entry SHALL hold `witness`, `bucketStart`, `intent`, and `response`, the key (witness, bucketStart, intent) SHALL be unique, and entries SHALL be sorted by that key.
 4. THE Narrator SHALL look up cached testimony by the exact key (case, witness, Time_Bucket of the Cursor, Question_Intent).
 5. WHEN a cache entry matches, THE Narrator SHALL re-run the Validator against the actual Cursor, Pin_Set, and Supported_State, and SHALL serve the entry only if it passes.
 6. EVERY Testimony_Cache entry SHALL cite only the entry's own witness's IDs with t ≤ `bucketStart`, and SHALL pass the Validator at Cursor = `bucketStart` with an empty Pin_Set and Supported_State false. A test SHALL check the committed file.
 7. A test SHALL fail when the committed `ledgerDigest` differs from the digest of the current default-seed Ledger.
 8. WHEN the Testimony_Cache is empty or has no entry for a key, THE Narrator SHALL continue to the next fallback tier without error.
+9. FOR ALL witnesses and all default-seed Ledger entries of that witness that are a note, an alarm, a status change, a first out-of-band `sample`, the last in-band `sample` before it, or a first back-in-band `sample`, with t in [0, 900], no Time_Bucket SHALL satisfy bucketStart < t < bucketEnd, so every such entry starts a new bucket (bucket-boundary property; the last bucket's bucketEnd is 901). THE Engine SHALL also include an example test that 340, 370, 371, 380, 381, 403, 605, and 660 are each a `bucketStart`.
 
 ### Requirement 7: Template tier and the fallback chain
 
@@ -221,8 +235,8 @@ All UI: screens, pin board, charts, the "Séance offline" toggle, and how verdic
 #### Acceptance Criteria
 
 1. THE Narrate_Adapter SHALL be `api/narrate.ts`, a handler from a Fetch API `Request` to a `Response` that delegates to `narrate()`, with any host-specific glue kept outside the core handler.
-2. THE Narrate_Adapter SHALL accept only `POST` with `Content-Type: application/json` and a body of at most 4 KB containing `caseId`, `witness`, `cursor`, `pins` (at most 64 IDs), `question` (`{ intent }` or `{ text }`), and an optional `accusation` (`{ hypothesis, pins, cursor }`). It SHALL reject anything else with status 405, 413, or 400 and a generic message.
-3. THE Narrate_Adapter SHALL build the Ledger from `caseId` with the case's default seed once per server instance, memoized at module scope, and SHALL reuse it across requests, because `runCase` simulates the 8-hour trend at 100 ms ticks. It SHALL NOT rebuild the Ledger per request. THE Narrate_Adapter SHALL recompute the verdict with the Checker from `accusation`, and SHALL never accept evidence entries, summaries, or verdict values from the client.
+2. THE Narrate_Adapter SHALL accept only `POST` with `Content-Type: application/json` and a body of at most 4 KB containing `caseId`, `witness`, `cursor`, `pins` (at most 64 IDs), `question` (`{ intent }` or `{ text }`), and an optional `accusation` (`{ hypothesis, pins, cursor }`, where `cursor` is an integer in [0, 900] and MAY be greater than the request `cursor`). It SHALL reject anything else with status 405, 413, or 400 and a generic message.
+3. THE Narrate_Adapter SHALL build the Ledger from `caseId` with the case's default seed once per server instance, memoized at module scope, and SHALL reuse it across requests, because `runCase` simulates the 8-hour trend at 100 ms ticks. It SHALL NOT rebuild the Ledger per request. THE Narrate_Adapter SHALL recompute the verdict with the Checker from `accusation`, and SHALL never accept evidence entries, summaries, or verdict values from the client. IF `accusation.cursor` is greater than the request `cursor`, THEN THE Narrate_Adapter SHALL treat the request as having no verdict: it SHALL NOT run the Checker on that accusation, SHALL pass a null verdict to `narrate()`, and Supported_State SHALL be false. Otherwise the Checker result at `accusation.cursor` SHALL set the verdict, and Supported_State SHALL be true only when that verdict is `supported`.
 4. THE Rate_Limiter SHALL enforce a global daily cap on provider calls, counting regenerations and resetting at 00:00 UTC, and a per-client limit of calls per time window. It SHALL read these from environment variables with defaults chosen in the design, so that the daily cap × the days until 2027-01-29 at published Flash-tier pricing stays within US$10 for one instance.
 5. THE Rate_Limiter SHALL keep its counters in memory in module scope, as a best-effort limiter, behind a storage interface. The design SHALL document that counters reset on a cold start and are not shared between instances (Introduction, Decisions, item 3).
 6. THE Rate_Limiter SHALL identify clients by the host-supplied client address, hold that identity only in memory, never log or persist it, and put requests with no identity into one shared bucket.
@@ -234,6 +248,7 @@ All UI: screens, pin board, charts, the "Séance offline" toggle, and how verdic
 12. A test SHALL set a sentinel `GEMINI_API_KEY` and assert that it never appears in any response or captured log line, including when the provider throws an error whose message contains the sentinel.
 13. No module under `src/` SHALL import the Gemini_Provider or `@google/genai`, and the production build output SHALL NOT contain the string `GEMINI_API_KEY`. A test or build check SHALL enforce both.
 14. THE repository SHALL include `.env.example` listing `GEMINI_API_KEY`, `GEMINI_MODEL`, and every limit, timeout, and kill-switch variable with placeholder or default values only, and a test SHALL assert that no value in it matches the Google API key pattern `AIza[0-9A-Za-z_-]{35}`. The existing `.gitignore` rule `!.env.example` keeps it tracked while other `.env*` files stay ignored.
+15. THE Engine SHALL include an example test on the default seed with the accusation `H3-jam`, pins {`EV-SPD-015610`, `EV-SPD-015611`, `EV-STS-015620-B1`}, and `accusation.cursor` 380, which is `supported`. At request cursor 375, the Narrate_Adapter SHALL return status 200, the Fake_Provider SHALL record a null verdict, and a causal claim SHALL be rejected by check 5. At request cursor 380 and at 381, the recorded verdict SHALL be `{ hypothesis: 'H3-jam', verdict: 'supported' }` and the same causal claim SHALL be accepted. The response at cursor 375 SHALL NOT indicate that an accusation was ignored.
 
 ### Requirement 9: Testimony cache builder
 
