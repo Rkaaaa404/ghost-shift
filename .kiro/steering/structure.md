@@ -1,0 +1,79 @@
+---
+inclusion: always
+---
+
+# Structure
+
+## Layout
+
+```
+/                          repository root (public GitHub repo)
+├─ .kiro/
+│  ├─ steering/            these files
+│  ├─ specs/               incident-sim, investigation-engine, investigation-ui
+│  └─ hooks/
+├─ api/
+│  └─ narrate.ts           serverless adapter → src/engine/narrator (server side only)
+├─ src/
+│  ├─ sim/                 Spec 1: incident-sim
+│  │  ├─ prng.ts           seeded PRNG
+│  │  ├─ scenario/         ground-truth event scripts per case
+│  │  ├─ plant/            physics: speed, current, temperature, vibration
+│  │  ├─ plc/              scan cycle, interlocks, register writes (runs in a Web Worker)
+│  │  ├─ modbus/           MBAP/FC03 encode/decode
+│  │  └─ historian/        poller → evidence ledger
+│  ├─ engine/              Spec 2: investigation-engine
+│  │  ├─ checker/          hypotheses, rules, verdicts
+│  │  └─ narrator/         contract, schema, validator, cache lookup, templates, prompts/
+│  ├─ ui/                  Spec 3: investigation-ui (components, screens, theme)
+│  ├─ data/cases/case-1/   scenario parameters, human notes, cached testimony
+│  └─ main.tsx
+├─ scripts/
+│  └─ eval-grounding.ts    baited-question suite
+├─ docs/
+│  ├─ kiro-log.md          dated Kiro evidence log
+│  └─ physics.md           why the simulated values are plausible
+├─ planning/               private planning notes; git-ignored, never import from here or reference publicly
+├─ .gitignore              ignores planning/, node_modules/, dist/, .env*; never ignores .kiro/
+├─ LICENSE                 OSI license detectable by GitHub
+└─ README.md
+```
+
+## Dependency rules
+
+- `src/sim` imports nothing from `src/engine`, `src/ui`, or `api`.
+- `src/engine` may import types and the ledger from `src/sim`, never from `src/ui`.
+- `src/ui` may import from `src/sim` and `src/engine`.
+- `api/` imports only from `src/engine/narrator` and shared types. It never imports UI code.
+- Nothing imports from `planning/`.
+
+## Spec ownership
+
+| Spec | Owns |
+|---|---|
+| `incident-sim` | `src/sim/**`, `src/data/cases/**` (except cached testimony and eval fixtures), `docs/physics.md` |
+| `investigation-engine` | `src/engine/**`, `api/**`, `scripts/eval-grounding.ts`, cached testimony files, eval fixtures |
+| `investigation-ui` | `src/ui/**`, `src/main.tsx` |
+
+A task in one spec must not rewrite another spec's files except to consume a published type. If a change is needed across specs, update the owning spec first.
+
+### Files inside `src/data/cases/case-1/`
+
+| File | Owner spec |
+|---|---|
+| `scenario.ts` — timing constants, threshold constants, signal parameters | `incident-sim` |
+| `testimony-cache.json` — pre-generated witness responses | `investigation-engine` |
+| `eval-questions.json` — grounding evaluation fixture | `investigation-engine` |
+| `notes.ts` — human note text and metadata | `incident-sim` |
+
+## Naming
+
+- Evidence IDs follow `register-map.md` (`EV-SPD-015610` and similar).
+- Hypotheses: `H1-motor-thermal`, `H2-bearing`, `H3-jam` (Case 1).
+- Files: `kebab-case.ts`; React components `PascalCase.tsx`; tests `*.test.ts`, property-based tests `*.pbt.test.ts`.
+
+## Kiro artifacts
+
+- `/.kiro` is committed and **never** listed in `.gitignore`.
+- Log notable Kiro effects in `docs/kiro-log.md` as: date · task · Kiro action · artifact · effect.
+- Use the real current date (the project runs Oct 30 – Dec 4, **2026**). Get it from the system clock (for example, `date`); never guess a date.
