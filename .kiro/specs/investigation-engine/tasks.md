@@ -318,11 +318,11 @@ Conventions for every task: `src/engine/**` is pure TypeScript (no React, DOM, n
   - [x] 10.6 Checkpoint: run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run eval:grounding -- --provider=fake`; all pass
     - _Requirements: 1.8, 1.9, 10.4, 10.7_
 
-- [ ] 11. Final verification
-  - [ ] 11.1 Add the offline scenario test `src/engine/case-1.scenario.test.ts`
+- [x] 11. Final verification
+  - [x] 11.1 Add the offline scenario test `src/engine/case-1.scenario.test.ts`
     - `tech.md` defines `test:scenario` as replaying each case and checking the ledger and verdicts. On the default seed, with no provider and the committed cache: the checker oracles from Requirement 2.16; Reveal at 900 with all six steps; and for every witness at every bucket start, `narrate()` returns either `silent` (The Night Watch before 340 only) or a testimony Narration that passes the validator. This shows the case is solvable with the model off.
     - _Requirements: 2.16, 3.14, 7.8_
-  - [ ] 11.2 Run the full gate and review coverage
+  - [x] 11.2 Run the full gate and review coverage
     - `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario`, `npm run build` (including `check-bundle`), and `npm run eval:grounding -- --provider=fake` all pass.
     - Confirm each requirement and property in the tables below has a passing test, then mark the spec complete.
     - _Requirements: 1.9, 8.13, 10.7_
