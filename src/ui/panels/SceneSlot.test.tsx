@@ -46,13 +46,12 @@ afterEach(() => {
 });
 
 describe('SceneSlot (16.7, 16.8)', () => {
-  it('renders nothing without a loader: the production glob finds no scene file here', () => {
-    expect(DEFAULT_SCENE_LOADER).toBeUndefined();
-    stubWebgl2(true);
-    const { container } = render(
-      <SceneSlot model={MODEL} onSelectWitness={() => undefined} />,
-    );
-    expect(container).toBeEmptyDOMElement();
+  // This case used to assert that the production glob found no scene file. That
+  // was only true because the glob path was wrong ('../scene' from
+  // src/ui/panels/). Now that src/scene/index.tsx exists, the default loader
+  // must find it; SceneSlot.loader.test.ts checks the path against the disk.
+  it('uses the production glob loader by default, now that the scene exists', () => {
+    expect(DEFAULT_SCENE_LOADER).toBeTypeOf('function');
   });
 
   it('renders nothing with a loader but no WebGL 2 context', async () => {

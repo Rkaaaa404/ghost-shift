@@ -18,7 +18,8 @@ export type SceneLoader = () => Promise<unknown>;
 // The production loader: the scene module if `src/scene/index.tsx` exists, and
 // nothing otherwise. Vite compiles the glob to a lazy dynamic import, so the
 // scene is a separate chunk and no UI file names it statically.
-const sceneModules = import.meta.glob('../scene/index.tsx');
+// Path is relative to this file (src/ui/panels/), so two levels up reach src/.
+const sceneModules = import.meta.glob('../../scene/index.tsx');
 const sceneEntry = Object.values(sceneModules)[0];
 
 export const DEFAULT_SCENE_LOADER: SceneLoader | undefined = sceneEntry;
