@@ -12,3 +12,12 @@ export async function POST(request: Request): Promise<Response> {
     env: process.env,
   });
 }
+
+/**
+ * Availability probe. Routed to the same handler, which rejects every
+ * non-POST method with a JSON 405 before building the ledger or calling
+ * the model, so the client can tell "function deployed" from "no route".
+ */
+export async function GET(request: Request): Promise<Response> {
+  return POST(request);
+}
