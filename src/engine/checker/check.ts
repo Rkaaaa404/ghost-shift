@@ -1,16 +1,28 @@
 import type { EvidenceEntry, EvidenceId, EvidenceLedger } from '../../sim';
 import { err, ok } from '../result';
 import type { Result } from '../result';
-import { compareEntries } from './case-1-rules';
+import {
+  H3_ORDER_T,
+  compareEntries,
+  curHigh,
+  earliest,
+  latest,
+  sortedIds,
+  tmpHigh,
+  torqueLatch,
+} from './case-1-rules';
 import { ruleH1 } from './h1';
 import { ruleH2 } from './h2';
-import { ruleH3 } from './h3';
+import { isH3A, isH3C, ruleH3 } from './h3';
 import { BAD_PINS_MESSAGE, HYPOTHESIS_IDS } from './types';
 import type {
   Accusation,
   CheckerInputError,
   CheckerResult,
+  CoronerReport,
+  CoronerStep,
   HypothesisId,
+  RevealError,
 } from './types';
 
 const WINDOW_END_T = 900;
@@ -91,10 +103,155 @@ function evaluate(
     };
   }
   const r = ruleH3(visible, pins);
-  return {
+  const result: CheckerResult = {
     ...base,
     verdict: r.verdict,
     contradictingIds: [],
     missingEvidence: r.missing,
   };
+  if (r.verdict !== 'supported') return result;
+  return {
+    ...result,
+    report: buildCoronerReport(visible, cursor, 'supported', r.satisfying),
+  };
+}
+
+function validCursor(cursor: number): boolean {
+  return Number.isInteger(cursor) && cursor >= 0 && cursor <= WINDOW_END_T;
+}
+
+/**
+ * Builds the coroner's report for a Reveal. Allowed after any prior verdict.
+ * The report holds only evidence visible at the cursor.
+ */
+export function reveal(
+  ledger: EvidenceLedger,
+  prior: CheckerResult | null,
+  cursor: number,
+): Result<CoronerReport, RevealError> {
+  if (prior === null) {
+    return err({
+      kind: 'reveal-error',
+      code: 'NO_PRIOR_RESULT',
+      message: 'Reveal needs a prior verdict.',
+    });
+  }
+  if (!validCursor(cursor)) {
+    return err({
+      kind: 'reveal-error',
+      code: 'BAD_CURSOR',
+      message: 'Cursor must be an integer from 0 to 900.',
+    });
+  }
+  return ok(buildCoronerReport(ledger.visibleAt(cursor), cursor, 'reveal'));
+}
+
+type Satisfying = Readonly<
+  Record<'H3-a' | 'H3-b' | 'H3-c', readonly EvidenceEntry[]>
+>;
+
+/** Private: only `check()` (supported path) and `reveal()` call this. */
+function buildCoronerReport(
+  visible: readonly EvidenceEntry[],
+  cursor: number,
+  path: 'supported' | 'reveal',
+  pinned?: Satisfying,
+): CoronerReport {
+  const pick = (...entries: (EvidenceEntry | undefined)[]): EvidenceEntry[] =>
+    entries.filter((e): e is EvidenceEntry => e !== undefined);
+  const firstAlarm = (text: string): EvidenceEntry | undefined =>
+    earliest(visible.filter((e) => e.kind === 'alarm' && e.text === text));
+
+  const tripT = earliest(
+    visible.filter((e) => e.kind === 'status-change' && e.bit === 2),
+  )?.t;
+  const tripChanges =
+    tripT === undefined
+      ? []
+      : visible.filter(
+          (e) =>
+            e.kind === 'status-change' &&
+            e.t === tripT &&
+            (e.bit === 2 || e.bit === 3 || e.bit === 0),
+        );
+
+  const rows: {
+    n: CoronerStep['n'];
+    id: CoronerStep['id'];
+    label: string;
+    entries: EvidenceEntry[];
+    pinned?: readonly EvidenceEntry[];
+  }[] = [
+    {
+      n: 1,
+      id: 'precursor',
+      label: 'Precursor: a rattle near the guide rail',
+      entries: pick(
+        latest(
+          visible.filter(
+            (e) => e.kind === 'note' && e.t >= 0 && e.t <= H3_ORDER_T,
+          ),
+        ),
+      ),
+    },
+    {
+      n: 2,
+      id: 'normal-before-drop',
+      label: 'The belt still runs at normal speed',
+      entries: pick(latest(visible.filter(isH3C))),
+      pinned: pinned?.['H3-c'],
+    },
+    {
+      n: 3,
+      id: 'belt-slows',
+      label: 'The belt slows: the jam begins',
+      entries: pick(earliest(visible.filter(isH3A))),
+      pinned: pinned?.['H3-a'],
+    },
+    {
+      n: 4,
+      id: 'drive-strains',
+      label:
+        'The drive strains; the torque warning latches and is never acknowledged',
+      entries: pick(
+        earliest(visible.filter(torqueLatch)),
+        firstAlarm('TORQUE WARNING'),
+        earliest(visible.filter((e) => curHigh(e) && e.t >= H3_ORDER_T)),
+      ),
+      pinned: pinned?.['H3-b'],
+    },
+    {
+      n: 5,
+      id: 'winding-heats',
+      label: 'The winding heats under stall current',
+      entries: pick(earliest(visible.filter(tmpHigh))),
+    },
+    {
+      n: 6,
+      id: 'trip',
+      label: 'Thermal trip and E-stop stop the line',
+      entries: [
+        ...tripChanges,
+        ...pick(firstAlarm('MOTOR OVERTEMP TRIP'), firstAlarm('E-STOP')),
+      ],
+    },
+  ];
+
+  const steps: CoronerStep[] = [];
+  for (const row of rows) {
+    const evidenceIds = sortedIds(row.entries);
+    if (evidenceIds.length === 0) continue;
+    const step: CoronerStep = {
+      n: row.n,
+      id: row.id,
+      label: row.label,
+      evidenceIds,
+    };
+    if (path === 'supported' && row.pinned !== undefined) {
+      steps.push({ ...step, pinnedIds: sortedIds(row.pinned) });
+    } else {
+      steps.push(step);
+    }
+  }
+  return { path, cursor, steps };
 }
