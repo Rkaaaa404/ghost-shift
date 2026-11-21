@@ -1,3 +1,4 @@
+import type { AlarmText } from '../historian/evidence';
 import type { RegisterBlock } from '../modbus/frames';
 import { ampsToDA } from '../plant/drive';
 import type { PlantState } from '../plant/plant';
@@ -16,8 +17,6 @@ import {
   setBit,
 } from './status';
 import type { StatusBit } from './status';
-
-export type AlarmText = 'TORQUE WARNING' | 'MOTOR OVERTEMP TRIP' | 'E-STOP';
 
 export interface PlcState {
   status: number;

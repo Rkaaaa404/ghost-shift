@@ -140,41 +140,41 @@ Conventions for every task: pure TypeScript in `src/sim/` (no React, DOM, networ
     - Using the zero-noise run: each crossing sample in the design's margin table is more than `A` from its band edge (SPD t=370/371, CUR t=380/381, TMP t=402/403, trend VIB all within 180–240 with margin > 6). Every noise-free CUR raw in `t ∈ [370, 380]` is within 120–136 and non-decreasing. If a TMP margin fails, adjust `deadTimeScans` or `copperCoeffCPerA2` in `scenario.ts` and update `design.md`.
     - _Requirements: 4.2, 4.3, 7.6_
 
-- [ ] 8. Historian and ledger
-  - [ ] 8.1 Implement `src/sim/historian/evidence.ts` and `src/sim/historian/ids.ts`
+- [x] 8. Historian and ledger
+  - [x] 8.1 Implement `src/sim/historian/evidence.ts` and `src/sim/historian/ids.ts`
     - Evidence types exactly as in the design (`SampleEntry`, `TrendEntry`, `StatusChangeEntry`, `AlarmEntry`, `NoteEntry`, `EvidenceEntry`, `WireTapRecord`, `EvidenceLedger`, `Witness`, branded `EvidenceId`), the single shared evidence module. Witness mapping per `product.md`.
     - ID builders and the register-map regexes: `EV-<CODE>-<hhmmss>`, `EV-STS-<hhmmss>-B<bit>`, `EV-ALM-<n>`, `EV-NOTE-<n>`, `EV-TRD-<CODE>-<hhmm>`.
     - _Requirements: 3.6_
-  - [ ] 8.2 Implement `src/sim/historian/summary.ts` with an example test `src/sim/historian/summary.test.ts`
+  - [x] 8.2 Implement `src/sim/historian/summary.ts` with an example test `src/sim/historian/summary.test.ts`
     - Fixed-format summaries using `(raw / 10).toFixed(1)`, no `Date` or locale APIs. Test the design's examples: `Speed 1103 rpm`, `Current 39.0 A`, `Status 0x0003: Run, Torque warning`, `Torque warning bit (1) set`.
     - _Requirements: 1.4, 3.1_
-  - [ ] 8.3 Implement `src/sim/historian/poller.ts`
+  - [x] 8.3 Implement `src/sim/historian/poller.ts`
     - `poll(registers, t, transactionId, kind)`: encode the FC03 request (`unitId 1`, start 0, quantity 5), call `serveFc03`, decode the response, return the sample entries and a `WireTapRecord` with the exact bytes. A decode failure or an exception throws `SimError`. Window polls emit 5 `SampleEntry`s in register order; trend polls emit TMP and VIB `TrendEntry`s only. Never reads `PlantState` or `PlcState`.
     - _Requirements: 3.1, 3.2, 3.3, 3.7_
-  - [ ] 8.4 Property test P6 in `src/sim/historian/poller.pbt.test.ts`
+  - [x] 8.4 Property test P6 in `src/sim/historian/poller.pbt.test.ts`
     - For generated valid register blocks and times: each sample's `raw` equals the value decoded from the retained response bytes, and every poll has exactly one wire-tap record whose request and response decode cleanly.
     - _Requirements: 3.1, 3.2, 3.3_
-  - [ ] 8.5 Implement `src/sim/historian/ledger.ts`
+  - [x] 8.5 Implement `src/sim/historian/ledger.ts`
     - `buildLedger(simEntries, notes)`, `ledgerFromEntries(entries, wireTap)`, `visibleAt(t)` (binary search upper bound, frozen slice, `RangeError` on NaN), `wireTapAt(t)`, `byId`, `serializeLedger` (canonical JSON: fixed key order, bytes as hex).
     - Order: stable sort by `t`, ties keep emission order then notes. Throws `SimError` on a duplicate ID, unsorted input, or raw value out of range. Alarm numbering `n` assigned in emission order.
     - _Requirements: 3.6, 3.9, 3.10, 3.11_
-  - [ ] 8.6 Property test P8 in `src/sim/historian/ledger.pbt.test.ts`
+  - [x] 8.6 Property test P8 in `src/sim/historian/ledger.pbt.test.ts`
     - On generated sorted entry sets (with negative-`t` entries) and any finite `t`: `visibleAt(t)` has no entry with `e.t > t` and equals the linear filter; every `t < 0` entry is visible for all `t ∈ [0, 900]`; the same holds for `wireTapAt`.
     - _Requirements: 3.9, 3.10, 3.11_
-  - [ ] 8.7 Wire the historian into `runCase` and add `src/sim/index.ts`
+  - [x] 8.7 Wire the historian into `runCase` and add `src/sim/index.ts`
     - `runCase` additionally polls on poll ticks (`τ mod 1000 = 0` for `t ∈ [0, 900]`, `τ mod 60 000 = 0` for `t ∈ [−28 800, −60]`, transaction IDs from 1), converts PLC events into status-change and alarm entries (`t = floor(scanMs / 1000)`), and returns the built ledger together with the earlier outputs. The exported `runCase` result type must keep the poll register snapshots, because the worker handler serves frames from them.
     - `src/sim/index.ts` exports `runCase`, `buildLedger`, `ledgerFromEntries`, and the public types.
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.7, 6.5_
-  - [ ] 8.8 Property test P7 in `src/sim/historian/ledger.pbt.test.ts` (`numRuns: 25`)
+  - [x] 8.8 Property test P7 in `src/sim/historian/ledger.pbt.test.ts` (`numRuns: 25`)
     - For a full seeded `runCase`: all IDs are unique and match the register-map regexes; every status-change and alarm entry has `t = floor(scanMs / 1000)`.
     - _Requirements: 3.4, 3.5, 3.6_
-  - [ ] 8.9 Property test P15 (ledger half) in `src/sim/plc/registers.pbt.test.ts` (`numRuns: 25`)
+  - [x] 8.9 Property test P15 (ledger half) in `src/sim/plc/registers.pbt.test.ts` (`numRuns: 25`)
     - For a full seeded `runCase`: every ledger entry with a `register` has a `raw` within that register's range.
     - _Requirements: 9.6_
-  - [ ] 8.10 Property test P2 in `src/sim/scenario/run-case.pbt.test.ts` (`numRuns: 25`)
+  - [x] 8.10 Property test P2 in `src/sim/scenario/run-case.pbt.test.ts` (`numRuns: 25`)
     - Two `runCase` calls with the same seed give identical `serializeLedger` output and identical entry IDs.
     - _Requirements: 1.3, 1.4, 1.5, 3.8_
-  - [ ] 8.11 Property tests P9 and P12 in `src/sim/scenario/case-1.pbt.test.ts` (`numRuns: 25`)
+  - [x] 8.11 Property tests P9 and P12 in `src/sim/scenario/case-1.pbt.test.ts` (`numRuns: 25`)
     - P9: first SPD < 1150 is at least 2 s before the first CUR > 140; first CUR > 140 is before the first TMP > 670; `EV-ALM-1` before `EV-ALM-2`; no TMP > 670 before `t=370`; all trend VIB within 180–240.
     - P12: exactly the three alarms (`TORQUE WARNING`, `MOTOR OVERTEMP TRIP`, `E-STOP`), the three notes (IDs, `t`, exact texts), and the four status changes (`EV-STS-015620-B1`, `EV-STS-020005-B2`, `EV-STS-020005-B3`, `EV-STS-020005-B0`); nothing else of those kinds.
     - _Requirements: 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8_

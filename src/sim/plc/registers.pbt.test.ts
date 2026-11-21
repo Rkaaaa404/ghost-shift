@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CASE_1 } from '../../data/cases/case-1/scenario';
 import { SimError } from '../errors';
 import { initialPlant } from '../plant/plant';
+import { runCase } from '../scenario/run-case';
 import { REGISTER_MAX, writeRegisters } from './registers';
 
 const A = CASE_1.noise;
@@ -69,4 +70,33 @@ describe('P15 register ranges (register half)', () => {
     expect(() => writeRegisters(BASE, 0x10, [0, 0, 0, 0])).toThrow(SimError);
     expect(() => writeRegisters(BASE, 0x8000, [0, 0, 0, 0])).toThrow(SimError);
   });
+});
+
+const RAW_MAX_BY_REGISTER: Readonly<Record<number, number>> = {
+  40001: REGISTER_MAX.CUR,
+  40002: REGISTER_MAX.TMP,
+  40003: REGISTER_MAX.SPD,
+  40004: 15,
+  40005: REGISTER_MAX.VIB,
+};
+
+describe('P15 register ranges (ledger half)', () => {
+  it('keeps every ledger raw value within its register range for every seed', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 0xffffffff }), (seed) => {
+        const { ledger } = runCase('case-1', seed);
+        let checked = 0;
+        for (const e of ledger.entries) {
+          if (e.register === null) continue;
+          const max = RAW_MAX_BY_REGISTER[e.register] as number;
+          if (!Number.isInteger(e.raw) || e.raw < 0 || e.raw > max) {
+            throw new Error(`Entry ${e.id}: raw ${e.raw} outside 0-${max}`);
+          }
+          checked += 1;
+        }
+        expect(checked).toBeGreaterThan(0);
+      }),
+      { numRuns: 25 },
+    );
+  }, 120_000);
 });

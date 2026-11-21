@@ -230,7 +230,7 @@ Scan order, all on noise-free `plant` values (current in integer dA; thresholds 
 2. **I²t:** `i2t = max(0, i2t + i² − pickup²)` in dA²·scan, with `pickup² = 200² = 40 000`. Integer arithmetic because `i` is an integer dA; the largest value (about 2.5 × 10⁸) is far below 2⁵³. Below pickup it cools toward 0. The trip limit is `i2tTripA2Scan × 100`. On the first scan with `i2t ≥ trip`, emit in order: set bit 2 + `MOTOR OVERTEMP TRIP`, set bit 3 + `E-STOP`, clear bit 0.
 3. **Register write** (`registers.ts`): `raw₀ = Math.round(value × scale)` (for CUR this is the dA value itself); `raw = clamp(raw₀ + (raw₀ === 0 ? 0 : noise), 0, max)`. STS gets the status word without noise. The four draws are always consumed. A status word with any bit 4–15 set throws `SimError`.
 
-Alarm numbering `n` is assigned in emission order when the ledger is built.
+Alarm numbering `n` is assigned in emission order when `runCase` converts PLC events to entries (`buildLedger` validates, it does not renumber).
 
 ## Modbus codec (`modbus/`)
 
@@ -272,6 +272,7 @@ class ModbusEncodeError extends RangeError { code: 'NOT_UINT16' | 'NOT_UINT8' | 
 - **`visibleAt(t)`** returns entries with `entry.t ≤ t` by binary search for the upper bound over the sorted array (a frozen slice). It accepts any finite `t` and throws `RangeError` on NaN. Scrub cursors are in `[0, 900]`, so every negative-`t` entry (trend, `EV-NOTE-1`) is visible at every cursor position (Req 3.11). `wireTapAt(t)` applies the same rule to wire-tap records.
 - **`serializeLedger`** gives canonical JSON (fixed key order, bytes as hex). Determinism tests compare this string, and the scenario test snapshots its SHA-256 so any change that would invalidate cached testimony fails loudly.
 - **Case 1 counts:** 4505 samples, 960 trend, 4 status changes, 3 alarms, 3 notes (5475 entries).
+- `buildLedger(simEntries, notes, wireTap = [])` merges the notes and retains the wire-tap records. `AlarmText` is defined once in `historian/evidence.ts`; `plc.ts` imports it.
 - `ledgerFromEntries(entries, wireTap)` rebuilds the indexed ledger on the main thread after a worker transfer, re-running the same validation.
 
 ## Web Worker wrapper (`plc/worker-*.ts`)

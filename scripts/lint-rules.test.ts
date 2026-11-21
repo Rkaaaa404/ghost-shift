@@ -1,5 +1,8 @@
-﻿import { ESLint } from 'eslint';
-import { describe, expect, it } from 'vitest';
+import { ESLint } from 'eslint';
+import { describe, expect, it, vi } from 'vitest';
+
+/** The first lint call loads the whole ESLint config, which exceeds 5 s when the full suite runs in parallel. */
+vi.setConfig({ testTimeout: 60_000 });
 
 const eslint = new ESLint();
 
