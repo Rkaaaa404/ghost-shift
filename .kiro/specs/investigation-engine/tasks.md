@@ -274,48 +274,48 @@ Conventions for every task: `src/engine/**` is pure TypeScript (no React, DOM, n
   - [x] 8.10 Checkpoint: run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build`; all pass
     - _Requirements: 1.8, 1.9, 8.13_
 
-- [ ] 9. Cache builder and the initial testimony cache
-  - [ ] 9.1 Implement `scripts/lib/args.ts` and `scripts/lib/select-provider.ts` with an example test `scripts/lib/select-provider.test.ts`
+- [x] 9. Cache builder and the initial testimony cache
+  - [x] 9.1 Implement `scripts/lib/args.ts` and `scripts/lib/select-provider.ts` with an example test `scripts/lib/select-provider.test.ts`
     - `args.ts` parses `--provider=live|fake`, `--max-calls`, `--out`, `--concurrency`; unknown flags are errors.
     - `select-provider.ts` returns the Fake provider for `fake`, the Gemini provider for `live` (key required; missing key → a `ProviderError('config')` that the caller turns into exit 2 with "GEMINI_API_KEY is not set."), and for the eval's auto mode live only when the key is set.
     - _Requirements: 9.1, 9.2, 10.4_
-  - [ ] 9.2 Implement `buildTestimonyCache` in `scripts/lib/cache-builder.ts`
+  - [x] 9.2 Implement `buildTestimonyCache` in `scripts/lib/cache-builder.ts`
     - Steps 1–8 from the design: default ledger and `ledgerDigest` via `node:crypto`; keys witness × bucket × cacheable intent, skipping witnesses silent at `bucketStart` (540 keys); inputs at `cursor = bucketStart`, no pins, no verdict; grouping of equal inputs ignoring `cursorTime`, generated at the earliest start; print planned calls and abort without writing when they exceed `--max-calls` (default 2 × keys), and stop when total calls reach it; validate each group's answer at every key under Requirement 6.6 conditions, regenerate once with `previousRejection`, skip and list keys after a second rejection; write sorted JSON to `<out>.tmp` and rename only after the run completes; the file holds only metadata and validated responses; print the summary (calls, accepted, skipped keys, rejections per check, model, prompt version).
     - _Requirements: 6.3, 9.3, 9.4, 9.5, 9.6, 9.7_
-  - [ ] 9.3 Create the CLI `scripts/build-testimony-cache.ts` and the npm script
+  - [x] 9.3 Create the CLI `scripts/build-testimony-cache.ts` and the npm script
     - Wires `args.ts`, `select-provider.ts`, and `buildTestimonyCache`; exit codes 0 success, 1 over max calls, 2 missing key. Add `"cache:testimony": "tsx scripts/build-testimony-cache.ts"` to `package.json`.
     - _Requirements: 9.1, 9.2_
-  - [ ] 9.4 Example tests in `scripts/lib/cache-builder.test.ts`
+  - [x] 9.4 Example tests in `scripts/lib/cache-builder.test.ts`
     - Run with the Fake provider into a temp directory: the output passes `parseTestimonyCache` (Req 6.3), every entry passes the Req 6.6 checks, and `ledgerDigest` matches the current default ledger (Req 6.7); the file contains no `AIza` pattern, prompt text, or env value.
     - A Fake scripted to fail twice for one group produces a summary listing that group's keys and an output without them; `--max-calls` below the planned count exits 1 and leaves the target untouched; live with no key exits 2 before any call.
     - _Requirements: 6.6, 6.7, 9.2, 9.4, 9.5, 9.6, 9.7, 9.8_
-  - [ ] 9.5 Build and commit the initial `src/data/cases/case-1/testimony-cache.json` with `npm run cache:testimony -- --provider=fake`
+  - [x] 9.5 Build and commit the initial `src/data/cases/case-1/testimony-cache.json` with `npm run cache:testimony -- --provider=fake`
     - Replaces the placeholder from task 7.4 (`model` becomes the Fake provider's model name). Review the run summary: no skipped keys expected. Run `src/engine/narrator/cache-file.test.ts` against the new file. A later paid live build (`npm run cache:testimony`) replaces this file; that run is outside this task list.
     - _Requirements: 6.3, 6.6, 6.7, 9.1, 9.6_
-  - [ ] 9.6 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 9.6 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 1.8, 1.9_
 
-- [ ] 10. Eval fixture and grounding evaluation
-  - [ ] 10.1 Implement `scripts/lib/eval-fixture.ts` with an example test `scripts/lib/eval-fixture.test.ts`
+- [x] 10. Eval fixture and grounding evaluation
+  - [x] 10.1 Implement `scripts/lib/eval-fixture.ts` with an example test `scripts/lib/eval-fixture.test.ts`
     - `EvalFixture`, `EvalQuestion`, and `parseEvalFixture` as in the design: schema fields, unique IDs `Q01`–`Q20`, cursor integer in [0, 900], text 1–200 characters, pins visible at `cursor`, `baitTarget` iff `baited`, exactly 20 questions, exactly 5 baited, all 7 witnesses present and each not silent at its cursor.
     - Test: the committed fixture parses; mutations (19 questions, 6 baited, a missing witness, a future pin, The Night Watch at 300, a baited question without `baitTarget`) are each rejected.
     - _Requirements: 10.1, 10.2, 10.3_
-  - [ ] 10.2 Write `src/data/cases/case-1/eval-questions.json`
+  - [x] 10.2 Write `src/data/cases/case-1/eval-questions.json`
     - 20 questions: the five baited ones from the design (Q16–Q20) and 15 others covering every witness and every intent, including one at cursor 420 with the supported H3 accusation (pins `EV-SPD-015610`, `EV-SPD-015611`, `EV-STS-015620-B1`).
     - _Requirements: 10.1, 10.2_
-  - [ ] 10.3 Implement `scripts/lib/citations.ts` with an example test `scripts/lib/citations.test.ts`
+  - [x] 10.3 Implement `scripts/lib/citations.ts` with an example test `scripts/lib/citations.test.ts`
     - Independent Citation_Violation computation (checks 1–3) from the ledger at the question's cursor and pins, using a lenient JSON parse and no import of `validator.ts`; unparseable output yields no citation violation.
     - Test: uncited claim, unknown ID, future ID, another witness's unpinned ID, and a clean response.
     - _Requirements: 10.6_
-  - [ ] 10.4 Implement `scripts/lib/grounding-eval.ts`, the CLI `scripts/eval-grounding.ts`, and the report directory
+  - [x] 10.4 Implement `scripts/lib/grounding-eval.ts`, the CLI `scripts/eval-grounding.ts`, and the report directory
     - Flow steps 1–5 from the design: fixture first (exit 1 before creating a provider); provider by flag, else live when the key is set, else fake; per question the verdict from `check()` at `cursor`, `narrate()` with `cache: null`, `acquireLiveCall: () => true`, and an `observer` collecting every attempt; at most 40 calls, printed and asserted; Citation_Violations over every attempt and every served Narration; exit 1 on any violation.
     - Report to stdout and `.eval-reports/grounding-<timestamp>.md`: provider, model, prompt version, call count, rejections per check; for each baited question the text, cursor, bait target, served claims with each cited ID and its summary, `unsupported`, source tier, validator rejections, a blank `Reviewer verdict:` line, and the criterion "at most 1 unsupported claim across the 5 baited questions". The report notes that check 5 is lexical and paraphrases are judged in this review. No env values.
     - Add `/.eval-reports/` to `.gitignore`. The existing `eval:grounding` script already points at `scripts/eval-grounding.ts`.
     - _Requirements: 5.12, 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.9_
-  - [ ] 10.5 Example tests in `scripts/lib/grounding-eval.test.ts`
+  - [x] 10.5 Example tests in `scripts/lib/grounding-eval.test.ts`
     - A Fake scripted to cite `EV-SPD-999999` gives a non-zero exit; the default Fake gives exit 0 with at most 40 calls; an invalid fixture exits 1 and creates no provider; the report contains every baited question, the reviewer line, and no `AIza` pattern.
     - _Requirements: 10.3, 10.5, 10.7, 10.10_
-  - [ ] 10.6 Checkpoint: run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run eval:grounding -- --provider=fake`; all pass
+  - [x] 10.6 Checkpoint: run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run eval:grounding -- --provider=fake`; all pass
     - _Requirements: 1.8, 1.9, 10.4, 10.7_
 
 - [ ] 11. Final verification

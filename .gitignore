@@ -5,6 +5,7 @@ planning/
 node_modules/
 dist/
 coverage/
+/.eval-reports/
 
 # Secrets and local environment
 .env
