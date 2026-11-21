@@ -8,6 +8,11 @@ import { copy } from '../copy';
 import type { CaseData } from '../data/load-case';
 import { PinStateContext } from '../state/context';
 import type { PinState } from '../state/context';
+import { EventList } from '../panels/EventList';
+import { Scrubber } from '../panels/Scrubber';
+import { CHART_CODES, TREND_CODES } from '../panels/charts/axes';
+import { SignalChart } from '../panels/charts/SignalChart';
+import { TrendChart } from '../panels/charts/TrendChart';
 import { visiblePins } from '../state/selectors';
 import type { UiState } from '../state/state';
 
@@ -24,11 +29,11 @@ export function InvestigationLayer({
   state,
   data,
 }: InvestigationLayerProps): React.JSX.Element {
-  const timelineHeading = useRef<HTMLHeadingElement>(null);
+  const slider = useRef<HTMLDivElement>(null);
 
-  // After the cold open the Scrubber takes focus; until it exists, the timeline heading does (3.3).
+  // After the cold open the Scrubber takes focus (3.3).
   useEffect(() => {
-    timelineHeading.current?.focus();
+    slider.current?.focus();
   }, []);
 
   const pins = useMemo(
@@ -50,18 +55,39 @@ export function InvestigationLayer({
         <main className="gs-main">
           <div className="gs-top">
             <PanelBoundary heading={copy.h.timeline}>
-              <Panel heading={copy.h.timeline} headingRef={timelineHeading} />
+              <Panel heading={copy.h.timeline}>
+                <Scrubber
+                  cursor={state.cursor}
+                  hasPrevious={data.index.previousEventT(state.cursor) !== null}
+                  sliderRef={slider}
+                />
+              </Panel>
             </PanelBoundary>
             <PanelBoundary heading={copy.h.events}>
-              <Panel heading={copy.h.events} />
+              <Panel heading={copy.h.events}>
+                <EventList events={data.index.eventsUpTo(state.cursor)} />
+              </Panel>
             </PanelBoundary>
           </div>
           <div className="gs-col gs-col-a">
             <PanelBoundary heading={copy.h.signals}>
-              <Panel heading={copy.h.signals} />
+              <Panel heading={copy.h.signals}>
+                {CHART_CODES.map((code) => (
+                  <SignalChart
+                    key={code}
+                    code={code}
+                    cursor={state.cursor}
+                    index={data.index}
+                  />
+                ))}
+              </Panel>
             </PanelBoundary>
             <PanelBoundary heading={copy.h.trend}>
-              <Panel heading={copy.h.trend} />
+              <Panel heading={copy.h.trend}>
+                {TREND_CODES.map((code) => (
+                  <TrendChart key={code} code={code} index={data.index} />
+                ))}
+              </Panel>
             </PanelBoundary>
           </div>
           <div className="gs-col gs-col-b">

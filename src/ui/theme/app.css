@@ -277,6 +277,143 @@ a,
   }
 }
 
+/* Timeline: slider track, thumb and event list. */
+.gs-scrub-time {
+  margin: 0;
+  font-size: 1.6rem;
+}
+
+.gs-scrub-track {
+  position: relative;
+  height: 2rem;
+  margin: 0.4rem 0.6rem;
+  background: var(--gs-raised);
+  border: 1px solid var(--gs-border);
+  touch-action: none;
+  cursor: pointer;
+}
+
+.gs-scrub-thumb {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 4px;
+  margin-left: -2px;
+  background: var(--gs-cursor);
+  pointer-events: none;
+}
+
+.gs-scrub-bounds {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+}
+
+.gs-scrub-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.4rem 0;
+}
+
+.gs-events {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 14rem;
+  overflow-y: auto;
+}
+
+.gs-event {
+  width: 100%;
+  text-align: left;
+}
+/* Charts: every colour is a token; shapes (triangles, dashes) carry meaning too. */
+.gs-chart {
+  margin: 0 0 0.8rem;
+}
+
+.gs-chart-title {
+  font-size: 0.95rem;
+}
+
+.gs-chart-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--gs-panel);
+  border: 1px solid var(--gs-border);
+}
+
+.gs-band {
+  fill: var(--gs-bandFill);
+}
+
+.gs-band-edge {
+  stroke: var(--gs-bandEdge);
+  stroke-width: 1;
+  stroke-dasharray: 6 4;
+}
+
+.gs-chart-text {
+  fill: var(--gs-muted);
+  font-size: 11px;
+}
+
+.gs-line {
+  fill: none;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.gs-line-CUR {
+  stroke: var(--gs-amber);
+}
+
+.gs-line-TMP {
+  stroke: var(--gs-lineTMP);
+}
+
+.gs-line-SPD {
+  stroke: var(--gs-lineSPD);
+}
+
+.gs-line-VIB {
+  stroke: var(--gs-lineVIB);
+}
+
+.gs-marker {
+  fill: var(--gs-marker);
+  stroke: none;
+}
+
+.gs-alarm-line {
+  stroke: var(--gs-alarm);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+
+.gs-alarm-text {
+  fill: var(--gs-alarm);
+  font-size: 11px;
+}
+
+.gs-cursor-line {
+  stroke: var(--gs-cursor);
+  stroke-width: 1;
+}
+
+.gs-readout-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.75rem;
+}
+
+.gs-readout {
+  margin: 0.2rem 0;
+}
+
 /* Radio groups (witnesses, hypotheses) and the modal dialog. */
 .gs-radiogroup {
   display: flex;

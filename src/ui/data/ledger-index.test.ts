@@ -1,5 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { WINDOW_END_T } from '../constants';
+import {
+  CHART_CODES,
+  SIGNAL_AXES,
+  TREND_AXES,
+  TREND_CODES,
+} from '../panels/charts/axes';
 import { defaultLedger } from '../test-support/ledgers';
 import { buildLedgerIndex } from './ledger-index';
 import type { LedgerIndex } from './ledger-index';
@@ -97,5 +103,94 @@ describe('LedgerIndex on the default seed', () => {
     expect(Object.isFrozen(index.eventsUpTo(660))).toBe(true);
     expect(Object.isFrozen(index.events)).toBe(true);
     expect(Object.isFrozen(index.samples.CUR)).toBe(true);
+  });
+});
+
+describe('fixed chart axes (5.3)', () => {
+  it('fit every default-seed sample and trend value', () => {
+    for (const code of CHART_CODES) {
+      const { lo, hi } = SIGNAL_AXES[code];
+      for (let c = 0; c <= WINDOW_END_T; c++) {
+        const raw = index.sampleAt(code, c)?.raw;
+        expect(raw).toBeDefined();
+        expect(raw).toBeGreaterThanOrEqual(lo);
+        expect(raw).toBeLessThanOrEqual(hi);
+      }
+    }
+    for (const code of TREND_CODES) {
+      const { lo, hi } = TREND_AXES[code];
+      for (const e of index.trend[code].entries) {
+        expect(e.raw).toBeGreaterThanOrEqual(lo);
+        expect(e.raw).toBeLessThanOrEqual(hi);
+      }
+    }
+  });
+
+  it('records the A2 value ranges the axes were chosen from', () => {
+    const range = (code: 'CUR' | 'TMP' | 'SPD' | 'VIB'): [number, number] => {
+      const raws = Array.from(
+        { length: WINDOW_END_T + 1 },
+        (_, c) => index.sampleAt(code, c)?.raw ?? NaN,
+      );
+      return [Math.min(...raws), Math.max(...raws)];
+    };
+    expect(range('CUR')).toEqual([0, 392]);
+    expect(range('TMP')).toEqual([649, 1181]);
+    expect(range('SPD')).toEqual([0, 1203]);
+    expect(range('VIB')).toEqual([24, 1419]);
+    expect([index.trend.VIB.lowest?.raw, index.trend.VIB.highest?.raw]).toEqual(
+      [204, 216],
+    );
+    expect([index.trend.TMP.lowest?.raw, index.trend.TMP.highest?.raw]).toEqual(
+      [649, 651],
+    );
+  });
+
+  it('keeps the band inside every axis', () => {
+    for (const code of CHART_CODES) {
+      const { lo, hi, band } = SIGNAL_AXES[code];
+      expect(band[0]).toBeGreaterThan(lo);
+      expect(band[1]).toBeLessThan(hi);
+    }
+  });
+});
+
+describe('chart geometry (6.2)', () => {
+  it('uses x = 10 + t and a y that grows downward as the value falls', () => {
+    const pts = index.linePoints('SPD', 3).split(' ');
+    expect(pts).toHaveLength(4);
+    expect(pts.map((p) => Number(p.split(',')[0]))).toEqual([10, 11, 12, 13]);
+    const y = (c: number): number =>
+      Number(index.linePoints('SPD', c).split(' ')[c]?.split(',')[1]);
+    // 1197 rpm at t=370 sits above (smaller y) the 0 rpm floor at t=900.
+    expect(y(370)).toBeLessThan(y(900));
+  });
+
+  it('joins only points up to the cursor', () => {
+    for (const c of [0, 339, 380, 900]) {
+      expect(index.linePoints('CUR', c).split(' ')).toHaveLength(c + 1);
+    }
+  });
+
+  it('draws no marker for an in-band stretch and some once a signal leaves its band', () => {
+    expect(index.markers('SPD', 'below', 369)).toBe('');
+    expect(index.markers('SPD', 'below', 371)).not.toBe('');
+    expect(index.markers('SPD', 'above', 900)).toBe('');
+    expect(index.markers('CUR', 'above', 0)).toBe('');
+    expect(index.markers('CUR', 'above', 660)).not.toBe('');
+  });
+
+  it('keeps trend points inside the plot', () => {
+    for (const code of TREND_CODES) {
+      const pts = index.trend[code].points.split(' ');
+      expect(pts).toHaveLength(480);
+      for (const p of pts) {
+        const [x, y] = p.split(',').map(Number) as [number, number];
+        expect(x).toBeGreaterThanOrEqual(10);
+        expect(x).toBeLessThanOrEqual(910);
+        expect(y).toBeGreaterThanOrEqual(10);
+        expect(y).toBeLessThanOrEqual(150);
+      }
+    }
   });
 });

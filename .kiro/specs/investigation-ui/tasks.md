@@ -144,42 +144,42 @@ Conventions for every task: this spec owns `src/ui/**`, `src/main.tsx`, `index.h
   - [x] 4.8 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 19.4_
 
-- [ ] 5. Scrubber and event list
-  - [ ] 5.1 Implement `src/ui/panels/Scrubber.tsx` and `src/ui/panels/EventList.tsx` and wire them into `InvestigationLayer`
+- [x] 5. Scrubber and event list
+  - [x] 5.1 Implement `src/ui/panels/Scrubber.tsx` and `src/ui/panels/EventList.tsx` and wire them into `InvestigationLayer`
     - Slider exactly as in the design: `role="slider"`, `tabIndex 0`, `aria-label="Scrub time"`, `aria-valuemin 0`, `aria-valuemax 900`, `aria-valuenow`, `aria-valuetext` = `wallClock(c)`, visible time, window bounds and help text; the key table (all keys `preventDefault`, `[` bound on the slider only); "−1 s", "+1 s" and "Previous event" buttons (the last disabled when none); pointer capture with at most one `cursorSet` per animation frame and a flush on `pointerup`/`pointercancel`.
     - `EventList`: `eventsUpTo(c)` as buttons "HH:MM:SS · summary" dispatching `eventJump`; "No events yet." when empty. No next-event control anywhere.
     - `React.memo` on both; App focuses the slider after the cold open.
     - _Requirements: 3.3, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 18.2_
-  - [ ] 5.2 Example tests in `src/ui/panels/Scrubber.test.tsx`
+  - [x] 5.2 Example tests in `src/ui/panels/Scrubber.test.tsx`
     - Every key in the key table from 660, clamping at 0 and 900, both step buttons, `[` and "Previous event" (no-op before the first event), `[` ignored when focus is elsewhere, pointer drag with mocked `requestAnimationFrame` (one dispatch per frame, nearest integer second), `aria-*` values, event list contents at 380 and jump to an event; no control names a later event.
     - _Requirements: 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 18.2_
-  - [ ] 5.3 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 5.3 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 19.4_
 
-- [ ] 6. Signal charts and trend charts
-  - [ ] 6.1 Create `src/ui/panels/charts/axes.ts` and extend `src/ui/data/ledger-index.test.ts`
+- [x] 6. Signal charts and trend charts
+  - [x] 6.1 Create `src/ui/panels/charts/axes.ts` and extend `src/ui/data/ledger-index.test.ts`
     - The fixed axis table (CUR 0–450, TMP 400–1300, SPD 0–1500, VIB 0–1600, trend VIB 100–300, trend TMP 550–750, raw units) with ticks and units, as Static_Text constants; bands come from `CASE_1_BANDS`.
     - Test: every default-seed sample and trend value fits its axis range (A2 ranges); nothing at runtime derives a range from the ledger.
     - _Requirements: 5.3_
-  - [ ] 6.2 Implement `src/ui/panels/charts/geometry.ts` and add `geometry` to `LedgerIndex`
+  - [x] 6.2 Implement `src/ui/panels/charts/geometry.ts` and add `geometry` to `LedgerIndex`
     - `x = 10 + t`, `y(raw) = 150 − 140 × (clamp(raw, lo, hi) − lo) / (hi − lo)` rounded to 0.1; per signal `pts[901]`, `above[901]` (up-triangle path fragments), `below[901]` (down-triangle); accessors `linePoints(code, c)` and `markers(code, dir, c)` join only indexes 0…c.
     - Extend P20 (`ledger-index.pbt.test.ts`) to cover `linePoints` and `markers`.
     - _Requirements: 5.2, 5.5, 21.1, 21.2_
-  - [ ] 6.3 Implement `src/ui/panels/charts/SignalChart.tsx` and `src/ui/panels/charts/TrendChart.tsx` and wire them in
+  - [x] 6.3 Implement `src/ui/panels/charts/SignalChart.tsx` and `src/ui/panels/charts/TrendChart.tsx` and wire them in
     - SignalChart per the design: `viewBox 0 0 920 160`, band `rect` plus two dashed edge lines and the text "normal", one `<polyline>`, two marker `<path>`s, alarm marker lines labelled from the ID ("ALM-1", shared label for equal t), cursor line, Readout (`formatValue` + unit, band status text, ID, `PinControl`), `role="img"` with `aria-labelledby` on the title and Readout.
     - TrendChart: same band rendering, all trend points, no cursor line, `copy.trendSummary` with lowest and highest values and IDs; receives no cursor prop. Both `React.memo`.
     - _Requirements: 5.1, 5.2, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 21.2_
-  - [ ] 6.4 Example tests in `src/ui/panels/charts/SignalChart.test.tsx` and `src/ui/panels/charts/TrendChart.test.tsx`
+  - [x] 6.4 Example tests in `src/ui/panels/charts/SignalChart.test.tsx` and `src/ui/panels/charts/TrendChart.test.tsx`
     - Band shading with edges and "normal" text; out-of-band markers use a distinct shape; alarm markers at 380 ("ALM-1") and none at 379; accessible name includes the Readout; Readout at 370 shows `1197 rpm`, "normal", `EV-SPD-015610`, at 371 "below normal", `EV-SPD-015611` (5.11); exactly one polyline per chart.
     - Trend charts render at every cursor with the lowest/highest summary.
     - _Requirements: 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.11, 18.5_
-  - [ ] 6.5 Property test P9 in `src/ui/panels/charts/SignalChart.pbt.test.tsx`
+  - [x] 6.5 Property test P9 in `src/ui/panels/charts/SignalChart.pbt.test.tsx`
     - Chart no-future: every polyline point and marker x is ≤ 10 + c; alarm markers only for alarms with t ≤ c; the render equals the render from `truncated(c)`; axis ranges are identical at every c. Generated c plus `BOUNDARY_CURSORS` as examples. `numRuns` 100, timeout 60 s.
     - _Requirements: 5.2, 5.3, 5.7, 5.10, 20.6_
-  - [ ] 6.6 Render-count test `src/ui/InvestigationLayer.render-count.test.tsx`
+  - [x] 6.6 Render-count test `src/ui/InvestigationLayer.render-count.test.tsx`
     - With React `<Profiler>`: 10 cursor steps do not re-render either `TrendChart`. Task 9.11 extends it to the witness list.
     - _Requirements: 21.2_
-  - [ ] 6.7 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 6.7 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 19.4_
 
 - [ ] 7. Wire tap, alarm log, status panel and notes

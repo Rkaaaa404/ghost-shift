@@ -11,6 +11,15 @@ import type {
   Witness,
 } from '../../sim';
 import { WINDOW_END_T } from '../constants';
+import type { ChartCode, TrendCode } from '../panels/charts/axes';
+import { CHART_CODES } from '../panels/charts/axes';
+import {
+  buildChartGeometry,
+  joinMarkers,
+  joinPoints,
+  trendPoints,
+} from '../panels/charts/geometry';
+import type { ChartGeometry, MarkerDirection } from '../panels/charts/geometry';
 
 /** A log row: an alarm or a status-bit change. */
 export type LogRow = AlarmEntry | StatusChangeEntry;
@@ -20,6 +29,8 @@ export type TimelineEvent = AlarmEntry | StatusChangeEntry | NoteEntry;
 export interface TrendSeries {
   /** All trend entries for the signal (every t is negative), in time order. */
   readonly entries: readonly TrendEntry[];
+  /** Polyline points for the whole series (trend charts always show all of it). */
+  readonly points: string;
   /** Lowest raw value; the earliest entry on ties. Undefined when there are no entries. */
   readonly lowest: TrendEntry | undefined;
   /** Highest raw value; the earliest entry on ties. Undefined when there are no entries. */
@@ -36,7 +47,9 @@ export interface LedgerIndex {
   readonly samples: Readonly<
     Record<SignalCode, readonly (SampleEntry | undefined)[]>
   >;
-  readonly trend: Readonly<Record<'VIB' | 'TMP', TrendSeries>>;
+  readonly trend: Readonly<Record<TrendCode, TrendSeries>>;
+  /** Per-second drawing data for the four charted signals. */
+  readonly geometry: Readonly<Record<ChartCode, ChartGeometry>>;
   /** Alarm, status-change and note entries with t >= 0, in ledger order. */
   readonly events: readonly TimelineEvent[];
   /** Wire-tap record per second, index = t in 0..900. */
@@ -44,6 +57,10 @@ export interface LedgerIndex {
   /** Earliest t of an entry owned by the witness, or Infinity. */
   readonly firstOwnT: Readonly<Record<Witness, number>>;
   sampleAt(code: SignalCode, c: number): SampleEntry | undefined;
+  /** Polyline points for the samples with t <= c. */
+  linePoints(code: ChartCode, c: number): string;
+  /** Path d of the out-of-band markers (up- or down-triangles) with t <= c. */
+  markers(code: ChartCode, dir: MarkerDirection, c: number): string;
   eventsUpTo(c: number): readonly TimelineEvent[];
   /** Largest event t strictly below c, or null when there is none. */
   previousEventT(c: number): number | null;
@@ -96,7 +113,10 @@ function prefixAccessor<T extends { t: number }>(
   };
 }
 
-function buildTrend(entries: readonly TrendEntry[]): TrendSeries {
+function buildTrend(
+  code: TrendCode,
+  entries: readonly TrendEntry[],
+): TrendSeries {
   let lowest: TrendEntry | undefined;
   let highest: TrendEntry | undefined;
   for (const e of entries) {
@@ -105,6 +125,7 @@ function buildTrend(entries: readonly TrendEntry[]): TrendSeries {
   }
   return Object.freeze({
     entries: Object.freeze([...entries]),
+    points: trendPoints(code, entries),
     lowest,
     highest,
   });
@@ -176,18 +197,42 @@ export function buildLedgerIndex(ledger: EvidenceLedger): LedgerIndex {
   for (const code of ALL_SIGNALS)
     frozenSamples[code] = Object.freeze(samples[code]);
 
+  const geometry = {} as Record<ChartCode, ChartGeometry>;
+  for (const code of CHART_CODES) {
+    geometry[code] = buildChartGeometry(code, frozenSamples[code]);
+  }
+  // One-entry memos, so the four joins a render needs are not repeated.
+  const pointsMemo = new Map<ChartCode, [number, string]>();
+  const markersMemo = new Map<string, [number, string]>();
+
   const tOf = (id: string): number | undefined => ledger.byId(id)?.t;
 
   const index: LedgerIndex = {
     samples: Object.freeze(frozenSamples),
     trend: Object.freeze({
-      VIB: buildTrend(trendEntries.VIB),
-      TMP: buildTrend(trendEntries.TMP),
+      VIB: buildTrend('VIB', trendEntries.VIB),
+      TMP: buildTrend('TMP', trendEntries.TMP),
     }),
     events: Object.freeze(events),
     tap: Object.freeze(tap),
     firstOwnT: Object.freeze(firstOwnT),
+    geometry: Object.freeze(geometry),
     sampleAt: (code, c) => frozenSamples[code][c],
+    linePoints(code, c) {
+      const hit = pointsMemo.get(code);
+      if (hit !== undefined && hit[0] === c) return hit[1];
+      const value = joinPoints(geometry[code], c);
+      pointsMemo.set(code, [c, value]);
+      return value;
+    },
+    markers(code, dir, c) {
+      const key = `${code}:${dir}`;
+      const hit = markersMemo.get(key);
+      if (hit !== undefined && hit[0] === c) return hit[1];
+      const value = joinMarkers(geometry[code], dir, c);
+      markersMemo.set(key, [c, value]);
+      return value;
+    },
     eventsUpTo,
     previousEventT(c) {
       // Last event with t < c: the prefix with t <= c - 1 (all t are integers).

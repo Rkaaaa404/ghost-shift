@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Witness } from '../../sim';
+import { CHART_CODES } from '../panels/charts/axes';
 import { BOUNDARY_CURSORS, WINDOW_END_T } from '../constants';
 import { defaultLedger, truncated } from '../test-support/ledgers';
 import { buildLedgerIndex } from './ledger-index';
@@ -45,6 +46,15 @@ describe('P20: the ledger index is cursor-bounded', () => {
         expect(full.alarmsUpTo(c)).toEqual(cut.alarmsUpTo(c));
         expect(full.notesUpTo(c)).toEqual(cut.notesUpTo(c));
         expect(full.pollAt(c)).toEqual(cut.pollAt(c));
+        for (const code of CHART_CODES) {
+          expect(full.linePoints(code, c)).toBe(cut.linePoints(code, c));
+          expect(full.markers(code, 'above', c)).toBe(
+            cut.markers(code, 'above', c),
+          );
+          expect(full.markers(code, 'below', c)).toBe(
+            cut.markers(code, 'below', c),
+          );
+        }
         for (const w of WITNESSES) {
           expect(full.isSilent(w, c)).toBe(cut.isSilent(w, c));
         }

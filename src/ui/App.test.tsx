@@ -94,10 +94,10 @@ describe('App: cold open to investigation (3.3, 3.4)', () => {
       await Promise.resolve();
     });
     await user.click(open());
-    const heading = await screen.findByRole('heading', {
-      name: copy.h.timeline,
-    });
-    expect(heading).toHaveFocus();
+    const slider = await screen.findByRole('slider', { name: 'Scrub time' });
+    expect(slider).toHaveFocus();
+    expect(slider).toHaveAttribute('aria-valuenow', '660');
+    expect(slider).toHaveAttribute('aria-valuetext', '02:01:00');
     expect(
       screen.queryByRole('button', { name: 'Open the case file' }),
     ).toBeNull();
@@ -114,7 +114,7 @@ describe('App: cold open to investigation (3.3, 3.4)', () => {
       await pending.promise;
     });
     expect(
-      await screen.findByRole('heading', { name: copy.h.timeline }),
+      await screen.findByRole('slider', { name: 'Scrub time' }),
     ).toHaveFocus();
     expect(screen.queryByText(copy.loading)).toBeNull();
   });
