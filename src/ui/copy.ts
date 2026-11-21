@@ -101,12 +101,33 @@ export const copy = {
     columns: 'Address · Signal · Raw · Value',
     malformed: 'Malformed frame',
     stsNone: 'none',
+    none: 'No poll yet.',
+    label: {
+      transactionId: 'Transaction ID',
+      protocolId: 'Protocol ID',
+      length: 'Length',
+      unitId: 'Unit ID',
+      functionCode: 'Function code',
+      startAddress: 'Starting address',
+      quantity: 'Quantity',
+      byteCount: 'Byte count',
+      values: 'Register values',
+    },
+    head: {
+      address: 'Address',
+      signal: 'Signal',
+      raw: 'Raw',
+      value: 'Value',
+    },
   },
 
   log: {
     columns: 'Time · ID · Entry',
     empty: 'No alarms or status changes yet.',
+    head: { time: 'Time', id: 'ID', entry: 'Entry', pin: 'Pin' },
   },
+  /** Shape glyphs: alarm states are never colour alone. */
+  glyph: { alarm: '▲', status: '◆', on: '■', off: '□' },
   latched: 'LATCHED · NOT ACKNOWLEDGED',
   bit: ['Run', 'Torque warning', 'Thermal trip', 'E-stop'] as readonly string[],
   on: 'ON',
@@ -166,6 +187,14 @@ export const copy = {
 
   detail: {
     fields: 'Time · Witness · Register · Raw value · Summary',
+    label: {
+      id: 'ID',
+      time: 'Time',
+      witness: 'Witness',
+      register: 'Register',
+      raw: 'Raw value',
+      summary: 'Summary',
+    },
   },
   close: 'Close',
 

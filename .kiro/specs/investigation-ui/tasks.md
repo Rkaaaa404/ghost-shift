@@ -182,54 +182,54 @@ Conventions for every task: this spec owns `src/ui/**`, `src/main.tsx`, `index.h
   - [x] 6.7 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 19.4_
 
-- [ ] 7. Wire tap, alarm log, status panel and notes
-  - [ ] 7.1 Implement `src/ui/panels/wire-fields.ts` and `src/ui/panels/WireTapPanel.tsx`
+- [x] 7. Wire tap, alarm log, status panel and notes
+  - [x] 7.1 Implement `src/ui/panels/wire-fields.ts` and `src/ui/panels/WireTapPanel.tsx`
     - Byte groups from the design's frame table, each as selectable monospace `toHex` text with its label; decoded table (Address 40001 + offset, Signal, Raw, Value via `formatValue` + unit, STS as set bit names or "none"); "Malformed frame" with the raw hex on a decode failure, an exception reply or a register count ≠ 5 (exception code shown with `copy.modbusException`). Shows only `pollAt(c)`.
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5_
-  - [ ] 7.2 Example tests in `src/ui/panels/WireTapPanel.test.tsx`
+  - [x] 7.2 Example tests in `src/ui/panels/WireTapPanel.test.tsx`
     - At 380: field labels and byte groups, a 12-byte request and a 19-byte response, decoded table rows 40001–40005 with the STS row naming Run and Torque warning; hex is plain selectable text; an injected corrupted record shows "Malformed frame" and its hex.
     - _Requirements: 6.1, 6.2, 6.3, 6.5_
-  - [ ] 7.3 Property test P10 in `src/ui/panels/WireTapPanel.pbt.test.tsx`
+  - [x] 7.3 Property test P10 in `src/ui/panels/WireTapPanel.pbt.test.tsx`
     - Wire-tap consistency and no-future: decoded register values equal the raw values of the five samples at t = c; only the record with t = c is shown; the render equals the `truncated(c)` render. `numRuns` 100, timeout 60 s.
     - _Requirements: 6.4, 6.6, 20.6_
-  - [ ] 7.4 Implement `src/ui/panels/AlarmLog.tsx` and `src/ui/panels/StatusPanel.tsx`
+  - [x] 7.4 Implement `src/ui/panels/AlarmLog.tsx` and `src/ui/panels/StatusPanel.tsx`
     - AlarmLog: `logRowsUpTo(c)` as a table (Time, ID, Entry, Pin) with ▲ for alarms and ◆ for status changes; "LATCHED · NOT ACKNOWLEDGED" on the `EV-ALM-1` row while bit 1 is set at c.
     - StatusPanel: four named bits with ■ ON / □ OFF text and shape, ▲ on a fault bit that is ON, the latched tag while bit 1 is set, the STS sample ID and its `PinControl`.
     - _Requirements: 7.1, 7.2, 7.3, 7.4_
-  - [ ] 7.5 Example tests in `src/ui/panels/AlarmLog.test.tsx`
+  - [x] 7.5 Example tests in `src/ui/panels/AlarmLog.test.tsx`
     - At 379 torque warning "OFF" and no `EV-ALM-1`; at 380 "ON", "LATCHED · NOT ACKNOWLEDGED", `EV-ALM-1` and `EV-STS-015620-B1` listed with Pin controls (7.5); at 605 thermal trip and E-stop ON with ▲, Run OFF; every state has text and a shape.
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 18.5_
-  - [ ] 7.6 Property test P11 in `src/ui/panels/AlarmLog.pbt.test.tsx`
+  - [x] 7.6 Property test P11 in `src/ui/panels/AlarmLog.pbt.test.tsx`
     - Alarm log and status no-future: the combined render equals the `truncated(c)` render and contains no ID of an entry with t > c. `numRuns` 100, timeout 60 s.
     - _Requirements: 7.1, 7.2, 20.6_
-  - [ ] 7.7 Implement `src/ui/panels/NotesPanel.tsx` with example tests `src/ui/panels/NotesPanel.test.tsx`
+  - [x] 7.7 Implement `src/ui/panels/NotesPanel.tsx` with example tests `src/ui/panels/NotesPanel.test.tsx`
     - `notesUpTo(c)` as `<blockquote>` with verbatim text, witness name, ID, `PinControl` and time; t < 0 adds "before this shift"; handwritten font class on `noteBg` with `notesInk`.
     - Test: at 339 only `EV-NOTE-1` (14:00:00, "before this shift"); at 340 `EV-NOTE-2` appears; at 660 all three; text equals the ledger note text exactly.
     - _Requirements: 8.1, 8.2, 8.3, 8.4_
-  - [ ] 7.8 Property test P12 in `src/ui/panels/NotesPanel.pbt.test.tsx`
+  - [x] 7.8 Property test P12 in `src/ui/panels/NotesPanel.pbt.test.tsx`
     - Notes no-future, as P11 for the Notes_Panel. `numRuns` 100, timeout 60 s.
     - _Requirements: 8.1, 20.6_
-  - [ ] 7.9 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 7.9 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 19.4_
 
-- [ ] 8. Evidence board, evidence detail and hidden pins
-  - [ ] 8.1 Implement `src/ui/panels/EvidenceBoard.tsx`
+- [x] 8. Evidence board, evidence detail and hidden pins
+  - [x] 8.1 Implement `src/ui/panels/EvidenceBoard.tsx`
     - `visiblePins` as a list, each item focusable with time, witness name, summary and Unpin; Delete or Backspace unpins and moves focus to the next item or the board heading (`tabIndex -1`); "Board full (64)"; while `hiddenPinCount > 0`, only `copy.hiddenPins(n, wallClock(c))` and nothing else about hidden pins; "No pins yet…" when empty.
     - _Requirements: 13.3, 13.4, 13.5, 13.6, 13.7, 13.8_
-  - [ ] 8.2 Implement `src/ui/panels/EvidenceDetail.tsx` and wire `EvidenceLink`
+  - [x] 8.2 Implement `src/ui/panels/EvidenceDetail.tsx` and wire `EvidenceLink`
     - `Dialog` with ID, time, witness name, register and raw value when `register !== null`, summary, `PinControl`, Close; opened by `detailOpened` (visible IDs only), opener stored in a ref for focus return.
     - _Requirements: 10.1, 10.2, 10.3_
-  - [ ] 8.3 Example tests in `src/ui/panels/EvidenceBoard.test.tsx`
+  - [x] 8.3 Example tests in `src/ui/panels/EvidenceBoard.test.tsx`
     - Pin from a Readout and the Alarm_Log; `aria-pressed` and accessible names; unpin; Delete and Backspace focus moves; board full at 64 disables pinning and shows "Board full (64)".
     - Hide-and-restore (first part): pin `EV-STS-015620-B1` at 380, scrub to 370, see "1 pin(s) hidden: later than 01:56:10" in the board and the polite live region, with no ID, summary or time of the pin anywhere in the DOM; scrub back to 380 and see it listed again. Task 10.6 adds the accuse-and-ask steps.
     - _Requirements: 13.1, 13.3, 13.4, 13.5, 13.6, 13.7, 13.8, 13.11, 18.3_
-  - [ ] 8.4 Example tests in `src/ui/panels/EvidenceDetail.test.tsx`
+  - [x] 8.4 Example tests in `src/ui/panels/EvidenceDetail.test.tsx`
     - Fields for a sample (with register and raw) and a note (without); a future ID does not open; focus moves into the dialog and returns to the opener on Escape and on Close; pinning from the dialog.
     - _Requirements: 10.1, 10.2, 10.3, 18.4_
-  - [ ] 8.5 Property test P13 in `src/ui/panels/EvidenceBoard.pbt.test.tsx`
+  - [x] 8.5 Property test P13 in `src/ui/panels/EvidenceBoard.pbt.test.tsx`
     - Hidden-pin privacy and board no-future: for action sequences from `arbitraries.ts`, the rendered board and live regions contain no Hidden_Pin ID; the notice contains no evidence ID and no time other than `wallClock(c)`; the render equals the `truncated(c)` render. `numRuns` 100, timeout 60 s.
     - _Requirements: 13.7, 13.10, 20.6_
-  - [ ] 8.6 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 8.6 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 19.4_
 
 - [ ] 9. Narration routing, Séance offline, witnesses and questions

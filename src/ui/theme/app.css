@@ -463,3 +463,122 @@ a,
     scroll-behavior: auto !important;
   }
 }
+
+/* Wire tap, tables, log, status, notes, board and detail. */
+.gs-frame-title {
+  font-size: 0.9rem;
+  margin: 0.4rem 0 0.2rem;
+}
+
+.gs-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+  margin: 0 0 0.5rem;
+}
+
+.gs-field dt {
+  font-size: 0.8rem;
+}
+
+.gs-field dd {
+  margin: 0;
+}
+
+.gs-hex {
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+
+.gs-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.gs-table th,
+.gs-table td {
+  text-align: left;
+  padding: 0.15rem 0.4rem;
+  border-bottom: 1px solid var(--gs-border);
+  vertical-align: top;
+}
+
+.gs-table th {
+  background: var(--gs-raised);
+}
+
+.gs-malformed-text {
+  color: var(--gs-alarm);
+  font-weight: 700;
+}
+
+.gs-latched {
+  color: var(--gs-amber);
+}
+
+.gs-bits {
+  list-style: none;
+  margin: 0 0 0.4rem;
+  padding: 0;
+}
+
+.gs-bit {
+  padding: 0.1rem 0;
+}
+
+.gs-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.gs-note {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  background: var(--gs-noteBg);
+  color: var(--gs-notesInk);
+  border-left: 3px solid var(--gs-notesInk);
+}
+
+.gs-note-text {
+  margin: 0;
+  font-family: 'Segoe Print', 'Bradley Hand', 'Chalkboard SE', sans-serif;
+  font-size: 1.05rem;
+}
+
+.gs-note-meta {
+  margin-top: 0.3rem;
+  font-size: 0.85rem;
+}
+
+.gs-board {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.gs-board-item {
+  padding: 0.3rem 0.4rem;
+  border: 1px solid var(--gs-border);
+  margin-bottom: 0.3rem;
+}
+
+.gs-hidden-pins,
+.gs-board-full {
+  color: var(--gs-amber);
+  font-weight: 700;
+}
+
+.gs-detail dt {
+  color: var(--gs-muted);
+  font-size: 0.8rem;
+}
+
+.gs-detail dd {
+  margin: 0 0 0.4rem;
+}
+
+.gs-dialog-actions {
+  display: flex;
+  gap: 0.5rem;
+}
