@@ -4,32 +4,32 @@ Conventions for every task: pure TypeScript in `src/sim/` (no React, DOM, networ
 
 ## Tasks
 
-- [ ] 1. Project scaffold and quality gates
-  - [ ] 1.1 Create `package.json`, extend `.gitignore`, add Prettier config
+- [x] 1. Project scaffold and quality gates
+  - [x] 1.1 Create `package.json`, extend `.gitignore`, add Prettier config
     - `package.json` scripts exactly: `dev` = `vite`; `build` = `tsc -p tsconfig.app.json --noEmit && vite build`; `typecheck` = `tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.sim.json`; `lint` = `eslint .`; `test` = `vitest run`; `test:scenario` = `vitest run .scenario.test`; `eval:grounding` = `tsx scripts/eval-grounding.ts`. Set `"type": "module"`.
     - Dependencies from the design's list (`react`, `react-dom`, `vite`, `@vitejs/plugin-react`, `typescript`, `vitest`, `fast-check`, `@testing-library/react`, `jsdom`, `eslint`, `typescript-eslint`, `prettier`, `eslint-config-prettier`, `tsx`) plus `@types/node` and `@types/react`, `@types/react-dom` as dev dependencies (Node types are needed for `node:crypto` in the digest test and the ESLint API in `scripts/lint-rules.test.ts`).
     - `.gitignore` already exists: confirm it ignores `planning/`, `node_modules/`, `dist/`, `.env*` and does not ignore `.kiro/`; add only what is missing.
     - Add a minimal `.prettierrc` (Prettier defaults plus `singleQuote: true`, matching the code style in the spec).
     - Run `npm install` and commit the lockfile.
     - _Requirements: 10.1, 10.2_
-  - [ ] 1.2 Create `tsconfig.app.json`, `tsconfig.sim.json`, `index.html`, a placeholder `src/main.tsx`
+  - [x] 1.2 Create `tsconfig.app.json`, `tsconfig.sim.json`, `index.html`, a placeholder `src/main.tsx`
     - `tsconfig.sim.json`: `strict: true`, `lib: ["ES2022"]` (no DOM), `types: ["node"]`, `noEmit`, includes `src/sim`, `src/engine`, `src/data`.
     - `tsconfig.app.json`: `strict: true`, `lib: ["ES2022", "DOM", "DOM.Iterable"]`, `jsx: "react-jsx"`, `types: ["vite/client", "node"]`, includes `src/ui`, `src/main.tsx`, `scripts`, `vite.config.ts`.
     - `index.html` and a placeholder `src/main.tsx` (renders an empty root) exist only so `npm run build` succeeds. The `investigation-ui` spec owns both files and replaces them; this spec does not change them again.
     - `vite.config.ts` uses `@vitejs/plugin-react`.
     - _Requirements: 10.1, 10.6_
-  - [ ] 1.3 Configure Vitest and add a passing smoke test
+  - [x] 1.3 Configure Vitest and add a passing smoke test
     - In `vite.config.ts`, add `test: { include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'], environment: 'node' }` (via `vitest/config`).
     - `src/sim/smoke.test.ts` has two tests: a trivial assertion that the harness runs, and a property check showing that a deliberately failing `fc.assert` throws an error whose message contains the failing `seed`, which is the replay mechanism every later property test relies on.
     - Run `npm test`; it must pass.
     - _Requirements: 10.1, 10.4, 10.5_
-  - [ ] 1.4 Create `eslint.config.js` (flat config) with the purity rules
+  - [x] 1.4 Create `eslint.config.js` (flat config) with the purity rules
     - Base: `typescript-eslint` recommended plus `eslint-config-prettier`. Ignore `dist`, `node_modules`, `planning`, `coverage`.
     - Block for `src/sim/**` and `src/engine/**` exactly as in design "Lint rule and purity guard": `no-restricted-properties` (`Math.random`, `Date.now`, `performance.now`, `crypto.getRandomValues`), `no-restricted-syntax` (`NewExpression[callee.name='Date']`, `CallExpression[callee.name='Date']`), `no-restricted-globals` (`window`, `document`, `fetch`, `XMLHttpRequest`, `WebSocket`, `localStorage`, `sessionStorage`, `navigator`), `no-restricted-imports` (`react`, `react-dom`, `react/*`, `**/ui/**`, `**/planning/**`).
     - The rules also apply to `*.test.ts` files under those directories.
     - Run `npm run lint`; it must pass on the scaffold.
     - _Requirements: 1.2, 10.6_
-  - [ ] 1.5 Add `scripts/lint-rules.test.ts` and run all scaffold gates
+  - [x] 1.5 Add `scripts/lint-rules.test.ts` and run all scaffold gates
     - Use the ESLint Node API (`lintText` with `filePath: 'src/sim/fixture.ts'`) on four snippets: `Math.random()`, `Date.now()`, `new Date()`, `import 'react'`. Assert each produces at least one error. Add one clean snippet that produces none.
     - Run `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`; all must pass.
     - _Requirements: 1.2, 10.6_
