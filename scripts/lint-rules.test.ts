@@ -218,3 +218,114 @@ describe('investigation-ui lint rules', () => {
     expect(await errorCount(code, filePath)).toBeGreaterThanOrEqual(1);
   });
 });
+
+describe('investigation-scene lint rules', () => {
+  it.each([
+    [
+      'react',
+      "import { useRef } from 'react';\nexport const x = useRef;\n",
+      'src/scene/x.tsx',
+    ],
+    [
+      'three',
+      "import { Mesh } from 'three';\nexport const x = Mesh;\n",
+      'src/scene/x.ts',
+    ],
+    [
+      'three addons',
+      "import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';\nexport const x = mergeGeometries;\n",
+      'src/scene/x.ts',
+    ],
+    [
+      '@react-three/fiber',
+      "import { Canvas } from '@react-three/fiber';\nexport const x = Canvas;\n",
+      'src/scene/x.tsx',
+    ],
+    [
+      'import type from ui/scene-model',
+      "import type { SceneProps } from '../ui/scene-model';\nexport type X = SceneProps;\n",
+      'src/scene/x.tsx',
+    ],
+    [
+      'import type from the sim barrel',
+      "import type { Witness } from '../sim';\nexport type X = Witness;\n",
+      'src/scene/x.ts',
+    ],
+    [
+      'import type from the sim barrel index in a subfolder',
+      "import type { Witness } from '../../sim/index';\nexport type X = Witness;\n",
+      'src/scene/a/x.ts',
+    ],
+    [
+      'a value import from ui/scene-model in a test',
+      "import { deriveSceneViewModel } from '../ui/scene-model';\nexport const x = deriveSceneViewModel;\n",
+      'src/scene/x.test.ts',
+    ],
+    [
+      'a value import from the sim barrel in a test',
+      "import { runCase } from '../sim';\nexport const x = runCase;\n",
+      'src/scene/x.test.ts',
+    ],
+    [
+      'src/data in a test',
+      "import { CASE_1_BANDS } from '../data/cases/case-1/scenario';\nexport const x = CASE_1_BANDS;\n",
+      'src/scene/x.test.ts',
+    ],
+    [
+      'node:fs in a test',
+      "import { readFileSync } from 'node:fs';\nexport const x = readFileSync;\n",
+      'src/scene/x.test.ts',
+    ],
+  ])('accepts %s', async (_name, code, filePath) => {
+    expect(await errorCount(code, filePath)).toBe(0);
+  });
+
+  it.each([
+    [
+      'a value import from ui/scene-model',
+      "import { deriveSceneViewModel } from '../ui/scene-model';\nexport const x = deriveSceneViewModel;\n",
+      'src/scene/x.tsx',
+    ],
+    [
+      'another ui module',
+      "import type { X } from '../ui/copy';\nexport type Y = X;\n",
+      'src/scene/x.ts',
+    ],
+    [
+      'another ui module (App)',
+      "import type { X } from '../ui/App';\nexport type Y = X;\n",
+      'src/scene/x.tsx',
+    ],
+    [
+      'a value import from the sim barrel',
+      "import { runCase } from '../sim';\nexport const x = runCase;\n",
+      'src/scene/x.ts',
+    ],
+    [
+      'a deep sim import',
+      "import type { L } from '../sim/historian/ledger';\nexport type X = L;\n",
+      'src/scene/x.ts',
+    ],
+    ['src/engine', "import '../engine';\n", 'src/scene/x.ts'],
+    [
+      'src/data',
+      "import { CASE_1_BANDS } from '../data/cases/case-1/scenario';\nexport const x = CASE_1_BANDS;\n",
+      'src/scene/x.ts',
+    ],
+    ['api/', "import '../../api/_lib/request';\n", 'src/scene/x.ts'],
+    ['scripts/', "import '../../scripts/x';\n", 'src/scene/x.ts'],
+    ['planning/', "import '../../planning/x';\n", 'src/scene/x.ts'],
+    ['the Gemini SDK', "import '@google/genai';\n", 'src/scene/x.ts'],
+    ['drei', "import '@react-three/drei';\n", 'src/scene/x.ts'],
+    ['react-dom', "import 'react-dom';\n", 'src/scene/x.ts'],
+    ['node:fs', "import 'node:fs';\n", 'src/scene/x.ts'],
+    ['src/engine in a test', "import '../engine';\n", 'src/scene/x.test.ts'],
+    [
+      'another ui module in a test',
+      "import type { X } from '../ui/copy';\nexport type Y = X;\n",
+      'src/scene/x.test.ts',
+    ],
+  ])('rejects %s', async (_name, code, filePath) => {
+    expect(await errorCount(code, filePath)).toBeGreaterThanOrEqual(1);
+  });
+});

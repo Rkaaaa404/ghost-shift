@@ -55,6 +55,50 @@ const uiImportGroups = [
 
 const nodeBuiltinNames = builtinModules.filter((name) => !name.startsWith('_'));
 
+// investigation-scene (D8) import rules; applied in the src/scene blocks at the end of this file.
+const scenePaths = ['@google/genai', 'react-dom'];
+const scenePatterns = [
+  {
+    group: [
+      '**/api/**',
+      '**/scripts/**',
+      '**/planning/**',
+      '**/tests/**',
+      '@google/genai/*',
+      'react-dom/*',
+      'react/*',
+    ],
+  },
+  {
+    regex: '(^|/)engine(/|$)',
+    message: 'src/scene may not import src/engine.',
+  },
+  {
+    regex: '(^|/)ui/(?!scene-model$).+',
+    message: 'src/scene may only import type from src/ui/scene-model.',
+  },
+  { regex: '(^|/)sim/(?!index$).+', message: 'Use the src/sim barrel.' },
+  {
+    regex: '^@react-three/(?!fiber$)',
+    message: 'Only @react-three/fiber (scene D1).',
+  },
+];
+// Shipped files only; test files may import these as values (D16).
+const sceneShippedOnly = [
+  {
+    regex: '(^|/)ui/scene-model$',
+    allowTypeImports: true,
+    message: 'Use import type for src/ui/scene-model.',
+  },
+  {
+    regex: '(^|/)sim(/index)?$',
+    allowTypeImports: true,
+    message: 'Use import type for the src/sim barrel.',
+  },
+  { regex: '(^|/)data(/|$)', message: 'src/scene may not import src/data.' },
+  { regex: '^node:', message: 'No Node APIs in shipped scene code.' },
+];
+
 export default tseslint.config(
   { ignores: ['dist', 'node_modules', 'planning', 'coverage'] },
   eslint.configs.recommended,
@@ -217,6 +261,30 @@ export default tseslint.config(
             },
           ],
         },
+      ],
+    },
+  },
+
+  // investigation-scene (D8): react, three and @react-three/fiber; import type only from the sim barrel and ui/scene-model.
+  {
+    files: ['src/scene/**/*.ts', 'src/scene/**/*.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [...scenePaths, ...nodeBuiltinNames],
+          patterns: [...scenePatterns, ...sceneShippedOnly],
+        },
+      ],
+    },
+  },
+  {
+    // Scene tests (D16): may also import values from the sim barrel, ui/scene-model and src/data, and Node APIs.
+    files: ['src/scene/**/*.test.ts', 'src/scene/**/*.test.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { paths: scenePaths, patterns: scenePatterns },
       ],
     },
   },
