@@ -318,6 +318,7 @@ Conventions for every task: this spec owns `src/ui/**`, `src/main.tsx`, `index.h
     - Scene no-future: for generated seeds and cursors, `deriveSceneViewModel(ledger, c, flags)` deep-equals the result on `truncated(c)`, failing seed printed. **25** runs, each with 1–8 cursors on one seed (at most 25 `runCase` calls), timeout **180 s**.
     - _Requirements: 16.4, 16.5_
   - [ ] 11.3 Implement `src/ui/panels/SceneSlot.tsx` and wire it into `InvestigationLayer` and `ColdOpen`
+    - Add `data-gs-witness="<witness>"` to each witness radio in the Witness_Panel, so the scene's fallback can return focus to the matching 2D control (investigation-scene design, Interpretations item 4).
     - Default loader from `import.meta.glob('../scene/index.tsx')` (empty until the scene spec adds the file); a test-only `loader` prop; `React.lazy` around the module's named `Scene`, inside `Suspense` (fallback null) and an error boundary rendering null; renders null unless a loader exists and `canvas.getContext('webgl2')` succeeds (checked once). `InvestigationLayer` computes the model only when a loader exists.
     - Scene callback: `onSelectWitness(w)` dispatches `witnessSelected` and calls `ask({ intent: 'observe' }, w)` without moving focus; a no-op on the cold open. On the cold open, `SceneSlot` renders with phase `cold-open` only if the ledger was ready the first time the screen rendered (latched); `ColdOpen` itself reads no ledger data.
     - No scene is rendered in this spec, and nothing in the 2D layer depends on it.
