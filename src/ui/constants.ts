@@ -1,0 +1,16 @@
+/** Cursor after the cold open: 02:01:00, when the case file opens (requirements D1). */
+export const INITIAL_CURSOR = 660;
+/** Last second of the incident window (02:05:00). */
+export const WINDOW_END_T = 900;
+export const MAX_PINS = 64;
+export const MAX_QUESTION_CHARS = 200;
+export const WORKER_TIMEOUT_MS = 10_000;
+export const PROBE_TIMEOUT_MS = 3_000;
+export const LIVE_TIMEOUT_MS = 9_000;
+export const SEANCE_STORAGE_KEY = 'ghost-shift.seance-offline';
+export const TESTIMONY_PER_WITNESS = 3;
+
+/** Cursors at the edges of case events, used as fixed examples by tests. */
+export const BOUNDARY_CURSORS: readonly number[] = [
+  339, 340, 369, 370, 371, 379, 380, 381, 402, 403, 604, 605, 659, 660, 900,
+];

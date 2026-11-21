@@ -4,71 +4,71 @@ Conventions for every task: this spec owns `src/ui/**`, `src/main.tsx`, `index.h
 
 ## Tasks
 
-- [ ] 1. Prerequisites and tooling
-  - [ ] 1.1 Add the D2 export-only barrel lines to `src/sim/index.ts` and `src/engine/index.ts`
+- [x] 1. Prerequisites and tooling
+  - [x] 1.1 Add the D2 export-only barrel lines to `src/sim/index.ts` and `src/engine/index.ts`
     - `src/sim/index.ts` appends exactly the three lines from the design's Prerequisites 1 (`decodeRequest`, `decodeResponse`, `toHex` from `./modbus/codec`; the `Fc03*` types from `./modbus/frames`; `WorkerRequest`, `WorkerResponse` from `./plc/worker-protocol`).
     - `src/engine/index.ts` appends exactly the five lines from the design (`CASE_1_ENGINE`, `WITNESSES`, `WITNESS_NAMES`, `SIGNALS_BY_WITNESS`, `QUESTION_INTENTS`, `formatValue`, `wallClock`, `effectiveVerdict`).
     - No other line, function body, type, constant or test expectation changes. Record each change as a one-line completed task in `.kiro/specs/incident-sim/tasks.md` and `.kiro/specs/investigation-engine/tasks.md` (the owning specs), as Requirements D2 states.
     - Add `src/ui/barrels.test.ts` (Node): every name above is exported and defined from the barrel. Both specs' existing tests pass unchanged.
     - _Requirements: 19.1_
-  - [ ] 1.2 Add the `<noscript>` message to `index.html`
+  - [x] 1.2 Add the `<noscript>` message to `index.html`
     - Text from the copy table (`noscript`): "Ghost Shift needs JavaScript to run this simulated investigation." Keep the existing `lang="en"`, title and viewport meta.
     - _Requirements: 1.4_
-  - [ ] 1.3 Add the two dev dependencies
+  - [x] 1.3 Add the two dev dependencies
     - `@testing-library/user-event` and `@testing-library/jest-dom` in `devDependencies` (reasons already in `design.md`, Dependencies). No runtime dependency, no `axe-core`, no ESLint React plugin. Run `npm install` and commit the lockfile.
     - _Requirements: 19.5_
-  - [ ] 1.4 Split Vitest into a Node and a jsdom project in `vite.config.ts`, and add `tests` to `tsconfig.app.json`
+  - [x] 1.4 Split Vitest into a Node and a jsdom project in `vite.config.ts`, and add `tests` to `tsconfig.app.json`
     - `defineConfig(({ mode }) => …)` with `worker: { format: 'es' }` and the two `test.projects` from the design: `node` (`src/**/*.test.ts`, `scripts/**/*.test.ts`, `api/**/*.test.ts`, `tests/**/*.test.ts`) and `ui` (jsdom, `src/ui/**/*.test.tsx`, `setupFiles: ['src/ui/test-support/setup.ts']`).
     - Create `src/ui/test-support/setup.ts` (imports `@testing-library/jest-dom/vitest`, RTL `cleanup` in `afterEach`) and a smoke test `src/ui/test-support/setup.test.tsx` that renders a `<button>` and uses `toHaveAccessibleName`, so the `ui` project has a test from the start.
     - `tsconfig.app.json`: add `"tests"` to `include`; nothing else changes. Every existing test keeps its environment.
     - _Requirements: 19.3_
-  - [ ] 1.5 Add the serve-only dev route `devNarrateRoute(mode)` to `vite.config.ts`
+  - [x] 1.5 Add the serve-only dev route `devNarrateRoute(mode)` to `vite.config.ts`
     - Inline plugin exactly as in the design's "Local dev route" section: `apply: 'serve'`, does nothing unless `NARRATE_DEV_ROUTE === 'on'`, loads `/api/_lib/handler.ts` with `server.ssrLoadModule` at request time (no static import of `api/`), reads the environment with `loadEnv(mode, process.cwd(), '')` into a closure, no `define`, no `VITE_` variable, default `envPrefix`, writes nothing from the environment to a response or a log.
     - Default `npm run dev` therefore has no `/api` route and runs offline; the manual check in task 14.2 exercises both modes.
     - _Requirements: 11.13_
-  - [ ] 1.6 Append the UI blocks to `eslint.config.js`
+  - [x] 1.6 Append the UI blocks to `eslint.config.js`
     - Block 1, UI app code (`src/ui/**/*.{ts,tsx}`, `src/main.tsx`): `paths: ['@google/genai']`; patterns `**/api/**`, `**/scripts/**`, `**/planning/**`, `**/scene/**`, `**/tests/**`, `@google/genai/*`, `react/*`; regexes `(^|/)sim/(?!index$).+` and `(^|/)engine/(?!index$).+` (barrels only) and `(^|/)test-support(/|$)` for non-test files. `react`, `react-dom` and `react-dom/client` are allowed. Dynamic `import()` stays unrestricted.
     - Block 2, UI test files (`src/ui/**/*.test.{ts,tsx}`): the same, except `plc/worker-handler` is allowed by the sim regex and `test-support` is allowed.
     - Block 3, contract tests (`tests/**/*.ts`): may import `src/sim`, `src/engine`, `src/ui/narration/request-body`, `src/ui/test-support/*` and `api/_lib/request`; every other `src/ui` or `api` path is banned.
     - None of these blocks matches `src/scene/**`. The `src/scene` block (including the `import type` allowance for `src/ui/scene-model.ts`) is owned by `investigation-scene` (scene D8, `structure.md`) and is not written here. Every existing block and ban stays unchanged.
     - _Requirements: 19.1, 19.2_
-  - [ ] 1.7 Add the UI cases to `scripts/lint-rules.test.ts`
+  - [x] 1.7 Add the UI cases to `scripts/lint-rules.test.ts`
     - Every row of the design's lint-case table except the four `src/scene/x.tsx` rows, which belong to `investigation-scene`: `react` in `src/ui/x.tsx` and `react-dom/client` in `src/main.tsx` clean; `api/_lib/request` in `src/ui/x.ts` error; static `../scene/x` in `src/ui/x.tsx` error and `() => import('../scene/index')` clean; deep `sim/plc/plc` and `engine/checker/check` in `src/ui/x.ts` error; `../sim` and `../sim/index` clean; `sim/plc/worker-handler` clean in `src/ui/data/x.test.ts` and an error in `src/ui/data/x.ts`; `react` in `src/sim/x.ts` and `src/engine/x.ts` still an error; `api/_lib/request` clean and `api/_lib/handler` an error in `tests/contract/x.ts`.
     - Add one case: `import '../test-support/ledgers'` is an error in `src/ui/data/x.ts` and clean in `src/ui/data/x.test.ts`. The existing cases keep passing.
     - _Requirements: 19.1, 19.2_
-  - [ ] 1.8 Checkpoint: run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build`; all pass
+  - [x] 1.8 Checkpoint: run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build`; all pass
     - `build` is included because `vite.config.ts` changed; `check-bundle` must stay clean with the dev route present.
     - _Requirements: 11.13, 19.3, 19.4_
 
-- [ ] 2. Ledger loader and LedgerIndex
-  - [ ] 2.1 Create `src/ui/constants.ts`
+- [x] 2. Ledger loader and LedgerIndex
+  - [x] 2.1 Create `src/ui/constants.ts`
     - `INITIAL_CURSOR = 660`, `WINDOW_END_T = 900`, `MAX_PINS = 64`, `MAX_QUESTION_CHARS = 200`, `WORKER_TIMEOUT_MS = 10_000`, `PROBE_TIMEOUT_MS = 3_000`, `LIVE_TIMEOUT_MS = 9_000`, `SEANCE_STORAGE_KEY = 'ghost-shift.seance-offline'`, `TESTIMONY_PER_WITNESS = 3`, and `BOUNDARY_CURSORS` (339, 340, 369, 370, 371, 379, 380, 381, 402, 403, 604, 605, 659, 660, 900) for tests.
     - _Requirements: 2.3, 3.8, 4.1, 11.3, 11.6_
-  - [ ] 2.2 Create `src/ui/test-support/ledgers.ts` and `src/ui/test-support/fake-worker.ts`
+  - [x] 2.2 Create `src/ui/test-support/ledgers.ts` and `src/ui/test-support/fake-worker.ts`
     - `ledgers.ts`: module-scope memo of `runCase('case-1', seed).ledger` per seed, `defaultLedger()`, `truncated(ledger, c) = ledgerFromEntries(ledger.visibleAt(c), ledger.wireTapAt(c))`, and the parsed committed testimony cache. Pure TypeScript (no JSX), so Node tests and `tests/contract` can import it.
     - `fake-worker.ts`: a `Worker`-shaped fake that wraps `createWorkerHandler` and `structuredClone`s every message, with scripted modes `ok`, `error-reply`, `onerror`, `messageerror` and `silent` (never replies).
     - _Requirements: 2.7, 2.9, 22.4_
-  - [ ] 2.3 Implement `src/ui/data/plc-worker.ts` and `src/ui/data/load-case.ts`
+  - [x] 2.3 Implement `src/ui/data/plc-worker.ts` and `src/ui/data/load-case.ts`
     - `createPlcWorker()` exactly as in the design (the only `new Worker(new URL(…))`, `null` when `Worker` is undefined or construction throws).
     - `loadCase(deps: LoadDeps): Promise<CaseData>` with steps 1–5 of the design: cache import and ledger path in parallel; worker path with `{ type: 'load', caseId: 'case-1', seed: CASE_1_DEFAULT_SEED }` and `ledgerFromEntries`; fallback on `error`, `onerror`, `onmessageerror`, a throwing rebuild or `workerTimeoutMs` (then `terminate()`); `await afterPaint()` before `buildOnMainThread()`; reject when both fail; cache through `parseTestimonyCache`, `cache: null` on any failure with no message. `CaseData` keeps `worker?` for the Should probe. The index is built by `buildLedgerIndex` (task 2.5) once on success.
     - The seed is always the `CASE_1_DEFAULT_SEED` constant; no wall-clock or random value reaches `src/sim` or `src/engine`.
     - _Requirements: 2.1, 2.2, 2.3, 2.5, 2.6, 2.7, 19.6_
-  - [ ] 2.4 Example tests in `src/ui/data/load-case.test.ts` (Node)
+  - [x] 2.4 Example tests in `src/ui/data/load-case.test.ts` (Node)
     - Worker-ledger equivalence: through the fake worker, `serializeLedger` of the loaded ledger equals that of `runCase('case-1', CASE_1_DEFAULT_SEED).ledger` (2.9).
-    - Fallback when `Worker` is undefined, on an `error` reply, on `onerror`, and on timeout (fake timers), each with `afterPaint` awaited before `buildOnMainThread` (2.3); both paths failing rejects (2.5); a rejected cache import and an invalid cache both give `cache: null` (2.6); an injected `loadCase` bypasses the worker entirely (2.7).
+    - Fallback when `Worker` is undefined, on an `error` reply, on `onerror`, and on timeout (fake timers), each with `afterPaint` awaited before `buildOnMainThread` (2.3); both paths failing rejects (2.5); a rejected cache import and an invalid cache both give `cache: null` (2.6). The case that an injected `loadCase` bypasses the worker entirely (2.7) needs `App` and `AppDeps`, so it is tested in task 4.6.
     - _Requirements: 2.2, 2.3, 2.5, 2.6, 2.7, 2.9_
-  - [ ] 2.5 Implement `buildLedgerIndex` in `src/ui/data/ledger-index.ts`
+  - [x] 2.5 Implement `buildLedgerIndex` in `src/ui/data/ledger-index.ts`
     - Every field and accessor of the design's `LedgerIndex` table except `geometry` (task 6.2 adds it): `samples[code]` and `sampleAt`, `trend` with lowest and highest entries (earliest on ties), `events` with `eventsUpTo` and `previousEventT`, `logRowsUpTo`, `alarmsUpTo`, `notesUpTo` (t < 0 always included), `tap` and `pollAt`, `firstOwnT` and `isSilent`, `tOf` and `isVisible`. All arrays frozen; `…UpTo(c)` use a binary-search upper bound and a one-entry memo per list.
     - Every accessor takes the cursor and returns only data with t ≤ c.
     - _Requirements: 4.6, 4.7, 20.2, 21.1_
-  - [ ] 2.6 Example tests in `src/ui/data/ledger-index.test.ts`
+  - [x] 2.6 Example tests in `src/ui/data/ledger-index.test.ts`
     - Default seed: `sampleAt('SPD', 370)` is `EV-SPD-015610` with raw 1197 and `sampleAt('SPD', 371)` is `EV-SPD-015611` (5.11 data); `previousEventT(380)` is 340, `previousEventT(340)` is null; `eventsUpTo(605)` ends with the three 605 status changes and `EV-ALM-2`, `EV-ALM-3`; `isSilent('night-watch', 339)` true and at 340 false; `pollAt(c).t === c` for every c in [0, 900]; `notesUpTo(0)` holds `EV-NOTE-1` only.
     - Measure `buildLedgerIndex` once on the default ledger with a throwaway command (not a timed assertion) and record the number in the design's A2 table, replacing "estimated under 20 ms".
     - _Requirements: 2.8, 4.7, 5.11, 9.13, 21.1_
-  - [ ] 2.7 Property test P20 in `src/ui/data/ledger-index.pbt.test.ts`
+  - [x] 2.7 Property test P20 in `src/ui/data/ledger-index.pbt.test.ts`
     - Ledger index is c-bounded: for generated c in [0, 900] plus `BOUNDARY_CURSORS`, every accessor returns the same value for the index of the full default ledger and the index of `truncated(c)`. `numRuns` 200, timeout 60 s.
     - _Requirements: 20.2, 21.1_
-  - [ ] 2.8 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 2.8 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 19.4_
 
 - [ ] 3. State model, reducer and selectors
@@ -135,7 +135,7 @@ Conventions for every task: this spec owns `src/ui/**`, `src/main.tsx`, `index.h
     - _Requirements: 1.1, 1.2, 2.1, 2.4, 2.5, 2.7, 3.1, 3.2, 3.3, 3.6_
   - [ ] 4.6 Example tests in `src/ui/screens/ColdOpen.test.tsx` and `src/ui/App.test.tsx`
     - Cold open: all 3.1 texts, button focused, dismissal by click, Enter, Space and Escape with no delay, no Ledger-derived value and no time other than 02:00:05, static beacon under mocked reduced motion. Dismissal with a ready ledger shows the layer at cursor 660 with focus on the Scrubber target; dismissal while loading shows `role="status"`, then the layer (3.4).
-    - App: a rejecting `loadCase` shows the error and Retry with no panel; Retry calls `loadCase` again; "Simulated incident" is visible on the cold open, the loading screen and the layer; every 1.1 region exists with its heading and a region role.
+    - App: an injected `loadCase` is the only loader used and no worker is created (2.7); a rejecting `loadCase` shows the error and Retry with no panel; Retry calls `loadCase` again; "Simulated incident" is visible on the cold open, the loading screen and the layer; every 1.1 region exists with its heading and a region role.
     - _Requirements: 1.1, 1.2, 2.4, 2.5, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.8_
   - [ ] 4.7 Source-scan tests `src/ui/no-html.test.ts` and `src/ui/source-rules.test.ts` (Node)
     - `no-html.test.ts`: no `dangerouslySetInnerHTML` or `innerHTML` in any `src/ui` file.

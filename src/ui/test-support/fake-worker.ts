@@ -1,0 +1,61 @@
+import { createWorkerHandler } from '../../sim/plc/worker-handler';
+import type { WorkerRequest, WorkerResponse } from '../../sim';
+
+export type FakeWorkerMode =
+  'ok' | 'error-reply' | 'onerror' | 'messageerror' | 'silent';
+
+export type FakeWorker = Worker & {
+  readonly posted: readonly unknown[];
+  readonly terminated: boolean;
+};
+
+/**
+ * A Worker-shaped fake around `createWorkerHandler`. Every message is
+ * structured-cloned in both directions, like a real worker. Replies arrive
+ * asynchronously, after the caller has assigned its handlers.
+ */
+export function createFakeWorker(mode: FakeWorkerMode = 'ok'): FakeWorker {
+  const handler = createWorkerHandler();
+  const posted: unknown[] = [];
+  const fake = {
+    onmessage: null as ((e: MessageEvent) => void) | null,
+    onerror: null as ((e: ErrorEvent) => void) | null,
+    onmessageerror: null as ((e: MessageEvent) => void) | null,
+    terminated: false,
+    posted,
+    postMessage(message: WorkerRequest): void {
+      posted.push(message);
+      const request = structuredClone(message);
+      void Promise.resolve().then(() => {
+        if (fake.terminated) return;
+        switch (mode) {
+          case 'silent':
+            return;
+          case 'onerror':
+            fake.onerror?.(new Event('error') as ErrorEvent);
+            return;
+          case 'messageerror':
+            fake.onmessageerror?.(new Event('messageerror') as MessageEvent);
+            return;
+          case 'error-reply': {
+            const reply: WorkerResponse = {
+              type: 'error',
+              message: 'scripted failure',
+            };
+            fake.onmessage?.({ data: structuredClone(reply) } as MessageEvent);
+            return;
+          }
+          case 'ok': {
+            const reply = handler(request);
+            fake.onmessage?.({ data: structuredClone(reply) } as MessageEvent);
+            return;
+          }
+        }
+      });
+    },
+    terminate(): void {
+      fake.terminated = true;
+    },
+  };
+  return fake as unknown as FakeWorker;
+}

@@ -35,7 +35,7 @@ Ground truth: `requirements.md` (approved), `product.md`, `tech.md`, `structure.
 | `ledgerFromEntries(entries, wireTap)` on the clone | 6 ms |
 | Counts | 5475 entries; 1381 wire-tap records (480 trend polls with t < 0, 901 window polls with unique t = 0…900); request 12 B, response 19 B |
 
-Consequences: the worker path costs the main thread about 20 ms for deserialization and rebuild, plus the index build (estimated under 20 ms; measured in the tasks phase), well under the 200 ms limit of 2.8. The main-thread fallback blocks once for about 300 ms, which is acceptable for a failure path that paints the loading state first.
+Consequences: the worker path costs the main thread about 20 ms for deserialization and rebuild, plus the index build (measured 2026-11-21 with a throwaway `tsx` script on the same machine: 7 consecutive runs of `buildLedgerIndex` on the default ledger took 1.4, 1.2, 1.2, 2.0, 1.0, 1.0 and 0.6 ms, first run 1.4 ms; this excludes the chart geometry that task 6.2 adds, which is re-measured then), well under the 200 ms limit of 2.8. The main-thread fallback blocks once for about 300 ms, which is acceptable for a failure path that paints the loading state first.
 
 Default-seed value ranges used to choose the fixed chart axes (checked by a unit test, never read at runtime): CUR raw 0–392, TMP 649–1181, SPD 0–1203, VIB 24–1419; trend VIB 204–216, trend TMP 649–651.
 
