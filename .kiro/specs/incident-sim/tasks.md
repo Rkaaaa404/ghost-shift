@@ -73,57 +73,57 @@ Conventions for every task: pure TypeScript in `src/sim/` (no React, DOM, networ
     - Exception `0x02` exactly when `start + qty − 1 > 4` (for quantity 1–125); otherwise the response values equal `registers.slice(start, start + qty)`.
     - _Requirements: 2.3_
 
-- [ ] 4. Case script types, keyframes, and Case 1 data
-  - [ ] 4.1 Implement `src/sim/scenario/types.ts` and `src/sim/scenario/keyframes.ts` with an example test `src/sim/scenario/keyframes.test.ts`
+- [x] 4. Case script types, keyframes, and Case 1 data
+  - [x] 4.1 Implement `src/sim/scenario/types.ts` and `src/sim/scenario/keyframes.ts` with an example test `src/sim/scenario/keyframes.test.ts`
     - Types `Keyframe`, `Bands`, `CaseScript` exactly as in the design.
     - `evalKeyframes(frames, ms)`: piecewise-linear over integer ms, held at the first value before the first keyframe and at the last value after the last. Only `+ − × /`.
     - Test against the design's `speedProfile` (1200 at 370 000, 420 at 378 000, 810 at 374 000) and `loadProfile` (`Math.round(10 × value)` equals `120 + 0.16·m` at `m` ticks after 370.0, so 136 at 380.0).
     - _Requirements: 4.1, 7.1_
-  - [ ] 4.2 Create `src/data/cases/case-1/scenario.ts` and `src/data/cases/case-1/notes.ts`
+  - [x] 4.2 Create `src/data/cases/case-1/scenario.ts` and `src/data/cases/case-1/notes.ts`
     - `scenario.ts` exports `CASE_1: CaseScript`, `CASE_1_BANDS`, `CASE_1_DEFAULT_SEED = 0x20261031` with every value from the design's "Case 1 parameters" table (profiles, drive, thermal, PLC, noise, bands, window and trend settings).
     - `notes.ts` exports `CASE_1_NOTES`: (1, −129000, day-shift), (2, 340, night-watch), (3, 660, night-watch) with the exact texts from Requirement 6.
     - These files import only types from `src/sim/scenario/types.ts`.
     - _Requirements: 4.1, 6.2, 6.3, 6.4_
-  - [ ] 4.3 Implement `src/sim/scenario/registry.ts`
+  - [x] 4.3 Implement `src/sim/scenario/registry.ts`
     - `getCaseScript(caseId)` maps `'case-1'` to `CASE_1`, and throws on an unknown ID. This is the only module in `src/sim` that imports `src/data/cases/*`.
     - _Requirements: 4.1_
 
-- [ ] 5. Plant model
-  - [ ] 5.1 Implement `src/sim/plant/drive.ts`
+- [x] 5. Plant model
+  - [x] 5.1 Implement `src/sim/plant/drive.ts`
     - Integer deci-ampere (dA) current: convert script amperes once with `Math.round(x × 10)`. Stall detection (speed `< stallSpeedRpm` for `≥ stallConfirmMs`, then latch `current-limit`), normal-mode target `Math.round(10 × evalKeyframes(loadProfile, τ))`, slew `±slewAPerScan`, clamp to the limit, run off gives 0.
     - _Requirements: 7.1, 7.2_
-  - [ ] 5.2 Implement `src/sim/plant/thermal.ts`
+  - [x] 5.2 Implement `src/sim/plant/thermal.ts`
     - First-order winding model with transport delay: `T += (Tss[k−1−D] − T) · SCAN_MS / (τ[k−1−D] · 1000)`, `Tss = run ? tempC + c·(iA² − I_nom²) : ambientC`, delay line of `deadTimeScans` entries initialised to the steady state. `iA = dA / 10`. No `Math.exp` or `Math.pow`.
     - _Requirements: 7.1, 7.3_
-  - [ ] 5.3 Implement `src/sim/plant/plant.ts`
+  - [x] 5.3 Implement `src/sim/plant/plant.ts`
     - `PlantState` and `stepPlant(prev, prevRunBit, τ, script)`: speed from `speedProfile` while running (0 when stopped), current from `drive.ts`, temperature from `thermal.ts`, vibration from `vibProfile` while running and `vibStoppedMmS` when stopped. State is noise-free and contains no PRNG input.
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5_
-  - [ ] 5.4 Property test P16 in `src/sim/plant/plant.pbt.test.ts`
+  - [x] 5.4 Property test P16 in `src/sim/plant/plant.pbt.test.ts`
     - Using `CASE_1`: the new temperature lies between the previous temperature and the delayed target; with constant current it converges monotonically; drive current never exceeds the limit; in normal mode the current is an integer dA equal to the rounded `loadProfile` target and never exceeds 136.
     - _Requirements: 7.2, 7.3_
-  - [ ] 5.5 Example tests in `src/sim/plant/plant.test.ts`
+  - [x] 5.5 Example tests in `src/sim/plant/plant.test.ts`
     - Load-drag ramp: current 120 dA at 370.0, 136 dA at 380.0, integer dA, no step above 1 dA per scan.
     - Jam spike: vibration jumps to 18.00 mm/s at 370.5, decays to 6.50 by 372.0 and stays elevated; after run-off it is 0.30.
     - Stall timer: speed first below 600 rpm at 376.2 and the mode switches to current limit at 380.0 (not before).
     - _Requirements: 7.2, 7.4_
 
-- [ ] 6. PLC
-  - [ ] 6.1 Implement `src/sim/plc/status.ts`
+- [x] 6. PLC
+  - [x] 6.1 Implement `src/sim/plc/status.ts`
     - Bit constants (Run 0, Torque warning 1, Thermal trip 2, E-stop 3), `setBit`, `clearBit`, `assertStatusWord` (throws `SimError` when any of bits 4–15 is set).
     - _Requirements: 8.1, 8.2, 9.5_
-  - [ ] 6.2 Implement `src/sim/plc/i2t.ts`
+  - [x] 6.2 Implement `src/sim/plc/i2t.ts`
     - Integer accumulator: `i2t = max(0, i2t + i² − pickup²)` in dA²·scan with `pickup² = 40 000`; trip limit is `i2tTripA2Scan × 100`; helper that reports whether the limit is reached.
     - _Requirements: 8.2_
-  - [ ] 6.3 Implement `src/sim/plc/registers.ts`
+  - [x] 6.3 Implement `src/sim/plc/registers.ts`
     - `writeRegisters(plant, status, noise)`: `raw₀ = Math.round(value × scale)`; `raw = clamp(raw₀ + (raw₀ === 0 ? 0 : noise), 0, max)` for CUR, TMP, SPD, VIB using the register-map scales and ranges; STS gets the status word without noise. Takes four noise draws, always.
     - _Requirements: 7.5, 8.4, 9.1, 9.2, 9.3, 9.4, 9.5_
-  - [ ] 6.4 Property test P15 (register half) in `src/sim/plc/registers.pbt.test.ts`
+  - [x] 6.4 Property test P15 (register half) in `src/sim/plc/registers.pbt.test.ts`
     - For any plant values (extreme floats included, no NaN) and any noise within the script amplitudes, every written register is within its register-map range and the status word has bits 4–15 clear.
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5_
-  - [ ] 6.5 Implement `src/sim/plc/plc.ts` (`scanPlc`)
+  - [x] 6.5 Implement `src/sim/plc/plc.ts` (`scanPlc`)
     - `PlcState`, `PlcEvent`, `scanPlc(prev, plant, nowMs, script, noise)` returning `{ next, events }`, pure. Scan order: torque warning with debounce (latched, never acknowledged), then I²t trip (emit in order: bit 2 + `MOTOR OVERTEMP TRIP`, bit 3 + `E-STOP`, bit 0 cleared), then register write. All interlock decisions use noise-free values and integer dA.
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7_
-  - [ ] 6.6 Property test P14 in `src/sim/plc/plc.pbt.test.ts`
+  - [x] 6.6 Property test P14 in `src/sim/plc/plc.pbt.test.ts`
     - For arbitrary integer-dA current traces: bit 1 sets at the first scan after `≥ debounce` of continuous time at or above the threshold and never clears; bits 2 and 3 set on the first scan with `i2t ≥ trip` and bit 0 clears in the same scan; bits 4–15 stay 0.
     - _Requirements: 8.1, 8.2, 8.3, 8.6, 9.5_
 

@@ -104,7 +104,7 @@ interface EvidenceLedger {
 ```ts
 interface Fc03Request  { kind: 'request';   transactionId: number; unitId: number; startAddress: number; quantity: number }
 interface Fc03Response { kind: 'response';  transactionId: number; unitId: number; values: readonly number[] }
-interface Fc03Exception{ kind: 'exception'; transactionId: number; unitId: number; exceptionCode: 0x01 | 0x02 | 0x03 | 0x04 }
+interface Fc03Exception{ kind: 'exception'; transactionId: number; unitId: number; functionCode: number /* request FC, 0-0x7F; sent OR 0x80 */; exceptionCode: 0x01 | 0x02 | 0x03 | 0x04 }
 type RegisterBlock = readonly [cur: number, tmp: number, spd: number, sts: number, vib: number];
 ```
 
