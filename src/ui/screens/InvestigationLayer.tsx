@@ -1,10 +1,18 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { LiveRegions } from '../a11y/LiveRegions';
 import { useReducedMotion } from '../a11y/use-reduced-motion';
 import { Panel } from '../components/Panel';
+import { PlayerTimeText } from '../components/PlayerTime';
+import {
+  AboutButton,
+  ReduceEffectsSwitch,
+  ReplayColdOpenButton,
+  ShellContext,
+  SoundControl,
+} from '../components/ShellControls';
 import { PanelBoundary } from '../components/PanelBoundary';
 import { SimulatedLabel } from '../components/SimulatedLabel';
-import { MAX_PINS } from '../constants';
+import { MAX_PINS, REPLAY_MIN_CURSOR } from '../constants';
 import { copy } from '../copy';
 import type { CaseData } from '../data/load-case';
 import { PinStateContext, useDispatch } from '../state/context';
@@ -29,6 +37,7 @@ import { WitnessPanel } from '../panels/WitnessPanel';
 import { StatusPanel } from '../panels/StatusPanel';
 import { VerdictPanel } from '../panels/VerdictPanel';
 import { WireTapPanel } from '../panels/WireTapPanel';
+import { wallClock } from '../../engine';
 import type { Witness } from '../../sim';
 import type { Ask } from '../narration/use-questions';
 import { hiddenPinCount, visiblePins } from '../state/selectors';
@@ -40,6 +49,8 @@ interface InvestigationLayerProps {
   ask: Ask;
   /** Test-only scene loader; production code leaves it unset. */
   sceneLoader?: SceneLoader;
+  /** Where focus goes when the layer mounts: the Scrubber, or the replay button after a replay of the cold open. */
+  initialFocus?: 'scrubber' | 'replay';
 }
 
 /**
@@ -51,16 +62,32 @@ export function InvestigationLayer({
   data,
   ask,
   sceneLoader = DEFAULT_SCENE_LOADER,
+  initialFocus = 'scrubber',
 }: InvestigationLayerProps): React.JSX.Element {
   const slider = useRef<HTMLDivElement>(null);
+  const replayHost = useRef<HTMLSpanElement>(null);
   const boardHeading = useRef<HTMLHeadingElement>(null);
   const verdictHeading = useRef<HTMLHeadingElement>(null);
   const coronerHeading = useRef<HTMLHeadingElement>(null);
 
   // After the cold open the Scrubber takes focus (3.3).
   useEffect(() => {
-    slider.current?.focus();
+    if (initialFocus === 'replay') {
+      replayHost.current?.querySelector('button')?.focus();
+    } else {
+      slider.current?.focus();
+    }
+    // Only at mount.
   }, []);
+
+  // A one-second step onto an alarm plays its cue (Should 23.1, 24.7).
+  const { cue } = useContext(ShellContext);
+  const polite = state.announce.polite;
+  const alarmSeq = polite?.kind === 'alarm' ? polite.seq : null;
+  useEffect(() => {
+    if (alarmSeq !== null) cue();
+    // The cue fires once per announcement.
+  }, [alarmSeq]);
 
   const dispatch = useDispatch();
   const reducedMotion = useReducedMotion();
@@ -96,9 +123,14 @@ export function InvestigationLayer({
     [state.pinSet, state.cursor, data.index],
   );
   const hidden = hiddenPinCount(state, data.index);
+  // Keyed by the content of Visible_Pins, so a cursor step that changes no pin
+  // leaves the context value alone and re-renders no Pin control (21.2).
+  const pinKey = pins.join('|');
+  const full = state.pinSet.length >= MAX_PINS;
   const pinState = useMemo<PinState>(
-    () => ({ pinned: new Set(pins), full: state.pinSet.length >= MAX_PINS }),
-    [pins, state.pinSet.length],
+    () => ({ pinned: new Set(pins), full }),
+    // pins is covered by pinKey.
+    [pinKey, full],
   );
 
   return (
@@ -111,6 +143,12 @@ export function InvestigationLayer({
             offline={state.seanceOffline}
             endpoint={state.endpoint}
           />
+          <SoundControl />
+          <ReduceEffectsSwitch />
+          <span ref={replayHost}>
+            <ReplayColdOpenButton enabled={state.cursor >= REPLAY_MIN_CURSOR} />
+          </span>
+          <AboutButton />
         </header>
         <main className="gs-main">
           <SceneSlot
@@ -126,6 +164,20 @@ export function InvestigationLayer({
                   hasPrevious={data.index.previousEventT(state.cursor) !== null}
                   sliderRef={slider}
                 />
+                {state.maxVisited > state.cursor ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      dispatch({ type: 'cursorSet', t: state.maxVisited });
+                      slider.current?.focus();
+                    }}
+                  >
+                    <PlayerTimeText
+                      template={copy.returnTo}
+                      time={wallClock(state.maxVisited)}
+                    />
+                  </button>
+                ) : null}
               </Panel>
             </PanelBoundary>
             <PanelBoundary heading={copy.h.events}>
@@ -158,7 +210,11 @@ export function InvestigationLayer({
           <div className="gs-col gs-col-b">
             <PanelBoundary heading={copy.h.wireTap}>
               <Panel heading={copy.h.wireTap}>
-                <WireTapPanel cursor={state.cursor} index={data.index} />
+                <WireTapPanel
+                  cursor={state.cursor}
+                  index={data.index}
+                  worker={data.worker}
+                />
               </Panel>
             </PanelBoundary>
             <PanelBoundary heading={copy.h.alarmLog}>

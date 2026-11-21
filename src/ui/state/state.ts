@@ -31,6 +31,8 @@ export interface Announcement {
   cursor: number;
   /** A time the player chose that appears in 	ext; the live region marks it as such (20.4). */
   playerTime?: string;
+  /** Set for the alarm announced by a one-second step across it (Should 24.7); the shell plays its cue. */
+  kind?: 'alarm';
 }
 
 export type LoadState =

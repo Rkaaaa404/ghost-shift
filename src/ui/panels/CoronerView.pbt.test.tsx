@@ -11,8 +11,8 @@ import type { UiState } from '../state/state';
 import {
   caseDataFor,
   narrationPool,
+  resultBranchesArb,
   runSteps,
-  stepsArb,
 } from '../test-support/arbitraries';
 import type { StepContext } from '../test-support/arbitraries';
 import { truncated } from '../test-support/ledgers';
@@ -70,7 +70,7 @@ describe('CoronerView properties', () => {
     let shown = 0;
     let hidden = 0;
     fc.assert(
-      fc.property(stepsArb(30), (steps) => {
+      fc.property(resultBranchesArb({ reveal: true }), (steps) => {
         const state = runSteps(steps, ctx).at(-1)?.after;
         if (state === undefined) return;
         const c = state.cursor;

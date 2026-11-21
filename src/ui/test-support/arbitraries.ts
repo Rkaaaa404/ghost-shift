@@ -92,6 +92,7 @@ export type Step =
   | { kind: 'eventJump'; mode: 'event' | 'any'; pick: number; t: number }
   | { kind: 'pin'; mode: 'visible' | 'future' | 'unknown'; pick: number }
   | { kind: 'unpin'; mode: 'pinned' | 'unknown'; pick: number }
+  | { kind: 'clearPins' }
   | { kind: 'hypothesis'; pick: number }
   | { kind: 'accuse'; pick: number }
   | { kind: 'reveal' }
@@ -163,6 +164,7 @@ export const stepArb: fc.Arbitrary<Step> = fc.oneof(
       })
       .map((r): Step => ({ kind: 'unpin', ...r })),
   },
+  { weight: 1, arbitrary: fc.constant<Step>({ kind: 'clearPins' }) },
   {
     weight: 2,
     arbitrary: pickArb.map((pick): Step => ({ kind: 'hypothesis', pick })),
@@ -205,6 +207,42 @@ export const stepArb: fc.Arbitrary<Step> = fc.oneof(
 export const stepsArb = (maxLength = 30): fc.Arbitrary<Step[]> =>
   fc.array(stepArb, { minLength: 1, maxLength });
 
+/**
+ * Step sequences for properties that must see a result or report both at and
+ * before its cursor. Each branch has its own arbitrary, so neither depends on
+ * random sequences happening to accuse and then scrub back. Both end with an
+ * accusation at 02:01:00 (660); `reveal` adds a Reveal, so a report exists even
+ * after a contradicted verdict; `earlier` then moves the cursor before it.
+ */
+const gatedArb = (options: {
+  reveal: boolean;
+  earlier: boolean;
+}): fc.Arbitrary<Step[]> =>
+  fc
+    .tuple(stepsArb(20), pickArb, fc.integer({ min: 0, max: 659 }))
+    .map(([prefix, pick, before]): Step[] => [
+      ...prefix,
+      { kind: 'cursor', t: 660 },
+      { kind: 'accuse', pick },
+      ...(options.reveal ? [{ kind: 'reveal' } as Step] : []),
+      ...(options.earlier ? [{ kind: 'cursor', t: before } as Step] : []),
+    ]);
+
+/** Weighted mix: generic sequences, ones that end with the result shown, and ones that end with it hidden. */
+export const resultBranchesArb = (options: {
+  reveal: boolean;
+}): fc.Arbitrary<Step[]> =>
+  fc.oneof(
+    { weight: 6, arbitrary: stepsArb(30) },
+    {
+      weight: 2,
+      arbitrary: gatedArb({ reveal: options.reveal, earlier: false }),
+    },
+    {
+      weight: 2,
+      arbitrary: gatedArb({ reveal: options.reveal, earlier: true }),
+    },
+  );
 export interface StepContext {
   data: CaseData;
   pool: readonly Narration[];
@@ -271,6 +309,8 @@ export function stepActions(
       }
       return [{ type: 'unpin', id: `EV-NOPE-${step.pick}` }];
     }
+    case 'clearPins':
+      return [{ type: 'pinsCleared' }];
     case 'hypothesis': {
       const h = HYPOTHESIS_IDS[step.pick % HYPOTHESIS_IDS.length];
       return h === undefined

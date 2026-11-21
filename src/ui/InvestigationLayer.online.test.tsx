@@ -63,11 +63,13 @@ const sourceName = {
 } as const;
 
 async function expectLocalShown(): Promise<void> {
-  await within(testimony()).findByText(/The Belt at 02:01:00/);
+  await within(testimony()).findAllByText(/The Belt at 02:01:00/);
+  // The Testimony_View keeps the last three answers, newest first (Should 24.3).
+  const newest = testimony().querySelector('ol > li') as HTMLElement;
   for (const claim of local.claims) {
-    expect(testimony().textContent).toContain(claim.text);
+    expect(newest.textContent).toContain(claim.text);
   }
-  expect(within(testimony()).getByText(/^Source: /).textContent).toBe(
+  expect(within(newest).getByText(/^Source: /).textContent).toBe(
     `Source: ${sourceName[local.source]}`,
   );
   expect(screen.queryByText(copy.panelError)).toBeNull();
@@ -177,7 +179,7 @@ describe('InvestigationLayer online (11.2, 11.5, 11.9, 12.5)', () => {
       expect(screen.queryByText(copy.seance.unreachable)).toBeNull(),
     );
     await askObserve(user);
-    await within(testimony()).findByText(/The Belt at 02:01:00/);
+    await within(testimony()).findAllByText(/The Belt at 02:01:00/);
     expect(screen.queryByText(copy.seance.unreachable)).toBeNull();
     await user.click(
       screen.getByRole('button', { name: copy.intent.baseline }),

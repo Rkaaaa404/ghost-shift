@@ -26,7 +26,7 @@ function withPolite(
   state: UiState,
   text: string,
   extra: Pick<Announcement, 'cursor'> &
-    Partial<Pick<Announcement, 'playerTime'>>,
+    Partial<Pick<Announcement, 'playerTime' | 'kind'>>,
 ): UiState {
   const seq = state.seq + 1;
   return {
@@ -73,6 +73,18 @@ function moveCursor(
       cursor: 0,
       playerTime: time,
     });
+  }
+  // A one-second step onto an alarm announces it (Should 24.7). Only forward:
+  // stepping back would name the alarm that is now in the future.
+  if (t === state.cursor + 1) {
+    const crossed = data.index.alarmsUpTo(t).filter((a) => a.t === t);
+    if (crossed.length > 0) {
+      next = withPolite(
+        next,
+        crossed.map((a) => copy.alarmCrossed(a.summary)).join(' '),
+        { cursor: t, kind: 'alarm' },
+      );
+    }
   }
   return next;
 }

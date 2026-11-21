@@ -12,10 +12,13 @@ import { copy } from '../copy';
 export function ColdOpen({
   onOpen,
   scene = null,
+  controls = null,
 }: {
   onOpen: () => void;
   /** Optional scene slot; this component reads nothing from it. */
   scene?: ReactNode;
+  /** Optional shell controls (sound, reduce effects); keys pressed on them never dismiss the screen. */
+  controls?: ReactNode;
 }): React.JSX.Element {
   const reducedMotion = useReducedMotion();
   const button = useRef<HTMLButtonElement>(null);
@@ -27,6 +30,10 @@ export function ColdOpen({
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent): void {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target;
+      if (target instanceof Element && target.closest('[data-shell-control]')) {
+        return;
+      }
       if (
         event.key === 'Escape' ||
         event.key === 'Enter' ||
@@ -57,6 +64,11 @@ export function ColdOpen({
       <button ref={button} type="button" onClick={onOpen}>
         {copy.coldOpen.open}
       </button>
+      {controls === null ? null : (
+        <div className="gs-shell-controls" data-shell-control="">
+          {controls}
+        </div>
+      )}
     </main>
   );
 }

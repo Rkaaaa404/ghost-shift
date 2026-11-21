@@ -8,7 +8,10 @@ export const WORKER_TIMEOUT_MS = 10_000;
 export const PROBE_TIMEOUT_MS = 3_000;
 export const LIVE_TIMEOUT_MS = 9_000;
 export const SEANCE_STORAGE_KEY = 'ghost-shift.seance-offline';
+export const REDUCE_EFFECTS_STORAGE_KEY = 'ghost-shift.reduce-effects';
 export const TESTIMONY_PER_WITNESS = 3;
+/** The cold open names the stop at 02:00:05 (t = 605), so "Replay cold open" waits for it (Should 23.2). */
+export const REPLAY_MIN_CURSOR = 605;
 
 /** Cursors at the edges of case events, used as fixed examples by tests. */
 export const BOUNDARY_CURSORS: readonly number[] = [

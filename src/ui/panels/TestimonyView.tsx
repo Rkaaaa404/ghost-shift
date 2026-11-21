@@ -2,6 +2,7 @@ import { WITNESS_NAMES, wallClock } from '../../engine';
 import type { Narration } from '../../engine';
 import { VisuallyHidden } from '../a11y/VisuallyHidden';
 import { EvidenceLink } from '../components/EvidenceLink';
+import { TESTIMONY_PER_WITNESS } from '../constants';
 import { copy } from '../copy';
 import { shownTestimony } from '../state/selectors';
 import type { TestimonyRecord, UiState } from '../state/state';
@@ -37,7 +38,14 @@ function Body({ record }: { record: TestimonyRecord }): React.JSX.Element {
   const time = wallClock(record.cursor);
   const body = record.body;
   if (body.kind === 'no-answer') {
-    return <p>{copy.noAnswer}</p>;
+    return (
+      <>
+        <p className="gs-testimony-label">
+          <strong>{copy.testimonyLabel(name, time)}</strong>
+        </p>
+        <p>{copy.noAnswer}</p>
+      </>
+    );
   }
   if (body.kind === 'silent') {
     return <p>{copy.silent(name, time)}</p>;
@@ -74,9 +82,10 @@ function Body({ record }: { record: TestimonyRecord }): React.JSX.Element {
 }
 
 /**
- * The selected witness's newest testimony (9.4 to 9.10). A record from a
- * later time than the cursor is replaced by a placeholder that carries
- * nothing from it.
+ * The selected witness's last testimonies, newest first, at most
+ * TESTIMONY_PER_WITNESS (9.4 to 9.10, Should 24.3). Each record is labelled
+ * with the cursor it was asked at. A record from a later time than the cursor
+ * is replaced by a placeholder that carries nothing from it.
  */
 export function TestimonyView({
   state,
@@ -85,15 +94,32 @@ export function TestimonyView({
 }): React.JSX.Element {
   const witness = state.selectedWitness;
   const name = WITNESS_NAMES[witness];
-  if (state.pending !== null && state.pending.witness === witness) {
-    return <p>{copy.pending(name)}</p>;
+  const waiting = state.pending !== null && state.pending.witness === witness;
+  const records = shownTestimony(state, witness).slice(
+    0,
+    TESTIMONY_PER_WITNESS,
+  );
+  if (records.length === 0) {
+    return waiting ? (
+      <p>{copy.pending(name)}</p>
+    ) : (
+      <p className="gs-muted">{copy.testimony.empty}</p>
+    );
   }
-  const newest = shownTestimony(state, witness)[0];
-  if (newest === undefined) {
-    return <p className="gs-muted">{copy.testimony.empty}</p>;
-  }
-  if (newest.hidden) {
-    return <p className="gs-muted">{copy.testimony.hidden}</p>;
-  }
-  return <Body record={newest.record} />;
+  return (
+    <div>
+      {waiting ? <p>{copy.pending(name)}</p> : null}
+      <ol className="gs-history">
+        {records.map((shown) => (
+          <li key={shown.hidden ? shown.seq : shown.record.seq}>
+            {shown.hidden ? (
+              <p className="gs-muted">{copy.testimony.hidden}</p>
+            ) : (
+              <Body record={shown.record} />
+            )}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
 }

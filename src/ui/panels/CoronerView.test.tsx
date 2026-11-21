@@ -78,6 +78,9 @@ describe('CoronerView (15.1 to 15.8)', () => {
     await user.click(
       within(verdict()).getByRole('button', { name: copy.reveal }),
     );
+    await user.click(
+      screen.getByRole('button', { name: copy.revealConfirmButton }),
+    );
     const c = coroner();
     expect(within(c).getByText(copy.coroner.reference)).toBeDefined();
     expect(
@@ -94,6 +97,9 @@ describe('CoronerView (15.1 to 15.8)', () => {
     await accuse(user, 'Motor overheated');
     await user.click(
       within(verdict()).getByRole('button', { name: copy.reveal }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: copy.revealConfirmButton }),
     );
     expect(bodyText(coroner())).not.toBe('');
     await accuse(user, 'Bearing seized');

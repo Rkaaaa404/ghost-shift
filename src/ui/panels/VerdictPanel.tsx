@@ -1,5 +1,7 @@
 import { WITNESS_NAMES, wallClock } from '../../engine';
 import type { CheckerResult, MissingEvidenceItem, Verdict } from '../../engine';
+import { useState } from 'react';
+import { Dialog } from '../a11y/Dialog';
 import { EvidenceLink } from '../components/EvidenceLink';
 import { PlayerTimeText } from '../components/PlayerTime';
 import { copy } from '../copy';
@@ -79,6 +81,7 @@ function Details({
 }): React.JSX.Element {
   const { index } = useCaseData();
   const dispatch = useDispatch();
+  const [confirming, setConfirming] = useState(false);
   const word = copy.verdict.word[result.verdict];
   return (
     <div>
@@ -134,12 +137,28 @@ function Details({
           </ul>
         </>
       ) : null}
-      <button
-        type="button"
-        onClick={() => dispatch({ type: 'revealRequested' })}
-      >
+      <button type="button" onClick={() => setConfirming(true)}>
         {copy.reveal}
       </button>
+      {confirming ? (
+        <Dialog title={copy.reveal} onClose={() => setConfirming(false)}>
+          <p>{copy.revealConfirm}</p>
+          <div className="gs-dialog-actions">
+            <button
+              type="button"
+              onClick={() => {
+                setConfirming(false);
+                dispatch({ type: 'revealRequested' });
+              }}
+            >
+              {copy.revealConfirmButton}
+            </button>
+            <button type="button" onClick={() => setConfirming(false)}>
+              {copy.cancel}
+            </button>
+          </div>
+        </Dialog>
+      ) : null}
     </div>
   );
 }

@@ -351,49 +351,70 @@ Conventions for every task: this spec owns `src/ui/**`, `src/main.tsx`, `index.h
 
 - [ ] 13. Should items (optional)
   - Every sub-task in this group is optional (`*`) and Should priority. They are listed in the requirements' cut order: the first listed is the first to cut (25 → 23 → 24 → 27 → 26, with 26.5 before 26.1–26.4). If time is short, implement from the bottom of the list upward. Each optional task must keep every Must test, P18 and P19 green; new text that shows a player-chosen future time uses `<time data-player-time>`.
-  - [ ]* 13.1 Modbus probe in `src/ui/panels/WireTapPanel.tsx` (optional, Should 25)
+  - **Status (2026-11-22):** 13.1 to 13.12 and 13.15 are implemented and green. 13.13 and 13.14 stay unchecked, because they are measurements on the reference laptop and by hand (steps are in each task); only 26.2 was measured. So the parent task 13 stays unchecked. Where the code is: `panels/WireTapPanel.tsx` and `panels/wire-fields.ts` (13.1); `audio/audio-engine.ts`, `components/ShellControls.tsx` and `App.tsx` (13.2 to 13.4, 13.12); `panels/charts/SignalChart.tsx` and `geometry.ts` (13.5); `screens/InvestigationLayer.tsx` (13.6); `panels/TestimonyView.tsx` (13.7); `panels/VerdictPanel.tsx` (13.8); `panels/EvidenceBoard.tsx` and the `clearPins` step in `test-support/arbitraries.ts` (13.9); `panels/charts/TrendChart.tsx` (13.10); `state/reducer.ts` (13.11). Tests: `WireTapPanel.probe.test.tsx`, `App.shell.test.tsx`, `audio/audio-engine.test.ts`, `storage.test.ts`, `SignalChart.hover.test.tsx`, `SignalChart.pbt.test.tsx` (P9 hover), `InvestigationLayer.should.test.tsx`, `state/reducer.test.ts`. Existing tests changed on purpose because the behaviour changed: `CoronerView.test.tsx` confirms Reveal first, `TrendChart.test.tsx` expects one Pin control, and `InvestigationLayer.online.test.tsx` reads the newest of several testimonies. `copy.modbusException` now pads the code ("Exception 02: Illegal Data Address"), and the Should strings stay flat keys in `copy.ts` (`copy.aboutText`, `copy.reduceEffectsDescription`). P6/P7 (`VerdictPanel.pbt`) and P8 (`CoronerView.pbt`) now draw their "shown" and "hidden" branches from dedicated weighted arbitraries (`resultBranchesArb`), because a vacuity guard failed once when the generic step mix changed. Checkpoint 13.15: `typecheck`, `lint`, `npm test` (117 files, 1159 tests) and `test:scenario` (3 files, 14 tests) pass.
+  - [x]* 13.1 Modbus probe in `src/ui/panels/WireTapPanel.tsx` (optional, Should 25)
     - Shown only when `CaseData.worker` exists: offset (0–65535) and quantity (1–125) fields, an FC03 request encoded in the UI from the barrel's frame types, `{ type: 'fc03', t: cursor, frame }` posted to the worker, request and reply bytes decoded as in 6.1–6.2, the exception reply "Exception 02: Illegal Data Address" for offsets outside 0–4. Tests in `src/ui/panels/WireTapPanel.probe.test.tsx` with the fake worker: normal reply, exception reply, `t` always equals the cursor, hidden on the fallback path.
     - _Requirements: 25.1, 25.2, 25.3_
-  - [ ]* 13.2 Audio (optional, Should 23.1)
+  - [x]* 13.2 Audio (optional, Should 23.1)
     - Klaxon on the cold open and a short cue when stepping across an alarm, synthesized with Web Audio (no asset file), started only after a user gesture, low default volume, off by default, a Mute control in the shell. Test with a stubbed `AudioContext`: no sound before a gesture or while muted.
     - _Requirements: 23.1_
-  - [ ]* 13.3 Replay cold open (optional, Should 23.2)
+  - [x]* 13.3 Replay cold open (optional, Should 23.2)
     - Shell control, enabled only while the cursor is ≥ 605; shows the cold open, then restores the previous cursor and focus. Test: disabled at 604, restores 700 after replay.
     - _Requirements: 23.2_
-  - [ ]* 13.4 Reduce effects switch (optional, Should 23.3)
+  - [x]* 13.4 Reduce effects switch (optional, Should 23.3)
     - `role="switch"` with `copy.reduceEffects.description`; applies the reduced-motion behaviour regardless of the OS setting and feeds the scene flags; stored like the séance preference under a new `constants.ts` key `ghost-shift.reduce-effects` (add the key to the design). Test with throwing storage.
     - _Requirements: 23.3_
-  - [ ]* 13.5 Chart hover and click (optional, Should 24.1)
+  - [x]* 13.5 Chart hover and click (optional, Should 24.1)
     - Hover at a time ≤ cursor shows that sample's value and ID; click opens its Evidence_Detail; positions after the cursor show nothing. Extend P9 so hover output at any pointer x never names an entry with t > c.
     - _Requirements: 24.1_
-  - [ ]* 13.6 "Return to" control (optional, Should 24.2)
+  - [x]* 13.6 "Return to" control (optional, Should 24.2)
     - "Return to <time>" sets the cursor to `maxVisited`; the time is in `<time data-player-time>`; shown only while `maxVisited > cursor`. Test the label and the jump; P19 stays green.
     - _Requirements: 24.2_
-  - [ ]* 13.7 Testimony history (optional, Should 24.3)
+  - [x]* 13.7 Testimony history (optional, Should 24.3)
     - TestimonyView lists up to `TESTIMONY_PER_WITNESS` records per witness, each labelled with its cursor and hidden when later than the cursor. Test the cap and the per-record hiding.
     - _Requirements: 24.3_
-  - [ ]* 13.8 Reveal confirmation (optional, Should 24.4)
+  - [x]* 13.8 Reveal confirmation (optional, Should 24.4)
     - Reveal opens a `Dialog` ("This shows the full causal chain.", "Show it", "Cancel"); only "Show it" dispatches `revealRequested`. Update the keyboard solve only if it uses Reveal (it does not).
     - _Requirements: 24.4_
-  - [ ]* 13.9 Clear all pins (optional, Should 24.5)
+  - [x]* 13.9 Clear all pins (optional, Should 24.5)
     - Board control with confirmation that dispatches `pinsCleared`, emptying the whole Pin_Set including Hidden_Pins. Test, and add `pinsCleared` to `arbitraries.ts` so P3, P4 and P13 cover it.
     - _Requirements: 24.5_
-  - [ ]* 13.10 Keyboard pinning on trend charts (optional, Should 24.6)
+  - [x]* 13.10 Keyboard pinning on trend charts (optional, Should 24.6)
     - A focusable point list or roving focus over trend points with a `PinControl` each. Test pinning `EV-TRD-VIB-*` entries by keyboard; TrendChart still renders no cursor-dependent content.
     - _Requirements: 24.6_
-  - [ ]* 13.11 Alarm crossing announcement (optional, Should 24.7)
+  - [x]* 13.11 Alarm crossing announcement (optional, Should 24.7)
     - A one-second step across an alarm entry announces its summary in the polite live region (reducer sets `announce.polite`). Test 379 → 380 announces `EV-ALM-1`'s summary; a 10-second step does not.
     - _Requirements: 24.7_
-  - [ ]* 13.12 About notice (optional, Should 27)
+  - [x]* 13.12 About notice (optional, Should 27)
     - "About" control opening a `Dialog` with `copy.about.text`; focus in on open and back to "About" on close; no safety advice; the Simulated label stays. Test focus and text.
     - _Requirements: 27.1, 27.2, 27.3_
   - [ ]* 13.13 Manual 60 fps scrub trace (optional, Should 26.5)
     - On an A1 laptop, record a Chrome performance trace while holding an arrow key on the Scrubber and dragging across [0, 900]; check that at least 95% of frames are ≤ 16.7 ms; record the browser, machine and result in `docs/kiro-log.md`.
+    - **Left unchecked: a measurement on the reference laptop (A1) that Kiro cannot make or invent.** Steps for the user:
+      1. Run `npm run build`, then `npx vite preview`, and open the printed URL in Chrome at 1280×720 (a production build; the dev server adds overhead). Close other tabs and extensions, plug in the laptop, and turn off battery saver.
+      2. Press Enter on the cold open so the layer shows with focus on the Scrubber.
+      3. Open DevTools, Performance panel, tick "Screenshots", leave CPU throttling at "No throttling", and press Record.
+      4. Hold the Right Arrow key for about 10 s (the cursor runs from 02:01:00 to 02:05:00 and stops at 900), then hold Left Arrow for about 10 s. Then drag the Scrubber thumb from the far left to the far right and back, slowly and fast, for about 10 s. Stop recording.
+      5. In the Frames lane, select the whole recording and read the frame list (or use the "Frames" summary in the Summary tab). Count frames with duration ≤ 16.7 ms and divide by all frames. The pass mark is at least 95%.
+      6. Record the Chrome version, the laptop model and GPU, the number of frames, the percentage, and the longest frame in `docs/kiro-log.md`. If the result is under 95%, record it as it is and note the longest tasks from the Main lane.
     - _Requirements: 26.5_
   - [ ]* 13.14 Quality budgets 26.1–26.4 (optional, Should 26)
-    - 26.1: time from first paint to an interactive layer on an A1 laptop ≤ 3 s. 26.2: confirm in `vite build` output that `testimony-cache.json` is its own chunk and the initial 2D JavaScript is under 250 KB gzip. 26.3: manual accessibility check (keyboard walk-through, one screen reader announcing the live regions, focus indicators and non-colour cues) on the cold open, the layer at 660 and a contradicted verdict. 26.4: reflow at 1024 px and 200% zoom. Record each result in `docs/kiro-log.md`.
+    - [x] 26.2 (done by Kiro): `npm run build` (including `check-bundle`) on 2026-11-22: `dist/assets/testimony-cache-D0KkYV_b.js` is its own chunk (151.07 kB, 11.46 kB gzip), the initial 2D JavaScript `dist/assets/index-08f4Ub_G.js` is 330.53 kB, **105.04 kB gzip** (budget 250 KB gzip), the CSS is 2.74 kB gzip, and the PLC worker is a separate 14.57 kB chunk. `dist/` was deleted afterwards. This was measured with all Should items of group 13 included.
+    - [ ] 26.1 Load time, **left for the user (reference laptop A1):**
+      1. `npm run build`, `npx vite preview`, open the URL in Chrome with an empty cache (DevTools, Network, "Disable cache" on, hard reload).
+      2. In the Performance panel record a page load (the reload button in the panel). With CPU throttling off, find First Contentful Paint in the Timings lane.
+      3. Press Enter on the cold open as soon as it shows. Note the time from first paint until the Scrubber has focus and the panels respond to a keypress (the Scrubber moves with Left Arrow). The budget is at most 3 s from first paint.
+      4. Record the browser, machine, first-paint time and time-to-interactive in `docs/kiro-log.md`. Repeat three times and record the worst.
+    - [ ] 26.3 Manual accessibility check, **left for the user (needs a screen reader):**
+      1. Pick Chrome plus NVDA (Windows) or VoiceOver (macOS). Note the versions.
+      2. Cold open: Tab and Shift+Tab reach "Open the case file", "Unmute sound" and "Reduce effects" in a sensible order and each has a visible focus ring. The screen reader reads "ALARM", "Line 3 stopped 02:00:05", the title and "Simulated incident". ALARM is conveyed by text, not only by the beacon colour.
+      3. Layer at 660 (02:01:00): walk the page with Tab only. Check that every control is reachable and has a visible focus indicator, the Scrubber announces its value and arrow, Shift+arrow, Page Up/Down, Home/End and `[` work, each panel is a named region, and alarm states in the charts, the Alarm log and the Logbook status have a text or shape cue next to the colour. Ask a witness a question and confirm the testimony text is read once from the polite live region.
+      4. Verdict panel with a contradicted verdict: choose "Motor overheated", press Accuse with no pins, and confirm "CONTRADICTED" is read from the status region, focus moves to the Verdict heading, the contradicting IDs are listed with "not pinned", and Reveal asks for confirmation ("This shows the full causal chain.").
+      5. Record the browser, screen reader, what was announced and any problem in `docs/kiro-log.md`.
+    - [ ] 26.4 Reflow, **left for the user:** open the preview in Chrome, set the window to 1024 px wide (DevTools device toolbar, "Responsive", 1024 × 768), then set browser zoom to 200% (Ctrl and +, until the zoom shows 200%, which makes the layout width 512 CSS px). On the cold open, the layer at 660 and a contradicted verdict, check that there is no horizontal scrollbar on the page, no text is clipped or overlapped, every control is still reachable, and the charts keep their labels. Record the result in `docs/kiro-log.md`.
+    - **Left unchecked:** 26.1, 26.3 and 26.4 need the reference laptop, a screen reader and a person. Only 26.2 was measured.
     - _Requirements: 26.1, 26.2, 26.3, 26.4_
-  - [ ] 13.15 Checkpoint (only if any task in this group was done): run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run test:scenario`; all pass
+  - [x] 13.15 Checkpoint (only if any task in this group was done): run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run test:scenario`; all pass
     - _Requirements: 19.4_
 
 - [ ] 14. Final verification

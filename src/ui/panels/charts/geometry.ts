@@ -37,6 +37,21 @@ export function yOf(raw: number, axis: AxisSpec): number {
 /** X coordinate for a second in the window. */
 export const xOf = (t: number): number => PLOT_LEFT + t;
 
+/**
+ * The second under a pointer: `clientX` against the on-screen box of the SVG,
+ * mapped through the viewBox. Null when the box has no width or the pointer
+ * is outside the plot.
+ */
+export function timeAtPointer(
+  clientX: number,
+  box: { left: number; width: number },
+): number | null {
+  if (!(box.width > 0) || !Number.isFinite(clientX)) return null;
+  const x = ((clientX - box.left) / box.width) * VIEW_WIDTH;
+  const t = Math.round(x - PLOT_LEFT);
+  return t < 0 || t > WINDOW_END_T ? null : t;
+}
+
 /** Builds the per-second geometry from the samples of one signal. */
 export function buildChartGeometry(
   code: ChartCode,
@@ -83,6 +98,20 @@ export function joinMarkers(
   c: number,
 ): string {
   return geometry[dir].slice(0, c + 1).join('');
+}
+
+/** Plot position of trend entry `i` of `count`, matching `trendPoints`. */
+export function trendPointAt(
+  code: TrendCode,
+  raw: number,
+  i: number,
+  count: number,
+): { x: number; y: number } {
+  const last = Math.max(1, count - 1);
+  return {
+    x: round1(PLOT_LEFT + (PLOT_WIDTH * i) / last),
+    y: yOf(raw, TREND_AXES[code]),
+  };
 }
 
 /** Polyline points for the whole trend series: entries spread evenly across the plot width. */

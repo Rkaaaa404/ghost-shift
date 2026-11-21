@@ -111,7 +111,7 @@ flowchart TB
 | `src/main.tsx` | `createRoot(#root).render(<StrictMode><App deps={createBrowserDeps()} /></StrictMode>)`; imports `theme/app.css` |
 | `App.tsx` | Boot phases, reducer, probe trigger, context providers |
 | `app-deps.ts` | `AppDeps` (`loadCase`, `fetch`, `preferences`, `sceneLoader?`) and `createBrowserDeps()`; `loadCase` is memoized per page so StrictMode's double effect cannot build twice (2.1) |
-| `constants.ts` | `INITIAL_CURSOR = 660`, `WINDOW_END_T = 900`, `MAX_PINS = 64`, `MAX_QUESTION_CHARS = 200`, `WORKER_TIMEOUT_MS = 10_000`, `PROBE_TIMEOUT_MS = 3_000`, `LIVE_TIMEOUT_MS = 9_000`, `SEANCE_STORAGE_KEY = 'ghost-shift.seance-offline'`, `TESTIMONY_PER_WITNESS = 3` |
+| `constants.ts` | `INITIAL_CURSOR = 660`, `WINDOW_END_T = 900`, `MAX_PINS = 64`, `MAX_QUESTION_CHARS = 200`, `WORKER_TIMEOUT_MS = 10_000`, `PROBE_TIMEOUT_MS = 3_000`, `LIVE_TIMEOUT_MS = 9_000`, `SEANCE_STORAGE_KEY = 'ghost-shift.seance-offline'`, `REDUCE_EFFECTS_STORAGE_KEY = 'ghost-shift.reduce-effects'` (Should 23.3), `TESTIMONY_PER_WITNESS = 3` |
 | `copy.ts` | Every player-facing string and template function (Copy table) |
 | `scene-model.ts` | `SceneViewModel`, `SceneFlags`, `SceneProps`, `deriveSceneViewModel` (pure, no React) |
 | `storage.ts` | `createPreferenceStore(getStorage)` |
@@ -855,3 +855,18 @@ No string gives safety advice or maintenance instructions (A8).
 | 21 | Keeping cursor changes cheap, U2, U3, P20, render-count test |
 | 22 | Testing strategy |
 | 23–27 | Should strings in the copy table; state fields `maxVisited`, `pinsCleared`; worker kept alive for 25 |
+
+## Should items as built (task group 13)
+
+- **Shell settings.** `components/ShellControls.tsx` holds `ShellContext` (sound, Reduce effects, replay, alarm cue) and the controls. They are not part of the reducer state: sound is session-only (off by default), Reduce effects is stored under `REDUCE_EFFECTS_STORAGE_KEY` with the same try/catch store as the séance preference (`storage.ts`, `createReduceEffectsStore`). `AppDeps` gains optional `audio` and `reduceEffects`.
+- **Reduce effects.** `ReduceEffectsContext` is read by `useReducedMotion()` together with the OS query, so the beacon `data-motion` and the scene flags follow either. `App` also sets `data-effects="reduced"` on `<html>`, and the style sheet mirrors its `prefers-reduced-motion` rule on that attribute.
+- **Audio.** `audio/audio-engine.ts` synthesizes the klaxon (four square-wave tones) and the cue (one blip) at gain 0.05. The audio context is created only inside `setEnabled(true)`, which runs in the click handler of the sound button. The cold open hosts the sound and Reduce effects controls (keys pressed inside `[data-shell-control]` never dismiss it). The cue plays when `announce.polite.kind === 'alarm'` (see 24.7).
+- **Replay cold open.** `App` keeps `replaying`; the layer unmounts while the cold open shows, the reducer state (cursor, pins) is untouched, and the layer remounts with focus on the Replay button. The cold-open scene uses `min(INITIAL_CURSOR, cursor)`, so a replay at 605 to 659 never shows 02:01:00 data.
+- **Alarm crossing (24.7).** `moveCursor` announces the summaries of alarms with `t === new cursor` when the cursor moved forward by exactly one second; the announcement is stamped with `cursor: t` and `kind: 'alarm'`. Backward steps and larger moves announce nothing.
+- **Probe (25).** `WireTapPanel` takes `worker` (from `CaseData.worker`). `wire-fields.ts` encodes the 12-byte request itself (the sim barrel exports only decoders) and decodes the reply with `decodeResponse`; the reply is shown only while `result.t <= cursor`. The fake worker supports `addEventListener('message')`, which the probe uses so it does not replace the loader's `onmessage`.
+- **Hover (24.1).** `SignalChart` maps `clientX` through the viewBox (`timeAtPointer`) and shows a sample only when `t <= cursor`; click dispatches `detailOpened`.
+- **Trend pinning (24.6).** `TrendChart` has one roving-focus slider over its points and one `PinControl` for the focused point. Nothing in it depends on the cursor. `InvestigationLayer` keys the `PinStateContext` value by the content of Visible_Pins, so cursor steps that change no pin re-render no Pin control (render-count test).
+- **Testimony history (24.3).** `TestimonyView` renders every record the reducer keeps (at most three per witness, newest first); each later than the cursor is replaced by its own placeholder.
+- **Confirmations (24.4, 24.5).** Reveal and Clear all pins open the existing `Dialog`. After Clear, focus goes to the board heading, because the opener may be gone.
+- **About (27).** `AboutButton` opens a `Dialog` with the About text; the Dialog returns focus to the button.
+- **Copy.** The Should strings stay flat keys in `copy.ts` (`copy.aboutText`, `copy.reduceEffectsDescription`). `copy.modbusException` pads the code to two digits ("Exception 02: Illegal Data Address").

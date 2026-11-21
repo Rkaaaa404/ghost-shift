@@ -111,6 +111,7 @@ export const copy = {
       startAddress: 'Starting address',
       quantity: 'Quantity',
       byteCount: 'Byte count',
+      exceptionCode: 'Exception code',
       values: 'Register values',
     },
     head: {
@@ -255,6 +256,10 @@ export const copy = {
     offset: 'Starting offset (0–65535)',
     quantity: 'Quantity (1–125)',
     send: 'Send to PLC',
+    invalid:
+      'Enter a starting offset from 0 to 65535 and a quantity from 1 to 125, with the range ending at 65535 or lower.',
+    noReply: 'The PLC did not reply.',
+    failed: 'The probe failed. The other panels still work.',
   },
   about: 'About',
   aboutText:
@@ -277,8 +282,17 @@ export const copy = {
   }): string =>
     `Lowest ${s.lowest.value} ${s.unit} (${s.lowest.id}), highest ${s.highest.value} ${s.unit} (${s.highest.id}). Normal band ${s.lo}–${s.hi} ${s.unit}.`,
   tapPoll: (time: string): string => `Poll at ${time}`,
+  hoverReadout: (
+    time: string,
+    value: string,
+    unit: string,
+    id: string,
+  ): string => `${time} · ${value} ${unit} · ${id}`,
+  trendPoint: (name: string): string => `${name}: points`,
+  trendPointHelp:
+    'Arrows: 1 point · Shift+arrows: 10 · Page Up/Down: 60 · Home/End',
   modbusException: (code: number): string =>
-    `Exception ${code}: ${MODBUS_EXCEPTIONS[code] ?? 'Unknown exception'}`,
+    `Exception ${String(code).padStart(2, '0')}: ${MODBUS_EXCEPTIONS[code] ?? 'Unknown exception'}`,
   statusSample: (id: string): string => `Status word ${id}`,
   pending: (name: string): string => `Waiting for ${name}…`,
   testimonyLabel: (name: string, time: string): string => `${name} at ${time}`,

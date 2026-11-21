@@ -7,6 +7,7 @@ import type { TestimonyCache } from '../../engine';
 import type { EvidenceLedger } from '../../sim';
 import { App } from '../App';
 import type { AppDeps, PreferenceStore } from '../app-deps';
+import type { AudioEngine } from '../audio/audio-engine';
 import { MAX_PINS } from '../constants';
 import { buildLedgerIndex } from '../data/ledger-index';
 import type { CaseData } from '../data/load-case';
@@ -30,6 +31,10 @@ export interface RenderAppOptions {
   /** Defaults to a fake that rejects, so a test that reaches the network fails loudly. */
   fetch?: typeof fetch;
   preferences?: PreferenceStore;
+  /** The Reduce effects preference store (Should 23.3). */
+  reduceEffects?: PreferenceStore;
+  /** A sound engine over a stubbed AudioContext (Should 23.1). */
+  audio?: AudioEngine;
   /** Replaces the injected loader, for example to reject or to never settle. */
   loadCase?: () => Promise<CaseData>;
   /** Test scene module loader; production code never passes one. */
@@ -71,6 +76,10 @@ export function renderApp(options: RenderAppOptions = {}) {
         Promise.reject(new Error('fetch is not available in tests')),
       ) as unknown as typeof fetch),
     preferences: options.preferences ?? memoryPreferences(),
+    ...(options.reduceEffects === undefined
+      ? {}
+      : { reduceEffects: options.reduceEffects }),
+    ...(options.audio === undefined ? {} : { audio: options.audio }),
     ...(options.sceneLoader === undefined
       ? {}
       : { sceneLoader: options.sceneLoader }),

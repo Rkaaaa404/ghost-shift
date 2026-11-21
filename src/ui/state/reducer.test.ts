@@ -472,3 +472,77 @@ describe('selection', () => {
     expect(s.selectedHypothesis).toBe('H2-bearing');
   });
 });
+
+describe('alarm crossing announcement (Should 24.7)', () => {
+  const alarm = data.ledger.byId('EV-ALM-1');
+
+  it('announces the alarm summary when a one-second step lands on it', () => {
+    expect(alarm?.t).toBe(380);
+    for (const s of [
+      at(379, { type: 'cursorStepped', delta: 1 }),
+      at(379, { type: 'cursorSet', t: 380 }),
+    ]) {
+      expect(s.cursor).toBe(380);
+      expect(s.announce.polite?.text).toBe(alarm?.summary);
+      expect(s.announce.polite?.kind).toBe('alarm');
+      // Stamped with the alarm's own time, so moving before it clears it (20.1).
+      expect(s.announce.polite?.cursor).toBe(380);
+    }
+  });
+
+  it('does not announce it for a ten-second step, a jump, or a step that does not land on an alarm', () => {
+    expect(
+      at(370, { type: 'cursorStepped', delta: 10 }).announce.polite,
+    ).toBeNull();
+    expect(at(300, { type: 'cursorSet', t: 380 }).announce.polite).toBeNull();
+    expect(
+      at(378, { type: 'cursorStepped', delta: 1 }).announce.polite,
+    ).toBeNull();
+    expect(
+      at(380, { type: 'cursorStepped', delta: 1 }).announce.polite,
+    ).toBeNull();
+  });
+
+  it('does not announce an alarm when stepping back onto or off it', () => {
+    expect(
+      at(381, { type: 'cursorStepped', delta: -1 }).announce.polite,
+    ).toBeNull();
+    const there = at(379, { type: 'cursorStepped', delta: 1 });
+    const back = reducer(there, { type: 'cursorStepped', delta: -1 });
+    expect(back.announce.polite).toBeNull();
+  });
+
+  it('names only alarms at or before the new cursor', () => {
+    for (let c = 0; c < 900; c += 1) {
+      const s = at(c, { type: 'cursorStepped', delta: 1 });
+      const text = s.announce.polite?.text ?? '';
+      if (s.announce.polite?.kind === 'alarm') {
+        const shown = index
+          .alarmsUpTo(s.cursor)
+          .filter((a) => a.t === s.cursor);
+        expect(shown.length).toBeGreaterThan(0);
+        expect(text).toBe(shown.map((a) => a.summary).join(' '));
+        expect(s.announce.polite.cursor).toBeLessThanOrEqual(s.cursor);
+      }
+    }
+  });
+});
+
+describe('pinsCleared (Should 24.5)', () => {
+  it('empties the whole pin set, hidden pins included, and leaves the cursor alone', () => {
+    const s = at(380, ...pins('EV-SPD-015610', 'EV-SPD-015620'), {
+      type: 'cursorSet',
+      t: 370,
+    });
+    expect(visiblePins(s, index)).toEqual(['EV-SPD-015610']);
+    expect(s.pinSet).toHaveLength(2);
+    const cleared = reducer(s, { type: 'pinsCleared' });
+    expect(cleared.pinSet).toEqual([]);
+    expect(cleared.cursor).toBe(370);
+    expect(cleared.maxVisited).toBe(s.maxVisited);
+    // Pins can be made again afterwards.
+    expect(
+      reducer(cleared, { type: 'pin', id: 'EV-SPD-015610' }).pinSet,
+    ).toEqual(['EV-SPD-015610']);
+  });
+});

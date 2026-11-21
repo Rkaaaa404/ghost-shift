@@ -4,6 +4,7 @@ import { copy } from '../copy';
 import { createFakeFetch } from './fake-fetch';
 import type { FakeFetch } from './fake-fetch';
 import { memoryPreferences, renderApp } from './render';
+import type { RenderAppOptions } from './render';
 
 export type LayerUser = ReturnType<typeof renderApp>['user'];
 
@@ -13,6 +14,8 @@ export async function openLayer(
     offline?: boolean;
     fetch?: FakeFetch;
     sceneLoader?: () => Promise<unknown>;
+    audio?: RenderAppOptions['audio'];
+    reduceEffects?: RenderAppOptions['reduceEffects'];
   } = {},
 ) {
   const utils = renderApp({
@@ -21,6 +24,10 @@ export async function openLayer(
     ...(options.sceneLoader === undefined
       ? {}
       : { sceneLoader: options.sceneLoader }),
+    ...(options.audio === undefined ? {} : { audio: options.audio }),
+    ...(options.reduceEffects === undefined
+      ? {}
+      : { reduceEffects: options.reduceEffects }),
   });
   await utils.user.keyboard('{Enter}');
   await screen.findByRole('slider', { name: copy.scrub.label });

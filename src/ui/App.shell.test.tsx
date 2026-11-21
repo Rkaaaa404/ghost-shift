@@ -1,0 +1,315 @@
+import { screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createAudioEngine } from './audio/audio-engine';
+import type { AudioContextLike } from './audio/audio-engine';
+import { copy } from './copy';
+import { createReduceEffectsStore } from './storage';
+import { openLayer, pin, scrubTo } from './test-support/layer';
+import { memoryPreferences, renderApp } from './test-support/render';
+import type { SceneProps } from './scene-model';
+
+// Each test opens the whole layer and scrubs key by key, so a loaded machine needs more than 5 s.
+vi.setConfig({ testTimeout: 30_000 });
+
+/** Shell settings and extras: sound, replay of the cold open, Reduce effects, About (Should 23, 27). */
+
+function stubAudio() {
+  const log = { contexts: 0, oscillators: 0, peak: 0, resumed: 0 };
+  const note = (v: number): void => {
+    log.peak = Math.max(log.peak, v);
+  };
+  const factory = (): AudioContextLike => {
+    log.contexts += 1;
+    return {
+      currentTime: 0,
+      destination: {},
+      resume() {
+        log.resumed += 1;
+      },
+      createOscillator() {
+        log.oscillators += 1;
+        return {
+          type: '',
+          frequency: { setValueAtTime: () => undefined },
+          connect: () => undefined,
+          start: () => undefined,
+          stop: () => undefined,
+        };
+      },
+      createGain() {
+        return {
+          gain: {
+            setValueAtTime: (v: number) => note(v),
+            linearRampToValueAtTime: (v: number) => note(v),
+          },
+          connect: () => undefined,
+        };
+      },
+    };
+  };
+  return { log, engine: createAudioEngine(factory) };
+}
+
+beforeEach(() => {
+  delete document.documentElement.dataset['effects'];
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const coldOpenButton = (): HTMLElement =>
+  screen.getByRole('button', { name: copy.coldOpen.open });
+const slider = (): HTMLElement =>
+  screen.getByRole('slider', { name: copy.scrub.label });
+
+describe('sound (Should 23.1)', () => {
+  it('stays silent and touches no audio API before a user gesture', async () => {
+    const { log, engine } = stubAudio();
+    const { user } = renderApp({ audio: engine });
+    // The cold open, then the layer, with no click on the sound control.
+    await user.keyboard('{Enter}');
+    await screen.findByRole('slider', { name: copy.scrub.label });
+    expect(log.contexts).toBe(0);
+    expect(log.oscillators).toBe(0);
+    expect(engine.enabled).toBe(false);
+  });
+
+  it('is off by default, and the control offers to unmute', () => {
+    const { engine } = stubAudio();
+    renderApp({ audio: engine });
+    expect(
+      screen.getByRole('button', { name: copy.unmute }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: copy.mute })).toBeNull();
+  });
+
+  it('plays the klaxon on the cold open once unmuted, at a low volume', async () => {
+    const { log, engine } = stubAudio();
+    const { user } = renderApp({ audio: engine });
+    await user.click(screen.getByRole('button', { name: copy.unmute }));
+    expect(log.contexts).toBe(1);
+    expect(log.resumed).toBe(1);
+    expect(log.oscillators).toBeGreaterThanOrEqual(2);
+    expect(log.peak).toBeGreaterThan(0);
+    expect(log.peak).toBeLessThanOrEqual(0.1);
+    // The cold open stays: sound is not a way to skip it.
+    expect(coldOpenButton()).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: copy.mute })).toBeInTheDocument();
+  });
+
+  it('plays a cue when a one-second step crosses an alarm, and not on other steps', async () => {
+    const { log, engine } = stubAudio();
+    const { user } = await openLayer({ audio: engine });
+    await user.click(screen.getByRole('button', { name: copy.unmute }));
+    await scrubTo(user, 379);
+    const before = log.oscillators;
+    await user.keyboard('{ArrowRight}');
+    expect(slider().getAttribute('aria-valuenow')).toBe('380');
+    expect(log.oscillators).toBe(before + 1);
+    await user.keyboard('{ArrowRight}');
+    expect(log.oscillators).toBe(before + 1);
+  });
+
+  it('plays nothing while muted, even when stepping across an alarm', async () => {
+    const { log, engine } = stubAudio();
+    const { user } = await openLayer({ audio: engine });
+    // Never unmuted: no context, no sound.
+    await scrubTo(user, 379);
+    await user.keyboard('{ArrowRight}');
+    expect(log.contexts).toBe(0);
+    expect(log.oscillators).toBe(0);
+    // Unmuted and muted again: the context exists, but nothing plays.
+    await user.click(screen.getByRole('button', { name: copy.unmute }));
+    await user.click(screen.getByRole('button', { name: copy.mute }));
+    const before = log.oscillators;
+    await scrubTo(user, 379);
+    await user.keyboard('{ArrowRight}');
+    expect(log.oscillators).toBe(before);
+    expect(
+      screen.getByRole('button', { name: copy.unmute }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows no sound control when the browser has no Web Audio', () => {
+    renderApp({ audio: createAudioEngine(null) });
+    expect(screen.queryByRole('button', { name: copy.unmute })).toBeNull();
+    renderApp();
+    expect(screen.queryByRole('button', { name: copy.unmute })).toBeNull();
+  });
+
+  it('survives an audio context that throws', async () => {
+    const engine = createAudioEngine(() => {
+      throw new Error('blocked');
+    });
+    const { user } = renderApp({ audio: engine });
+    await user.click(screen.getByRole('button', { name: copy.unmute }));
+    expect(engine.enabled).toBe(false);
+    expect(coldOpenButton()).toBeInTheDocument();
+  });
+
+  it('does not dismiss the cold open when a key is pressed on the sound control', async () => {
+    const { engine } = stubAudio();
+    const { user } = renderApp({ audio: engine });
+    screen.getByRole('button', { name: copy.unmute }).focus();
+    await user.keyboard('{Enter}');
+    expect(coldOpenButton()).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: copy.mute })).toBeInTheDocument();
+  });
+});
+
+describe('Replay cold open (Should 23.2)', () => {
+  it('is disabled at 604 and enabled at 605', async () => {
+    const { user } = await openLayer();
+    await scrubTo(user, 604);
+    expect(
+      screen.getByRole('button', { name: copy.replayColdOpen }),
+    ).toBeDisabled();
+    await user.keyboard('{ArrowRight}');
+    expect(slider().getAttribute('aria-valuenow')).toBe('605');
+    expect(
+      screen.getByRole('button', { name: copy.replayColdOpen }),
+    ).toBeEnabled();
+  });
+
+  it('shows the cold open, then restores the cursor, the pins and focus', async () => {
+    const { user } = await openLayer();
+    await scrubTo(user, 700);
+    await pin(user, 'EV-SPD-020140');
+    const replay = screen.getByRole('button', { name: copy.replayColdOpen });
+    await user.click(replay);
+
+    expect(coldOpenButton()).toBeInTheDocument();
+    expect(screen.getByText(copy.coldOpen.stopped)).toBeInTheDocument();
+    expect(screen.queryByRole('slider', { name: copy.scrub.label })).toBeNull();
+    expect(document.activeElement).toBe(coldOpenButton());
+
+    await user.keyboard('{Enter}');
+    expect(slider().getAttribute('aria-valuenow')).toBe('700');
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: copy.replayColdOpen }),
+    );
+    const board = screen
+      .getByRole('heading', { name: copy.h.board })
+      .closest('section') as HTMLElement;
+    expect(within(board).getByText('EV-SPD-020140')).toBeInTheDocument();
+  });
+
+  it('is not offered on the first cold open', () => {
+    renderApp();
+    expect(
+      screen.queryByRole('button', { name: copy.replayColdOpen }),
+    ).toBeNull();
+  });
+});
+
+describe('Reduce effects (Should 23.3)', () => {
+  const reduce = (): HTMLElement =>
+    screen.getByRole('switch', { name: copy.reduceEffects });
+
+  it('is a switch with a description, off by default', () => {
+    renderApp();
+    expect(reduce()).toHaveAttribute('aria-checked', 'false');
+    expect(reduce()).toHaveAccessibleDescription(copy.reduceEffectsDescription);
+  });
+
+  it('applies the reduced behaviour at once, stores the choice and starts the next session on', async () => {
+    const stored = memoryPreferences();
+    const { user, unmount } = renderApp({ reduceEffects: stored });
+    expect(document.querySelector('.gs-beacon')).toHaveAttribute(
+      'data-motion',
+      'full',
+    );
+    await user.click(reduce());
+    expect(reduce()).toHaveAttribute('aria-checked', 'true');
+    expect(document.querySelector('.gs-beacon')).toHaveAttribute(
+      'data-motion',
+      'reduced',
+    );
+    expect(document.documentElement.dataset['effects']).toBe('reduced');
+    expect(stored.read()).toBe(true);
+    unmount();
+    expect(document.documentElement.dataset['effects']).toBeUndefined();
+
+    renderApp({ reduceEffects: stored });
+    expect(reduce()).toHaveAttribute('aria-checked', 'true');
+    expect(document.documentElement.dataset['effects']).toBe('reduced');
+  });
+
+  it('works in the layer too, and a second press turns it off', async () => {
+    const { user } = await openLayer();
+    await user.click(reduce());
+    expect(reduce()).toHaveAttribute('aria-checked', 'true');
+    await user.click(reduce());
+    expect(reduce()).toHaveAttribute('aria-checked', 'false');
+    expect(document.documentElement.dataset['effects']).toBeUndefined();
+  });
+
+  it('works with storage that throws, keeps the choice for the session and shows no error', async () => {
+    const throwing = createReduceEffectsStore(() => {
+      throw new Error('denied');
+    });
+    const { user } = await openLayer({ reduceEffects: throwing });
+    await user.click(reduce());
+    expect(reduce()).toHaveAttribute('aria-checked', 'true');
+    expect(throwing.read()).toBe(true);
+    expect(screen.queryByText(copy.panelError)).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('feeds the scene flags whatever the OS setting is', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(((
+      kind: string,
+    ) => (kind === 'webgl2' ? {} : null)) as never);
+    const seen: boolean[] = [];
+    function Scene({ model }: SceneProps): React.JSX.Element {
+      seen.push(model.reducedMotion);
+      return <div data-testid="scene" />;
+    }
+    const { user } = await openLayer({
+      sceneLoader: () => Promise.resolve({ Scene }),
+    });
+    await screen.findByTestId('scene');
+    expect(seen[seen.length - 1]).toBe(false);
+    await user.click(reduce());
+    expect(seen[seen.length - 1]).toBe(true);
+  });
+});
+
+describe('About (Should 27)', () => {
+  it('opens a notice with focus inside, and Escape returns focus to About', async () => {
+    const { user } = await openLayer();
+    const about = screen.getByRole('button', { name: copy.about });
+    await user.click(about);
+    const dialog = screen.getByRole('dialog', { name: copy.about });
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    expect(within(dialog).getByText(copy.aboutText)).toBeInTheDocument();
+    expect(copy.aboutText).toMatch(/simulated/i);
+    expect(copy.aboutText).toMatch(
+      /not industrial control, safety, or diagnostic/,
+    );
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(about);
+  });
+
+  it('closes with its Close button and returns focus to About', async () => {
+    const { user } = await openLayer();
+    const about = screen.getByRole('button', { name: copy.about });
+    await user.click(about);
+    await user.click(screen.getByRole('button', { name: copy.close }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(about);
+  });
+
+  it('keeps the Simulated label and gives no safety advice', async () => {
+    const { user } = await openLayer();
+    await user.click(screen.getByRole('button', { name: copy.about }));
+    expect(screen.getAllByText(copy.simulated).length).toBeGreaterThan(0);
+    const text = screen.getByRole('dialog').textContent ?? '';
+    expect(text).not.toMatch(
+      /\b(should|must|ensure|always|never|lock ?out|shut ?down|wear|evacuate)\b/i,
+    );
+  });
+});

@@ -70,9 +70,15 @@ export function TickLayer({ axis }: { axis: AxisSpec }): React.JSX.Element {
 export function ChartSvg({
   labelledBy,
   children,
+  pointer,
 }: {
   labelledBy: string;
   children: React.ReactNode;
+  /** Mouse handlers for the hover and click shortcuts (Should 24.1). */
+  pointer?: Pick<
+    React.SVGProps<SVGSVGElement>,
+    'onMouseMove' | 'onMouseLeave' | 'onClick'
+  >;
 }): React.JSX.Element {
   return (
     <svg
@@ -80,6 +86,7 @@ export function ChartSvg({
       viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
       role="img"
       aria-labelledby={labelledBy}
+      {...pointer}
     >
       {children}
     </svg>

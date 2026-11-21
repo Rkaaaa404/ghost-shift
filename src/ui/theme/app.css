@@ -709,3 +709,92 @@ a,
 .gs-scene {
   grid-column: 1 / -1;
 }
+
+/* Should items: shell controls, probe, hover, trend points, history. */
+.gs-shell-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-top: 0.75rem;
+}
+
+.gs-shell-switch {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.5rem;
+}
+
+.gs-probe {
+  margin-top: 0.75rem;
+}
+
+.gs-probe-fields {
+  display: grid;
+  grid-template-columns: auto minmax(0, 8rem);
+  gap: 0.3rem 0.5rem;
+  align-items: center;
+  margin-bottom: 0.4rem;
+}
+
+.gs-probe-fields button {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.gs-hover-line {
+  stroke: var(--gs-muted);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+  pointer-events: none;
+}
+
+.gs-hover-readout {
+  margin: 0.2rem 0;
+}
+
+.gs-trend-focus {
+  fill: none;
+  stroke: var(--gs-link);
+  stroke-width: 2;
+}
+
+.gs-trend-points {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.75rem;
+  margin-top: 0.3rem;
+}
+
+.gs-trend-points [role='slider'] {
+  padding: 0.2rem 0.4rem;
+  border: 1px solid var(--gs-border);
+}
+
+.gs-trend-points p {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.gs-history {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.gs-history > li + li {
+  margin-top: 0.6rem;
+  padding-top: 0.6rem;
+  border-top: 1px dashed var(--gs-border);
+}
+
+/* The "Reduce effects" switch applies the same rules as the OS setting (Should 23.3). */
+html[data-effects='reduced'] *,
+html[data-effects='reduced'] *::before,
+html[data-effects='reduced'] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}

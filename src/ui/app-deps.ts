@@ -4,7 +4,9 @@ import { WORKER_TIMEOUT_MS } from './constants';
 import { loadCase } from './data/load-case';
 import type { CaseData } from './data/load-case';
 import { createPlcWorker } from './data/plc-worker';
-import { createPreferenceStore } from './storage';
+import { browserAudioFactory, createAudioEngine } from './audio/audio-engine';
+import type { AudioEngine } from './audio/audio-engine';
+import { createPreferenceStore, createReduceEffectsStore } from './storage';
 
 /** Persists the Séance_Offline choice (12.2, 12.3). `read` is null when nothing valid is stored. */
 export interface PreferenceStore {
@@ -17,6 +19,10 @@ export interface AppDeps {
   loadCase: () => Promise<CaseData>;
   fetch: typeof fetch;
   preferences: PreferenceStore;
+  /** The Reduce effects preference (Should 23.3); kept in memory when absent. */
+  reduceEffects?: PreferenceStore;
+  /** Sound (Should 23.1); silent when absent. */
+  audio?: AudioEngine;
   /** Test-only override for the scene module; production code leaves it unset. */
   sceneLoader?: () => Promise<unknown>;
 }
@@ -65,5 +71,7 @@ export function createBrowserDeps(): AppDeps {
     },
     fetch: globalThis.fetch.bind(globalThis),
     preferences: createPreferenceStore(),
+    reduceEffects: createReduceEffectsStore(),
+    audio: createAudioEngine(browserAudioFactory()),
   };
 }

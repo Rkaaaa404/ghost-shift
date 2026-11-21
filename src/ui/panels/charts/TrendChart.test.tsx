@@ -48,8 +48,10 @@ describe('TrendChart (5.9)', () => {
     expect(b.container.outerHTML.replace(/_r_[0-9a-z]+_/g, 'ID')).toBe(html);
   });
 
-  it('has no Pin control (the trend is context, not a pinnable reading)', () => {
+  it('has exactly one Pin control, for the focused trend point (Should 24.6)', () => {
     renderPanel(<TrendChart code="TMP" index={data.index} />, { data });
-    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    const buttons = screen.getAllByRole('button');
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]).toHaveAccessibleName(/^Pin EV-TRD-TMP-/);
   });
 });

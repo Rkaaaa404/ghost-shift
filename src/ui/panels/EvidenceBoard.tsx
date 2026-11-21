@@ -1,6 +1,7 @@
-import { memo, useLayoutEffect, useRef } from 'react';
+import { memo, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, RefObject } from 'react';
 import { WITNESS_NAMES, wallClock } from '../../engine';
+import { Dialog } from '../a11y/Dialog';
 import { EvidenceLink } from '../components/EvidenceLink';
 import { copy } from '../copy';
 import { useCaseData, useDispatch, usePinState } from '../state/context';
@@ -31,6 +32,9 @@ export const EvidenceBoard = memo(function EvidenceBoard({
   const items = useRef(new Map<string, HTMLLIElement>());
   /** Where focus goes once the unpinned item has left the list. */
   const focusNext = useRef<{ id: string | null } | null>(null);
+  const [confirmingClear, setConfirmingClear] = useState(false);
+  /** After Clear all pins the dialog's opener is gone, so focus goes to the heading. */
+  const focusHeading = useRef(false);
 
   useLayoutEffect(() => {
     const pending = focusNext.current;
@@ -40,6 +44,13 @@ export const EvidenceBoard = memo(function EvidenceBoard({
       pending.id === null ? undefined : items.current.get(pending.id);
     (target ?? headingRef.current)?.focus();
   }, [pins, headingRef]);
+
+  // Runs after the dialog has unmounted and returned focus to a button that may be gone.
+  useLayoutEffect(() => {
+    if (!focusHeading.current || confirmingClear) return;
+    focusHeading.current = false;
+    headingRef.current?.focus();
+  }, [confirmingClear, headingRef]);
 
   function unpin(id: string): void {
     const at = pins.indexOf(id);
@@ -54,8 +65,37 @@ export const EvidenceBoard = memo(function EvidenceBoard({
     unpin(id);
   }
 
+  const total = pins.length + hiddenCount;
   return (
     <div>
+      {total > 0 ? (
+        <button type="button" onClick={() => setConfirmingClear(true)}>
+          {copy.clearPins}
+        </button>
+      ) : null}
+      {confirmingClear ? (
+        <Dialog
+          title={copy.clearPins}
+          onClose={() => setConfirmingClear(false)}
+        >
+          <p>{copy.clearPinsConfirm}</p>
+          <div className="gs-dialog-actions">
+            <button
+              type="button"
+              onClick={() => {
+                focusHeading.current = true;
+                setConfirmingClear(false);
+                dispatch({ type: 'pinsCleared' });
+              }}
+            >
+              {copy.clearPinsConfirmButton}
+            </button>
+            <button type="button" onClick={() => setConfirmingClear(false)}>
+              {copy.cancel}
+            </button>
+          </div>
+        </Dialog>
+      ) : null}
       {hiddenCount > 0 ? (
         <p className="gs-hidden-pins">
           {copy.hiddenPins(hiddenCount, wallClock(cursor))}

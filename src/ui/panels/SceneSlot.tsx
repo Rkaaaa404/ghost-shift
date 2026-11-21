@@ -104,22 +104,25 @@ export function ColdOpenScene({
   data,
   reducedMotion,
   loader = DEFAULT_SCENE_LOADER,
+  cursor = INITIAL_CURSOR,
 }: {
   data: CaseData | null;
   reducedMotion: boolean;
   loader?: SceneLoader;
+  /** Where the scene looks; a replay of the cold open passes the player's cursor if it is earlier. */
+  cursor?: number;
 }): React.JSX.Element | null {
   const [first] = useState(data);
   const model = useMemo(
     () =>
       loader === undefined || first === null
         ? undefined
-        : deriveSceneViewModel(first.ledger, INITIAL_CURSOR, {
+        : deriveSceneViewModel(first.ledger, cursor, {
             phase: 'cold-open',
             reducedMotion,
             selectedWitness: null,
           }),
-    [loader, first, reducedMotion],
+    [loader, first, reducedMotion, cursor],
   );
   const noop = useCallback(() => undefined, []);
   return <SceneSlot model={model} onSelectWitness={noop} loader={loader} />;

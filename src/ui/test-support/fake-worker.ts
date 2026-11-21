@@ -17,6 +17,12 @@ export type FakeWorker = Worker & {
 export function createFakeWorker(mode: FakeWorkerMode = 'ok'): FakeWorker {
   const handler = createWorkerHandler();
   const posted: unknown[] = [];
+  const listeners = new Set<(e: MessageEvent) => void>();
+  const deliver = (reply: WorkerResponse): void => {
+    const event = { data: structuredClone(reply) } as MessageEvent;
+    fake.onmessage?.(event);
+    for (const listener of [...listeners]) listener(event);
+  };
   const fake = {
     onmessage: null as ((e: MessageEvent) => void) | null,
     onerror: null as ((e: ErrorEvent) => void) | null,
@@ -42,16 +48,24 @@ export function createFakeWorker(mode: FakeWorkerMode = 'ok'): FakeWorker {
               type: 'error',
               message: 'scripted failure',
             };
-            fake.onmessage?.({ data: structuredClone(reply) } as MessageEvent);
+            deliver(reply);
             return;
           }
           case 'ok': {
-            const reply = handler(request);
-            fake.onmessage?.({ data: structuredClone(reply) } as MessageEvent);
+            deliver(handler(request));
             return;
           }
         }
       });
+    },
+    addEventListener(type: string, listener: (e: MessageEvent) => void): void {
+      if (type === 'message') listeners.add(listener);
+    },
+    removeEventListener(
+      type: string,
+      listener: (e: MessageEvent) => void,
+    ): void {
+      if (type === 'message') listeners.delete(listener);
     },
     terminate(): void {
       fake.terminated = true;

@@ -1,12 +1,13 @@
-import { memo, useId } from 'react';
+import { memo, useId, useState } from 'react';
 import { formatValue, wallClock } from '../../../engine';
 import { PinControl } from '../../components/PinControl';
 import { copy } from '../../copy';
 import type { LedgerIndex } from '../../data/ledger-index';
+import { useDispatch } from '../../state/context';
 import { SIGNAL_AXES, bandStatus } from './axes';
 import type { ChartCode } from './axes';
 import { BandLayer, ChartSvg, TickLayer } from './chart-parts';
-import { PLOT_BOTTOM, PLOT_TOP, xOf } from './geometry';
+import { PLOT_BOTTOM, PLOT_TOP, timeAtPointer, xOf } from './geometry';
 
 interface SignalChartProps {
   code: ChartCode;
@@ -32,6 +33,13 @@ export const SignalChart = memo(function SignalChart({
   const readoutId = `${baseId}-readout`;
   const axis = SIGNAL_AXES[code];
   const sample = index.sampleAt(code, cursor);
+  const dispatch = useDispatch();
+  const [pointerT, setPointerT] = useState<number | null>(null);
+  // Only a second at or before the cursor has a sample to show (Should 24.1).
+  const hovered =
+    pointerT === null || pointerT > cursor
+      ? undefined
+      : index.sampleAt(code, pointerT);
 
   // Alarms with the same t share one line and one label.
   const alarmGroups = new Map<number, string[]>();
@@ -49,7 +57,21 @@ export const SignalChart = memo(function SignalChart({
       <h3 id={titleId} className="gs-chart-title">
         {copy.chart[code]}
       </h3>
-      <ChartSvg labelledBy={`${titleId} ${readoutId}`}>
+      <ChartSvg
+        labelledBy={`${titleId} ${readoutId}`}
+        pointer={{
+          onMouseMove: (e) =>
+            setPointerT(
+              timeAtPointer(e.clientX, e.currentTarget.getBoundingClientRect()),
+            ),
+          onMouseLeave: () => setPointerT(null),
+          onClick: () => {
+            if (hovered !== undefined) {
+              dispatch({ type: 'detailOpened', id: hovered.id });
+            }
+          },
+        }}
+      >
         <BandLayer axis={axis} />
         <TickLayer axis={axis} />
         <polyline
@@ -72,6 +94,15 @@ export const SignalChart = memo(function SignalChart({
             </text>
           </g>
         ))}
+        {hovered === undefined ? null : (
+          <line
+            className="gs-hover-line"
+            x1={xOf(hovered.t)}
+            x2={xOf(hovered.t)}
+            y1={PLOT_TOP}
+            y2={PLOT_BOTTOM}
+          />
+        )}
         <line
           className="gs-cursor-line"
           x1={xOf(cursor)}
@@ -80,6 +111,16 @@ export const SignalChart = memo(function SignalChart({
           y2={PLOT_BOTTOM}
         />
       </ChartSvg>
+      {hovered === undefined ? null : (
+        <p className="gs-hover-readout gs-mono">
+          {copy.hoverReadout(
+            wallClock(hovered.t),
+            formatValue(code, hovered.raw),
+            copy.unit[code],
+            hovered.id,
+          )}
+        </p>
+      )}
       <div className="gs-readout-row">
         {sample === undefined || status === null ? null : (
           <>

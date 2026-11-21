@@ -11,6 +11,7 @@ import type { UiState } from '../state/state';
 import {
   caseDataFor,
   narrationPool,
+  resultBranchesArb,
   runSteps,
   stepsArb,
 } from '../test-support/arbitraries';
@@ -117,7 +118,7 @@ describe('VerdictPanel properties', () => {
     let shown = 0;
     let hidden = 0;
     fc.assert(
-      fc.property(stepsArb(30), (steps) => {
+      fc.property(resultBranchesArb({ reveal: false }), (steps) => {
         const state = finalState(steps);
         if (state === undefined) return;
         const c = state.cursor;

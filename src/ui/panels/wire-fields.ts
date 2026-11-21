@@ -42,6 +42,69 @@ function group(bytes: Uint8Array, ranges: readonly Range[]): FieldGroup[] {
   }));
 }
 
+/** Byte offsets of an FC03 exception reply (9 bytes). */
+const EXCEPTION_RANGES: readonly Range[] = [
+  [L.transactionId, 0, 1],
+  [L.protocolId, 2, 3],
+  [L.length, 4, 5],
+  [L.unitId, 6, 6],
+  [L.functionCode, 7, 7],
+  [L.exceptionCode, 8, 8],
+];
+
+/** The groups of an FC03 response with any register count; the byte count byte says how many. */
+export function responseFieldsFor(bytes: Uint8Array): FieldGroup[] {
+  const count = bytes[8] ?? 0;
+  const ranges: Range[] = RESPONSE_RANGES.slice(0, 6);
+  ranges.push([L.values, 9, 8 + count]);
+  return group(bytes, ranges);
+}
+
+export const exceptionFields = (bytes: Uint8Array): FieldGroup[] =>
+  group(bytes, EXCEPTION_RANGES);
+
+export const PROBE_MAX_OFFSET = 0xffff;
+export const PROBE_MAX_QUANTITY = 125;
+
+/**
+ * Parses the probe form: whole numbers only, offset 0 to 65535, quantity 1 to
+ * 125, and the last register within 65535 (the codec rejects anything else).
+ */
+export function parseProbeForm(
+  offset: string,
+  quantity: string,
+): { offset: number; quantity: number } | null {
+  if (!/^\d{1,5}$/.test(offset.trim()) || !/^\d{1,3}$/.test(quantity.trim())) {
+    return null;
+  }
+  const o = Number(offset);
+  const q = Number(quantity);
+  if (o > PROBE_MAX_OFFSET || q < 1 || q > PROBE_MAX_QUANTITY) return null;
+  if (o + q - 1 > PROBE_MAX_OFFSET) return null;
+  return { offset: o, quantity: q };
+}
+
+/**
+ * The 12 bytes of an FC03 request for unit 1 (register-map.md): MBAP header,
+ * function code 0x03, starting address and quantity, all big-endian. Built
+ * here because the sim barrel exports only the decoders.
+ */
+export function encodeFc03Request(
+  transactionId: number,
+  offset: number,
+  quantity: number,
+): Uint8Array {
+  const bytes = new Uint8Array(12);
+  const view = new DataView(bytes.buffer);
+  view.setUint16(0, transactionId & 0xffff, false);
+  view.setUint16(2, 0, false);
+  view.setUint16(4, 6, false);
+  view.setUint8(6, 1);
+  view.setUint8(7, 0x03);
+  view.setUint16(8, offset, false);
+  view.setUint16(10, quantity, false);
+  return bytes;
+}
 export const requestFields = (bytes: Uint8Array): FieldGroup[] =>
   group(bytes, REQUEST_RANGES);
 
