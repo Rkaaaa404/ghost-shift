@@ -42,6 +42,7 @@ The budget is about **US$10** and must last through judging (until **Jan 29, 202
 | `test` | All Vitest tests (unit + property-based) |
 | `test:scenario` | Scenario regression: replays each case and checks the ledger and verdicts |
 | `eval:grounding` | Runs the baited-question suite against the narrator and fails on any violation |
+| `cache:testimony` | Regenerates `testimony-cache.json` offline (live Gemini by default, `--provider=fake` for no key) |
 
 ## Code conventions
 
