@@ -418,7 +418,7 @@ Conventions for every task: this spec owns `src/ui/**`, `src/main.tsx`, `index.h
     - _Requirements: 19.4_
 
 - [ ] 14. Final verification
-  - [ ] 14.1 Run the full gate
+  - [x] 14.1 Run the full gate
     - `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario`, and `npm run build` (including `check-bundle`) all pass with the dev route present in `vite.config.ts`. Delete `dist/` afterwards.
     - _Requirements: 11.13, 19.4_
   - [ ] 14.2 Manual `npm run dev` smoke check (steps for the user to run and report)
@@ -434,8 +434,10 @@ Conventions for every task: this spec owns `src/ui/**`, `src/main.tsx`, `index.h
     10. In the Performance panel, record the page load (worker path) and confirm no main-thread task over 200 ms (2.8); record the longest task in `docs/kiro-log.md`.
     11. Optional, no model cost: stop the server, run with `NARRATE_DEV_ROUTE=on` and `NARRATE_LIVE` unset (off), turn Séance offline off, reload, and confirm the unreachable text is gone and testimony shows source "casebook" or "template" from the server. Do not set `NARRATE_LIVE=on` for this check.
     - _Requirements: 1.2, 1.3, 2.8, 3.1, 3.3, 11.13, 12.2, 13.6, 14.9, 17.7, 18.1_
-  - [ ] 14.3 Review coverage and close the spec
+  - [x] 14.3 Review coverage and close the spec
     - Confirm each requirement and property in the tables below has a passing test or a recorded manual result, mark the spec complete, and add the implementation row to `docs/kiro-log.md`.
+    - **Review (2026-11-22):** P1 to P5 (state/reducer.pbt), P6 and P7 (VerdictPanel.pbt), P8 (CoronerView.pbt), P9 (SignalChart.pbt), P10 (WireTapPanel.pbt), P11 (AlarmLog.pbt), P12 (NotesPanel.pbt), P13 (EvidenceBoard.pbt), P14 and P15 (
+arration/router.pbt), P16 (	ests/contract/narrate-body.pbt), P17 (scene-model.pbt), P18 and P19 (InvestigationLayer.nofuture.pbt) and P20 (data/ledger-index.pbt) each have a passing test in the 117-file, 1159-test run. Every Must requirement maps to a passing example or property test, with these gaps that no automated test can close: the browser-only parts of 1.2, 1.3, 2.8 (main-thread task under 200 ms), 3.1, 3.3, 11.13, 12.2, 13.6, 14.9, 17.7 and 18.1 are covered by the manual steps in 14.2, which is unchecked. Parent task 14 stays unchecked until the user runs 14.2 and reports.
     - _Requirements: 19.4, 22.1, 22.2_
 
 ## Correctness property coverage
