@@ -39,6 +39,7 @@ const exceptionArb: fc.Arbitrary<Fc03Exception> = fc.record({
   kind: fc.constant('exception' as const),
   transactionId: u16,
   unitId: u8,
+  functionCode: fc.integer({ min: 0, max: 0x7f }),
   exceptionCode: fc.constantFrom(
     0x01 as const,
     0x02 as const,
@@ -162,7 +163,7 @@ describe('P4 malformed frames', () => {
         expect(!requestResult.ok && requestResult.error.code).toBe(
           'UNSUPPORTED_FUNCTION',
         );
-        fc.pre(fc_ !== 0x83);
+        fc.pre(fc_ < 0x80);
         const responseResult = decodeResponse(rs);
         expect(!responseResult.ok && responseResult.error.code).toBe(
           'UNSUPPORTED_FUNCTION',

@@ -23,15 +23,17 @@ export function serveFc03(
   if (unitId !== UNIT_ID) return null;
   const transactionId = view.getUint16(0, false);
 
+  const requestFc = view.getUint8(7);
   const exception = (exceptionCode: 1 | 2 | 3): Uint8Array =>
     encodeException({
       kind: 'exception',
       transactionId,
       unitId,
+      functionCode: requestFc & 0x7f,
       exceptionCode,
     });
 
-  if (view.getUint8(7) !== 0x03) return exception(0x01);
+  if (requestFc !== 0x03) return exception(0x01);
   if (request.length < 12) return exception(0x03);
   const start = view.getUint16(8, false);
   const quantity = view.getUint16(10, false);

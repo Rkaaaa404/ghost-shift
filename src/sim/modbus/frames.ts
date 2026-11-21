@@ -18,6 +18,8 @@ export interface Fc03Exception {
   kind: 'exception';
   transactionId: number;
   unitId: number;
+  /** Function code of the request being answered (0-0x7F). On the wire it is sent OR 0x80. */
+  functionCode: number;
   exceptionCode: 0x01 | 0x02 | 0x03 | 0x04;
 }
 

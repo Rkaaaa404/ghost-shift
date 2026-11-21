@@ -38,6 +38,7 @@ describe('P5 serveFc03', () => {
           if (start + quantity - 1 > 4) {
             expect(decoded.value).toMatchObject({
               kind: 'exception',
+              functionCode: 0x03,
               exceptionCode: 0x02,
             });
           } else {
@@ -72,6 +73,20 @@ describe('P5 serveFc03', () => {
     );
   });
 
+  it('answers FC 0x06 with function code 0x86', () => {
+    const registers: RegisterBlock = [1, 2, 3, 4, 5];
+    const req = encodeRequest({
+      kind: 'request',
+      transactionId: 7,
+      unitId: 1,
+      startAddress: 0,
+      quantity: 1,
+    });
+    req[7] = 0x06;
+    const reply = serveFc03(registers, req) as Uint8Array;
+    expect(Array.from(reply)).toEqual([0, 7, 0, 0, 0, 3, 1, 0x86, 0x01]);
+  });
+
   it('maps a wrong function to 0x01 and a bad quantity to 0x03', () => {
     const registers: RegisterBlock = [1, 2, 3, 4, 5];
     const wrongFc = encodeRequest({
@@ -85,8 +100,11 @@ describe('P5 serveFc03', () => {
     const r1 = decodeResponse(serveFc03(registers, wrongFc) as Uint8Array);
     expect(r1.ok && r1.value).toMatchObject({
       kind: 'exception',
+      functionCode: 0x04,
       exceptionCode: 0x01,
     });
+    // On the wire the exception function code is the request's OR 0x80.
+    expect(serveFc03(registers, wrongFc)?.[7]).toBe(0x84);
 
     const badQty = encodeRequest({
       kind: 'request',
@@ -100,6 +118,7 @@ describe('P5 serveFc03', () => {
     const r2 = decodeResponse(serveFc03(registers, badQty) as Uint8Array);
     expect(r2.ok && r2.value).toMatchObject({
       kind: 'exception',
+      functionCode: 0x03,
       exceptionCode: 0x03,
     });
   });

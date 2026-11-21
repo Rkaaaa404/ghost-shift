@@ -42,9 +42,30 @@ describe('modbus encoding', () => {
       kind: 'exception',
       transactionId: 1,
       unitId: 1,
+      functionCode: 0x03,
       exceptionCode: 0x02,
     });
     expect(toHex(out)).toBe('00 01 00 00 00 03 01 83 02');
+  });
+
+  it('sets the exception function code to the request function code OR 0x80', () => {
+    const out = encodeException({
+      kind: 'exception',
+      transactionId: 1,
+      unitId: 1,
+      functionCode: 0x06,
+      exceptionCode: 0x01,
+    });
+    expect(toHex(out)).toBe('00 01 00 00 00 03 01 86 01');
+    expect(() =>
+      encodeException({
+        kind: 'exception',
+        transactionId: 1,
+        unitId: 1,
+        functionCode: 0x83,
+        exceptionCode: 0x01,
+      }),
+    ).toThrow(ModbusEncodeError);
   });
 
   it('throws ModbusEncodeError on invalid input', () => {
@@ -109,9 +130,27 @@ describe('modbus decoding', () => {
       [390, 675, 1103, 3, 210],
     );
     const ex = decodeResponse(bytes('00 01 00 00 00 03 01 83 02'));
-    expect(
-      ex.ok && ex.value.kind === 'exception' && ex.value.exceptionCode,
-    ).toBe(2);
+    expect(ex.ok && ex.value).toEqual({
+      kind: 'exception',
+      transactionId: 1,
+      unitId: 1,
+      functionCode: 3,
+      exceptionCode: 2,
+    });
+  });
+
+  it('decodes an exception for another function code (0x86 -> FC 0x06)', () => {
+    const ex = decodeResponse(bytes('00 09 00 00 00 03 01 86 01'));
+    expect(ex).toEqual({
+      ok: true,
+      value: {
+        kind: 'exception',
+        transactionId: 9,
+        unitId: 1,
+        functionCode: 6,
+        exceptionCode: 1,
+      },
+    });
   });
 
   it('rejects a truncated header', () => {
@@ -138,7 +177,7 @@ describe('modbus decoding', () => {
   it('rejects a wrong function code', () => {
     const r = decodeRequest(bytes('00 01 00 00 00 06 01 04 00 00 00 05'));
     expect(!r.ok && r.error.code).toBe('UNSUPPORTED_FUNCTION');
-    const s = decodeResponse(bytes('00 01 00 00 00 03 01 84 02'));
+    const s = decodeResponse(bytes('00 01 00 00 00 05 01 04 02 00 01'));
     expect(!s.ok && s.error.code).toBe('UNSUPPORTED_FUNCTION');
   });
 

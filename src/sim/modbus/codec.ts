@@ -8,7 +8,7 @@ import type {
 } from './frames';
 
 const FC_READ_HOLDING = 0x03;
-const FC_EXCEPTION = 0x83;
+const EXCEPTION_FLAG = 0x80;
 const MBAP_LEN = 7;
 const MAX_QUANTITY = 125;
 
@@ -96,10 +96,16 @@ export function encodeException(ex: Fc03Exception): Uint8Array {
   assertUint16(ex.transactionId, 'transactionId');
   assertUint8(ex.unitId, 'unitId');
   assertUint8(ex.exceptionCode, 'exceptionCode');
+  if (!isUint(ex.functionCode, 0x7f)) {
+    throw new ModbusEncodeError(
+      'NOT_UINT8',
+      `functionCode must be 0-0x7f, got ${ex.functionCode}`,
+    );
+  }
   const bytes = new Uint8Array(9);
   const view = new DataView(bytes.buffer);
   writeMbap(view, ex.transactionId, 3, ex.unitId);
-  view.setUint8(7, FC_EXCEPTION);
+  view.setUint8(7, ex.functionCode | EXCEPTION_FLAG);
   view.setUint8(8, ex.exceptionCode);
   return bytes;
 }
@@ -203,7 +209,7 @@ export function decodeResponse(
   const transactionId = view.getUint16(0, false);
   const unitId = view.getUint8(6);
 
-  if (fc === FC_EXCEPTION) {
+  if (fc >= EXCEPTION_FLAG) {
     if (bytes.length < 9) {
       return fail(
         'TOO_SHORT',
@@ -228,6 +234,7 @@ export function decodeResponse(
         kind: 'exception',
         transactionId,
         unitId,
+        functionCode: fc & 0x7f,
         exceptionCode: code as 1 | 2 | 3 | 4,
       },
     };
