@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useReducer, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { AppDeps } from './app-deps';
 import { LoadingScreen } from './screens/LoadingScreen';
 import { ColdOpen } from './screens/ColdOpen';
 import { InvestigationLayer } from './screens/InvestigationLayer';
 import { CaseDataContext, DispatchContext } from './state/context';
+import { useQuestions } from './narration/use-questions';
 import { reducer } from './state/reducer';
 import { createInitialState, phaseOf } from './state/state';
 import { tokensToCss } from './theme/tokens';
@@ -18,6 +19,15 @@ export function App({ deps }: { deps: AppDeps }): React.JSX.Element {
     createInitialState({ seanceOffline: d.preferences.read() ?? false }),
   );
   const [attempt, setAttempt] = useState(0);
+  const ask = useQuestions(state, dispatch, deps.fetch);
+  const stored = useRef(state.seanceOffline);
+
+  // Every toggle is stored at once (12.3); the initial value is not written back.
+  useEffect(() => {
+    if (stored.current === state.seanceOffline) return;
+    stored.current = state.seanceOffline;
+    deps.preferences.write(state.seanceOffline);
+  }, [deps, state.seanceOffline]);
 
   useEffect(() => {
     let cancelled = false;
@@ -55,7 +65,7 @@ export function App({ deps }: { deps: AppDeps }): React.JSX.Element {
       ) : null}
       {phase === 'investigation' && load.status === 'ready' ? (
         <CaseDataContext.Provider value={load.data}>
-          <InvestigationLayer state={state} data={load.data} />
+          <InvestigationLayer state={state} data={load.data} ask={ask} />
         </CaseDataContext.Provider>
       ) : null}
     </DispatchContext.Provider>

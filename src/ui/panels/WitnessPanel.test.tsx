@@ -1,0 +1,237 @@
+import { act, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { QUESTION_INTENTS, WITNESSES, WITNESS_NAMES } from '../../engine';
+import { copy } from '../copy';
+import { createFakeFetch } from '../test-support/fake-fetch';
+import type { FakeFetch } from '../test-support/fake-fetch';
+import { memoryPreferences, renderApp } from '../test-support/render';
+
+type User = ReturnType<typeof renderApp>['user'];
+
+async function open(options: { offline?: boolean; fetch?: FakeFetch } = {}) {
+  const utils = renderApp({
+    preferences: memoryPreferences(options.offline ?? true),
+    fetch: options.fetch ?? createFakeFetch({ kind: 'throw' }),
+  });
+  await utils.user.keyboard('{Enter}');
+  await screen.findByRole('slider', { name: copy.scrub.label });
+  return utils;
+}
+
+/** Moves the cursor to `t` with the keyboard only. */
+async function scrubTo(user: User, t: number): Promise<void> {
+  const slider = screen.getByRole('slider', { name: copy.scrub.label });
+  act(() => slider.focus());
+  await user.keyboard('{Home}');
+  let c = 0;
+  while (t - c >= 60) {
+    await user.keyboard('{PageUp}');
+    c += 60;
+  }
+  while (t - c >= 10) {
+    await user.keyboard('{Shift>}{ArrowRight}{/Shift}');
+    c += 10;
+  }
+  while (t > c) {
+    await user.keyboard('{ArrowRight}');
+    c += 1;
+  }
+  expect(slider.getAttribute('aria-valuenow')).toBe(String(t));
+}
+
+const section = (heading: string): HTMLElement =>
+  screen
+    .getByRole('heading', { name: heading })
+    .closest('section') as HTMLElement;
+
+const testimony = (): HTMLElement => section(copy.h.testimony);
+
+async function choose(user: User, witness: string): Promise<void> {
+  await user.click(screen.getByRole('radio', { name: witness }));
+}
+
+describe('WitnessPanel and TestimonyView (9.1 to 9.13)', () => {
+  it('lists the seven witnesses in order with descriptions, operable by keyboard', async () => {
+    const { user } = await open();
+    const radios = within(section(copy.h.witnesses)).getAllByRole('radio');
+    expect(radios.map((r) => r.textContent)).toEqual(
+      WITNESSES.map((w) => `${WITNESS_NAMES[w]}${copy.source[w]}`),
+    );
+    expect(radios[0]).toHaveAccessibleName('The Drive');
+    expect(radios[0]).toHaveAccessibleDescription('Motor current · 40001');
+    expect(radios[6]).toHaveAccessibleDescription('shift note');
+    expect(radios[0]?.getAttribute('aria-checked')).toBe('true');
+
+    act(() => radios[0]?.focus());
+    await user.keyboard('{ArrowRight}');
+    expect(radios[1]?.getAttribute('aria-checked')).toBe('true');
+    expect(document.activeElement).toBe(radios[1]);
+    await user.keyboard('{End}');
+    expect(radios[6]?.getAttribute('aria-checked')).toBe('true');
+    await user.keyboard('{Home}');
+    expect(radios[0]?.getAttribute('aria-checked')).toBe('true');
+    // Tab leaves the group: only one radio is tabbable.
+    expect(radios.filter((r) => r.tabIndex === 0)).toHaveLength(1);
+  });
+
+  it('shows one button per intent except other, with the copy labels', async () => {
+    await open();
+    const panel = section(copy.h.witnesses);
+    for (const intent of QUESTION_INTENTS) {
+      if (intent === 'other') continue;
+      expect(
+        within(panel).getByRole('button', { name: copy.intent[intent] }),
+      ).toBeDefined();
+    }
+    expect(within(panel).getAllByRole('button')).toHaveLength(6 + 1);
+  });
+
+  it('free text: count, 200-character limit and Ask disabled for whitespace', async () => {
+    const { user } = await open();
+    const box = screen.getByRole('textbox', { name: copy.ask.label });
+    const ask = screen.getByRole('button', { name: copy.ask.button });
+    expect(box.getAttribute('maxlength')).toBe('200');
+    expect(screen.getByText('0/200')).toBeDefined();
+    expect((ask as HTMLButtonElement).disabled).toBe(true);
+    await user.type(box, '   ');
+    expect(screen.getByText('3/200')).toBeDefined();
+    expect((ask as HTMLButtonElement).disabled).toBe(true);
+    await user.clear(box);
+    await user.type(box, 'x'.repeat(205));
+    expect((box as HTMLTextAreaElement).value).toHaveLength(200);
+    expect(screen.getByText('200/200')).toBeDefined();
+    expect((ask as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('The Night Watch is silent at 01:55:00 and cites EV-NOTE-2 at 01:55:40 (9.13)', async () => {
+    const { user } = await open();
+    await scrubTo(user, 300);
+    await choose(user, 'The Night Watch');
+    await user.click(screen.getByRole('button', { name: copy.intent.observe }));
+    expect(
+      await within(testimony()).findByText(
+        copy.silent('The Night Watch', '01:55:00'),
+      ),
+    ).toBeDefined();
+
+    await scrubTo(user, 340);
+    await user.click(screen.getByRole('button', { name: copy.intent.observe }));
+    expect(
+      await within(testimony()).findByText(/The Night Watch at 01:55:40/),
+    ).toBeDefined();
+    expect(
+      within(testimony()).getByRole('button', { name: 'EV-NOTE-2' }),
+    ).toBeDefined();
+  });
+
+  it('an evidence link opens the Evidence_Detail', async () => {
+    const { user } = await open();
+    await scrubTo(user, 340);
+    await choose(user, 'The Night Watch');
+    await user.click(screen.getByRole('button', { name: copy.intent.observe }));
+    const link = await within(testimony()).findByRole('button', {
+      name: 'EV-NOTE-2',
+    });
+    await user.click(link);
+    const dialog = screen.getByRole('dialog', {
+      name: copy.detailTitle('EV-NOTE-2'),
+    });
+    expect(dialog).toBeDefined();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(link);
+  });
+
+  it('a cause question before any verdict shows the UNSUPPORTED stamp and its source', async () => {
+    const { user } = await open();
+    await choose(user, 'The Belt');
+    await user.click(screen.getByRole('button', { name: copy.intent.cause }));
+    expect(
+      await within(testimony()).findByText(copy.unsupported.stamp),
+    ).toBeDefined();
+    expect(within(testimony()).getByText(copy.unsupported.text)).toBeDefined();
+    const source = within(testimony()).getByText(/^Source: /);
+    expect(source.textContent).toMatch(
+      /^Source: (casebook \(cached testimony\)|template \(built-in text\))$/,
+    );
+  });
+
+  it('hides testimony after scrubbing earlier and shows it again after scrubbing back', async () => {
+    const { user } = await open();
+    await choose(user, 'The Belt');
+    await user.click(screen.getByRole('button', { name: copy.intent.observe }));
+    const label = await within(testimony()).findByText(/The Belt at 02:01:00/);
+    const shown = label.closest('section')?.textContent ?? '';
+
+    await scrubTo(user, 380);
+    expect(within(testimony()).getByText(copy.testimony.hidden)).toBeDefined();
+    expect(within(testimony()).queryByText(/The Belt at/)).toBeNull();
+    expect(within(testimony()).queryAllByRole('button')).toHaveLength(0);
+
+    await scrubTo(user, 660);
+    expect(testimony().textContent).toBe(shown);
+  });
+
+  it('keeps focus on the control used and announces the testimony', async () => {
+    const { user } = await open();
+    await choose(user, 'The Belt');
+    const button = screen.getByRole('button', { name: copy.intent.observe });
+    await user.click(button);
+    await within(testimony()).findByText(/The Belt at 02:01:00/);
+    expect(document.activeElement).toBe(button);
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-live="polite"]')?.textContent,
+      ).toMatch(/^The Belt at 02:01:00: /),
+    );
+  });
+
+  it('renders question text as text and does not keep it', async () => {
+    const { user } = await open();
+    await choose(user, 'The Belt');
+    const box = screen.getByRole('textbox', { name: copy.ask.label });
+    await user.type(box, '<b>what</b> did you see?');
+    await user.click(screen.getByRole('button', { name: copy.ask.button }));
+    await within(testimony()).findByText(/The Belt at 02:01:00/);
+    expect((box as HTMLTextAreaElement).value).toBe('');
+    expect(document.querySelector('b')).toBeNull();
+    expect(document.body.textContent).not.toContain('did you see?');
+    expect(document.body.outerHTML).not.toContain('did you see?');
+  });
+
+  it('a newer question discards the reply to an older one (9.5)', async () => {
+    // Probe answers 405 JSON, so the first question goes online and hangs.
+    const f = createFakeFetch(
+      {
+        kind: 'reply',
+        status: 405,
+        body: { error: 'Method not allowed' },
+      },
+      { kind: 'hang-deaf' },
+    );
+    const { user } = await open({ offline: false, fetch: f });
+    await waitFor(() =>
+      expect(screen.queryByText(copy.seance.unreachable)).toBeNull(),
+    );
+    await choose(user, 'The Belt');
+    await user.click(screen.getByRole('button', { name: copy.intent.observe }));
+    expect(
+      within(testimony()).getByText(copy.pending('The Belt')),
+    ).toBeDefined();
+    expect(f.calls).toHaveLength(2);
+
+    // Other controls stay usable while it is pending; the newer question is offline.
+    await user.click(screen.getByRole('switch', { name: copy.seance.label }));
+    await scrubTo(user, 380);
+    await user.click(screen.getByRole('button', { name: copy.intent.observe }));
+    expect(
+      await within(testimony()).findByText(/The Belt at 01:56:20/),
+    ).toBeDefined();
+    expect(f.calls[1]?.signal?.aborted).toBe(true);
+    await scrubTo(user, 660);
+    // The 02:01:00 question never lands.
+    await new Promise((r) => setTimeout(r, 20));
+    expect(within(testimony()).queryByText(/The Belt at 02:01:00/)).toBeNull();
+    expect(within(testimony()).getByText(/The Belt at 01:56:20/)).toBeDefined();
+  });
+});

@@ -582,3 +582,126 @@ a,
   display: flex;
   gap: 0.5rem;
 }
+
+/* Séance switch, witnesses, testimony, accusation, verdict and coroner view. */
+.gs-seance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.5rem;
+}
+
+.gs-seance-unreachable {
+  color: var(--gs-amber);
+}
+
+.gs-intents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.6rem 0;
+}
+
+.gs-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.gs-ask textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.gs-ask-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.gs-claims {
+  margin: 0.3rem 0;
+  padding-left: 1.2rem;
+}
+
+.gs-stamp {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  border: 2px solid var(--gs-stamp);
+  color: var(--gs-stamp);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.gs-source {
+  font-size: 0.8rem;
+  margin: 0.3rem 0 0;
+}
+
+.gs-accuse-pins {
+  margin: 0.5rem 0;
+}
+
+.gs-verdict-word {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.1rem 0.6rem;
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  border: 2px solid var(--gs-border);
+}
+
+.gs-verdict-supported {
+  color: var(--gs-ok);
+  border-color: var(--gs-ok);
+  border-style: solid;
+}
+
+.gs-verdict-contradicted {
+  color: var(--gs-alarm);
+  border-color: var(--gs-alarm);
+  border-style: dashed;
+}
+
+.gs-verdict-insufficient {
+  color: var(--gs-amber);
+  border-color: var(--gs-amber);
+  border-style: dotted;
+}
+
+.gs-evidence-list {
+  list-style: none;
+  margin: 0.3rem 0;
+  padding: 0;
+}
+
+.gs-evidence-list li {
+  padding: 0.15rem 0;
+}
+
+.gs-hints {
+  margin: 0.3rem 0;
+  padding-left: 1.2rem;
+}
+
+.gs-coroner-steps {
+  margin: 0.4rem 0;
+  padding-left: 1.4rem;
+}
+
+.gs-coroner-steps > li {
+  margin-bottom: 0.6rem;
+}
+
+.gs-your-pin {
+  color: var(--gs-ok);
+  font-weight: 700;
+}
+
+.gs-reference {
+  color: var(--gs-amber);
+  font-weight: 700;
+}

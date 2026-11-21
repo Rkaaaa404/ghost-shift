@@ -119,23 +119,23 @@ flowchart TB
 | `data/plc-worker.ts` | `createPlcWorker()` (the only `new Worker(new URL(…))`) |
 | `data/ledger-index.ts` | `buildLedgerIndex(ledger)` and accessors |
 | `state/state.ts`, `state/actions.ts`, `state/reducer.ts`, `state/selectors.ts` | State model |
-| `narration/request-body.ts` | `buildNarrateBody(state, caseData, question)` |
+| `narration/request-body.ts` | `buildNarrateBody(state, caseData, question, witness?)` and `buildNarrateRequest(...)` (the Local_Narrate input with the same pins, so 11.12 is checked in one place) |
 | `narration/accept-reply.ts` | `acceptLiveReply(json, request, ctx)` (11.4) |
 | `narration/router.ts` | `probeEndpoint`, `routeQuestion` |
 | `narration/use-questions.ts` | Hook: sequence numbers, abort, dispatch |
 | `theme/tokens.ts`, `theme/contrast.ts`, `theme/app.css` | Colour tokens, contrast pairs, CSS using `var(--gs-*)` only |
 | `a11y/LiveRegions.tsx`, `a11y/RadioGroup.tsx`, `a11y/Dialog.tsx`, `a11y/use-reduced-motion.ts`, `a11y/VisuallyHidden.tsx` | Accessibility primitives |
-| `components/PinControl.tsx`, `EvidenceLink.tsx`, `PanelBoundary.tsx`, `SimulatedLabel.tsx`, `Panel.tsx` | Shared pieces |
+| `components/PinControl.tsx`, `EvidenceLink.tsx`, `PanelBoundary.tsx`, `SimulatedLabel.tsx`, `Panel.tsx`, `PlayerTime.tsx` | Shared pieces; `PlayerTimeText` renders a copy template with the player's own time in `<time data-player-time>` |
 | `screens/ColdOpen.tsx`, `LoadingScreen.tsx`, `InvestigationLayer.tsx` | Screens |
 | `panels/Scrubber.tsx`, `EventList.tsx` | Timeline |
 | `panels/charts/axes.ts`, `geometry.ts`, `SignalChart.tsx`, `TrendChart.tsx` | Charts |
 | `panels/WireTapPanel.tsx`, `panels/wire-fields.ts` | Wire tap |
-| `panels/AlarmLog.tsx`, `StatusPanel.tsx`, `NotesPanel.tsx` | Logbook and notes |
+| `panels/AlarmLog.tsx`, `StatusPanel.tsx`, `NotesPanel.tsx`, `status-word.ts` | Logbook and notes; `status-word.ts` is the only source of the status bits at the cursor (status-word rule) |
 | `panels/WitnessPanel.tsx`, `TestimonyView.tsx` | Questioning |
 | `panels/EvidenceBoard.tsx`, `EvidenceDetail.tsx` | Pins |
 | `panels/AccusationPanel.tsx`, `VerdictPanel.tsx`, `verdict-copy.ts`, `CoronerView.tsx` | Accusation, verdict, report |
 | `panels/SeanceSwitch.tsx`, `panels/SceneSlot.tsx` | Shell controls, scene slot |
-| `test-support/setup.ts`, `ledgers.ts`, `render.tsx`, `arbitraries.ts`, `fake-worker.ts`, `fake-fetch.ts`, `dom-tokens.ts` | Test helpers (never imported by app code; enforced by a lint pattern) |
+| `test-support/setup.ts`, `ledgers.ts`, `render.tsx`, `arbitraries.ts`, `fake-worker.ts`, `fake-fetch.ts`, `layer.ts` (keyboard scrub, pin and accuse helpers), `dom-tokens.ts` | Test helpers (never imported by app code; enforced by a lint pattern) |
 
 ### Component tree
 
@@ -364,8 +364,9 @@ Each group renders `toHex(bytes.subarray(a, b + 1))` as selectable monospace tex
 
 ### Alarm log, status panel, notes (Requirements 7, 8)
 
-- **AlarmLog:** `index.logRowsUpTo(c)` as a table (Time, ID, Entry, Pin). The `EV-ALM-1` row gets the "LATCHED · NOT ACKNOWLEDGED" tag while bit 1 is set in `sampleAt('STS', c)` (7.3). Severity uses text plus a shape glyph: ▲ for alarms, ◆ for status changes.
-- **StatusPanel:** decodes `sampleAt('STS', c).raw` into Run, Torque warning, Thermal trip, E-stop. ON is ■ with "ON"; OFF is □ with "OFF"; a fault bit that is ON (bits 1–3) also gets a ▲ (7.2, 7.4). Shows the STS sample ID and its Pin_Control.
+- **AlarmLog:** `index.logRowsUpTo(c)` as a table (Time, ID, Entry, Pin). The `EV-ALM-1` row gets the "LATCHED · NOT ACKNOWLEDGED" tag while bit 1 is set in the status word at c from `statusWordAt(index, c)` (7.3; see the status-word rule below). Severity uses text plus a shape glyph: ▲ for alarms, ◆ for status changes.
+- **StatusPanel:** decodes `statusWordAt(index, c).raw` (`panels/status-word.ts`) into Run, Torque warning, Thermal trip, E-stop. ON is ■ with "ON"; OFF is □ with "OFF"; a fault bit that is ON (bits 1–3) also gets a ▲ (7.2, 7.4). Shows the ID of the entry the word came from (the STS sample, or the status change at exactly c) and its Pin_Control.
+- **Status-word rule (all code that needs the status bits at the cursor).** The historian polls each second before the PLC scan of that second, so the STS poll sample at t still holds the word from before a change at t (the sample at t=380 reads `0x0001` although bit 1 sets at 380). `panels/status-word.ts` resolves the status word at t from the status-change entry at exactly t when one exists, and from the STS sample otherwise; from t + 1 the sample agrees again. The AlarmLog latched tag, the StatusPanel, the Verdict_Panel and the scene model (`deriveSceneViewModel`: `status`, `beaconOn`, `lightsOn`) must take the status bits from `status-word.ts` and never from `sampleAt('STS', c)` or the raw STS sample alone.
 - **NotesPanel:** `index.notesUpTo(c)` as `<blockquote>` with the verbatim `text`, the author's witness name, the ID, a Pin_Control, and the time; t < 0 adds "before this shift" (8.2). The notes font is a system handwritten stack (`"Segoe Print", "Bradley Hand", "Chalkboard SE", sans-serif`) at 1.05 rem on `noteBg` with `notesInk` (8.3).
 
 ### Witness panel and question flow (Requirement 9)
@@ -473,7 +474,7 @@ export interface SceneProps { model: SceneViewModel; onSelectWitness(witness: Wi
 export function deriveSceneViewModel(ledger: EvidenceLedger, cursor: number, flags: SceneFlags): SceneViewModel
 ```
 
-`deriveSceneViewModel` reads only `ledger.visibleAt(cursor)`: it walks back from the end of the slice to the samples with `t === cursor`, and computes `silent` as "no visible entry with that witness". It returns no IDs or summaries (16.4) and imports only types from `src/sim` and values from the engine barrel (`WITNESSES`, `WITNESS_NAMES`, `wallClock`).
+`deriveSceneViewModel` reads only `ledger.visibleAt(cursor)`: it walks back from the end of the slice to the samples with `t === cursor`, and computes `silent` as "no visible entry with that witness". Its `status` flags (and so `beaconOn` and `lightsOn`) follow the status-word rule of the Status_Panel section: a status-change entry at exactly `t === cursor` wins over the STS poll sample at that t. Because the model reads a ledger slice rather than a `LedgerIndex`, task 11.1 adds an entry-based helper to `panels/status-word.ts` (same rule, input `readonly EvidenceEntry[]`) and both `statusWordAt` and the scene model use it; the 16.6 test must see `beaconOn` true at 380. It returns no IDs or summaries (16.4) and imports only types from `src/sim` and values from the engine barrel (`WITNESSES`, `WITNESS_NAMES`, `wallClock`).
 
 `SceneSlot({ model?, onSelectWitness, loader? })`: production code passes no `loader`; it defaults to the lazy glob entry for `../scene/index.tsx` (U6), and tests pass their own. The scene component is the module's named `Scene` export wrapped with `React.lazy(() => loader().then((m) => ({ default: m.Scene })))`, inside `Suspense` (fallback null) and an error boundary that renders null (16.8). `SceneSlot` renders null unless a loader exists and a WebGL 2 context is available. The check is `canvas.getContext('webgl2')` only, made once, because three requires WebGL 2 since r163; a WebGL 1 context does not count. `InvestigationLayer` computes the model only when a loader exists. This spec renders no scene (16.7).
 

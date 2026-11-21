@@ -232,81 +232,81 @@ Conventions for every task: this spec owns `src/ui/**`, `src/main.tsx`, `index.h
   - [x] 8.6 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 19.4_
 
-- [ ] 9. Narration routing, Séance offline, witnesses and questions
-  - [ ] 9.1 Implement `src/ui/storage.ts` with example tests `src/ui/storage.test.ts`
+- [x] 9. Narration routing, Séance offline, witnesses and questions
+  - [x] 9.1 Implement `src/ui/storage.ts` with example tests `src/ui/storage.test.ts`
     - `createPreferenceStore(getStorage)` with every access, including `getStorage()`, in `try/catch`; `'on'` → true, `'off'` → false, anything else → null; in-memory value on any throw, no error surfaced.
     - Test: valid, invalid and missing values; storage that throws on access, on read and on write keeps the in-memory value.
     - _Requirements: 12.2, 12.3, 12.4, 12.6_
-  - [ ] 9.2 Implement `src/ui/panels/SeanceSwitch.tsx`, wire the preference into `App`, and add `src/ui/panels/SeanceSwitch.test.tsx`
+  - [x] 9.2 Implement `src/ui/panels/SeanceSwitch.tsx`, wire the preference into `App`, and add `src/ui/panels/SeanceSwitch.test.tsx`
     - `button role="switch" aria-checked aria-describedby` ("Use offline testimony only"); initial state from the store (default off); an effect writes on every toggle; "Séance unreachable: offline testimony" while `!seanceOffline && endpoint !== 'available'`.
     - Test: Space and Enter toggle; the stored value is read at start and written at once; with `localStorage` throwing on every call the app loads, the switch works within the session, and an offline question still returns testimony (12.6); the unreachable text appears and disappears with the endpoint state.
     - _Requirements: 12.1, 12.2, 12.3, 12.5, 12.6, 17.6_
-  - [ ] 9.3 Implement `src/ui/narration/request-body.ts`, `accept-reply.ts`, `router.ts`, and `src/ui/test-support/fake-fetch.ts`
+  - [x] 9.3 Implement `src/ui/narration/request-body.ts`, `accept-reply.ts`, `router.ts`, and `src/ui/test-support/fake-fetch.ts`
     - `buildNarrateBody(state, caseData, question)`: exactly `{ caseId: 'case-1', witness, cursor, pins: visiblePins, question }` plus `accusation: { hypothesis, pins: result.pins, cursor: result.cursor }` only when `effectiveResult` exists; no history field.
     - `acceptLiveReply(json, request, ctx)`: every clause of 11.4; the displayed claims are the validator's parsed copy; `silent` only when `index.isSilent(witness, cursor)`.
     - `probeEndpoint`: `GET /api/narrate` with `AbortSignal.timeout(PROBE_TIMEOUT_MS)`; available only for status 405 with a JSON content type.
     - `routeQuestion`: offline → Local_Narrate (`narrate(req, { ledger, config: CASE_1_ENGINE, cache })`, no `fetch`), `live: 'skipped'`; online → `POST` with `Content-Type: application/json` and the combined abort/`LIVE_TIMEOUT_MS` signal, accepted reply → `live: 'ok'`, every other outcome → Local_Narrate with the same request, `live: 'failed'`; external abort → `'aborted'`; Local_Narrate input error → `{ kind: 'no-answer' }`.
     - `fake-fetch.ts`: scripted status, headers, body, throw and hang.
     - _Requirements: 1.3, 9.12, 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.8_
-  - [ ] 9.4 Example tests in `src/ui/narration/accept-reply.test.ts` and `src/ui/narration/router.test.ts`
+  - [x] 9.4 Example tests in `src/ui/narration/accept-reply.test.ts` and `src/ui/narration/router.test.ts`
     - Each 11.4 clause rejected on its own (non-JSON, wrong kind, witness or cursor mismatch, bad source, failing validation, `silent` for a witness with visible entries); probe 405 JSON → available, 200 HTML (Vite's fallback under plain `npm run dev`), 404, a throw and a timeout → unavailable (11.13); offline makes no `fetch` call; online failures fall back to the exact Local_Narrate result; the live request aborts at the timeout; the body has exactly the listed keys.
     - _Requirements: 11.1, 11.3, 11.4, 11.5, 11.6, 11.8, 11.13_
-  - [ ] 9.5 Property tests P14 and P15 in `src/ui/narration/router.pbt.test.ts`
+  - [x] 9.5 Property tests P14 and P15 in `src/ui/narration/router.pbt.test.ts`
     - P14 router fallback: for arbitrary fake `fetch` behaviour (status, headers, body, throw, hang), the result is either a reply accepted by `acceptLiveReply` or exactly Local_Narrate's result for the same request, and every displayed claim passes `validateResponse`. `numRuns` 100, timeout 60 s.
     - P15 request carries no future: for any reachable state, `body.pins` equals Visible_Pins sorted by (t, ID), the Local_Narrate request gets the same pins, and `accusation` is present only when Accusation_Cursor ≤ cursor. `numRuns` 200, timeout 60 s.
     - _Requirements: 11.2, 11.4, 11.5, 11.7, 11.10, 11.12_
-  - [ ] 9.6 Property test P16 in `tests/contract/narrate-body.pbt.test.ts`
+  - [x] 9.6 Property test P16 in `tests/contract/narrate-body.pbt.test.ts`
     - Request shape: for any reachable state from `arbitraries.ts` and any question (each intent, free text of 1–200 characters including control and non-ASCII characters), `parseNarrateBody(new Request('http://x/api/narrate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }))` returns ok. Imports only what the contract lint block allows. `numRuns` 200, timeout 60 s.
     - _Requirements: 9.12, 11.11_
-  - [ ] 9.7 Implement `src/ui/narration/use-questions.ts` and the probe trigger in `App`
+  - [x] 9.7 Implement `src/ui/narration/use-questions.ts` and the probe trigger in `App`
     - `ask(question, witness?)`: new seq, abort the previous live request, `questionSent`, `routeQuestion` with Visible_Pins and verdict context at send time, `narrationReceived`; focus is not moved. Probe per U5: once per session, at startup when Séance offline is off, otherwise the first time the player turns it off; `endpoint` stays `'unknown'` (offline) until it finishes.
     - _Requirements: 9.4, 9.5, 11.3, 18.4_
-  - [ ] 9.8 Implement `src/ui/panels/WitnessPanel.tsx` and `src/ui/panels/TestimonyView.tsx` and wire them in
+  - [x] 9.8 Implement `src/ui/panels/WitnessPanel.tsx` and `src/ui/panels/TestimonyView.tsx` and wire them in
     - WitnessPanel: `RadioGroup` of `WITNESSES` with names and source descriptions; one Intent_Button per intent except `other`; `<textarea maxLength=200>` in component state only, "n/200" count, Ask disabled while the trimmed text is empty. Witness list and intent buttons receive no cursor prop.
     - TestimonyView: the selected witness's newest record with "<name> at HH:MM:SS"; silent text; claims as text nodes followed by `EvidenceLink`s; UNSUPPORTED stamp (bordered box with ✕) and its explanation; "Source: séance/casebook/template" with a visually hidden expansion; "The witness does not answer." only for `no-answer`; pending text; "Testimony from a later time is hidden." for a record with `cursor > c`. Announcements through the polite live region.
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.6, 9.7, 9.8, 9.9, 9.10, 9.11, 11.8, 18.3_
-  - [ ] 9.9 Example tests in `src/ui/panels/WitnessPanel.test.tsx`
+  - [x] 9.9 Example tests in `src/ui/panels/WitnessPanel.test.tsx`
     - Witness group by keyboard; intent buttons and labels; free text: count, 200-character limit, Ask disabled for whitespace; silent The Night Watch at 300 and testimony citing `EV-NOTE-2` at 340 (9.13); evidence link opens the detail; UNSUPPORTED stamp for a `cause` question before a verdict; source text; testimony hidden after scrubbing earlier and shown again after scrubbing back; a newer question discards the older reply; focus stays on the control used; announcement text; question text is rendered as text and not kept in state.
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.10, 9.11, 9.13, 18.3, 18.4, 18.5_
-  - [ ] 9.10 Example tests in `src/ui/InvestigationLayer.online.test.tsx`
+  - [x] 9.10 Example tests in `src/ui/InvestigationLayer.online.test.tsx`
     - Séance offline off and a fake `fetch`: probe 405 JSON makes the layer online; a valid reply is shown with its source; an invalid reply, a network error and a timeout each show the Local_Narrate testimony with no error text; two failures make later questions go offline without `fetch`; probe failure shows "Séance unreachable: offline testimony".
     - _Requirements: 11.2, 11.5, 11.9, 12.5_
-  - [ ] 9.11 Extend `src/ui/InvestigationLayer.render-count.test.tsx`
+  - [x] 9.11 Extend `src/ui/InvestigationLayer.render-count.test.tsx`
     - 10 cursor steps also do not re-render the witness list, the intent buttons or `SeanceSwitch`.
     - _Requirements: 21.2_
-  - [ ] 9.12 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 9.12 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 19.4_
 
-- [ ] 10. Accusation, verdict, hints, coroner view and Reveal
-  - [ ] 10.1 Implement `src/ui/panels/verdict-copy.ts` with an example test `src/ui/panels/verdict-copy.test.ts`
+- [x] 10. Accusation, verdict, hints, coroner view and Reveal
+  - [x] 10.1 Implement `src/ui/panels/verdict-copy.ts` with an example test `src/ui/panels/verdict-copy.test.ts`
     - Every row of the verdict wording table, including the two H1 contradicted variants chosen by whether a TMP sample above band is visible at the Accusation_Cursor (U10), the H2 line per fired rule by ID kind, and the three H3 hints.
     - Test: no text names a hypothesis label other than the accused one; hints contain no time, number or evidence ID; the H1 variant at 380 is the "still inside its normal band" text and at 660 the required sentence.
     - _Requirements: 14.5, 14.6, 14.7_
-  - [ ] 10.2 Implement `src/ui/panels/AccusationPanel.tsx`
+  - [x] 10.2 Implement `src/ui/panels/AccusationPanel.tsx`
     - `RadioGroup` of the three D8 labels in `HYPOTHESIS_IDS` order with identical styling; "Evidence attached: n pin(s)" listing the Visible_Pins; "Accuse" enabled once a hypothesis is chosen, any pin count, no warning. After `accused`, an effect keyed on `current.seq` focuses the Verdict heading.
     - _Requirements: 14.1, 14.2, 18.4_
-  - [ ] 10.3 Implement `src/ui/panels/VerdictPanel.tsx`
+  - [x] 10.3 Implement `src/ui/panels/VerdictPanel.tsx`
     - "No accusation yet."; `copy.verdictHidden(time)` only when cursor < Accusation_Cursor, with the time in `<time data-player-time>`; otherwise the verdict word with a shape icon, the accused label, "at HH:MM:SS", the fixed text, then contradicting IDs as `EvidenceLink`s with time, summary and "pinned"/"not pinned" against Visible_Pins, or the H3 hints with "Show me" and their `candidateIds` or "None visible yet" after `hintShown`, or the H1/H2 insufficient text; `checkerError` text; the Reveal button (U11); the Simulated label. Renders words, IDs and conditions straight from the `CheckerResult`.
     - _Requirements: 1.2, 14.3, 14.4, 14.5, 14.6, 14.7, 14.8, 14.9, 14.11, 15.2_
-  - [ ] 10.4 Implement `src/ui/panels/CoronerView.tsx` and wire it in
+  - [x] 10.4 Implement `src/ui/panels/CoronerView.tsx` and wire it in
     - Renders nothing (not CSS-hidden) when `shownReport` is null; `copy.reportHidden(time)` in `<time data-player-time>` when the report's cursor > c; otherwise "Coroner's report", the Simulated label, "For reference" on the reveal path, ordered steps with "Step n", label, `EvidenceLink`s with time and summary, "your pin" for `pinnedIds` on the supported path, and `flavor.text` as one sentence when present. After `revealRequested`, focus moves to its heading.
     - _Requirements: 1.2, 15.1, 15.3, 15.4, 15.5, 18.4_
-  - [ ] 10.5 Example tests in `src/ui/panels/VerdictPanel.test.tsx` and `src/ui/panels/CoronerView.test.tsx`
+  - [x] 10.5 Example tests in `src/ui/panels/VerdictPanel.test.tsx` and `src/ui/panels/CoronerView.test.tsx`
     - Verdict: at 660 with no pins, H1 shows "CONTRADICTED" with `EV-SPD-015611`, `EV-STS-015620-B1`, `EV-CUR-015621` marked "not pinned" (14.12); H2 at 660 contradicted with the trend line; H1 insufficient at 370; at 380 with {`EV-SPD-015611`, `EV-STS-015620-B1`}, H3 "INSUFFICIENT" with only hint (c) and `EV-SPD-015610` only after "Show me" (14.13); a checker input error shows its message and keeps the previous verdict; accuse again replaces the result; focus moves to the Verdict heading; the verdict announcement; hidden message after scrubbing earlier; no report step text in the DOM after contradicted or insufficient.
     - Coroner: at 380 with {`EV-SPD-015610`, `EV-SPD-015611`, `EV-STS-015620-B1`}, H3 "SUPPORTED" with a report citing only t ≤ 380 and "your pin" marks (15.8); Reveal after a contradicted verdict shows "For reference" and moves focus to the heading; a new non-supported accusation removes the revealed report; the report is hidden after scrubbing earlier; "Simulated incident" is visible in the Verdict_Panel and the Coroner_View.
     - _Requirements: 1.2, 14.1, 14.3, 14.4, 14.6, 14.7, 14.8, 14.9, 14.10, 14.12, 14.13, 15.1, 15.2, 15.3, 15.4, 15.5, 15.6, 15.8, 18.3, 18.4, 18.5_
-  - [ ] 10.6 Extend `src/ui/panels/EvidenceBoard.test.tsx` with the accuse-and-ask steps of the hide-and-restore example
+  - [x] 10.6 Extend `src/ui/panels/EvidenceBoard.test.tsx` with the accuse-and-ask steps of the hide-and-restore example
     - At 370 with `EV-STS-015620-B1` hidden: "Evidence attached: 0 pin(s)", accusing passes no pin to `check()` (spy on the stored result's `pins`), and a question's Local_Narrate request and request body carry no hidden pin; scrubbing back to 380 lists the pin again.
     - _Requirements: 11.12, 13.6, 13.11, 14.2_
-  - [ ] 10.7 Property tests P6 and P7 in `src/ui/panels/VerdictPanel.pbt.test.tsx`
+  - [x] 10.7 Property tests P6 and P7 in `src/ui/panels/VerdictPanel.pbt.test.tsx`
     - P6 checker decides: for any action sequence ending in `accused`, the stored result deep-equals `check(ledger, { hypothesis, pins: visiblePins, cursor })`, and the rendered verdict word, contradicting IDs and missing conditions equal it.
     - P7 verdict panel no-future: rendered at c, output equals the render from `truncated(c)` and has no ID with t > c; a result with cursor > c renders only `verdictHidden`.
     - `numRuns` 100, timeout 60 s.
     - _Requirements: 14.2, 14.9, 14.11, 20.6_
-  - [ ] 10.8 Property test P8 in `src/ui/panels/CoronerView.pbt.test.tsx`
+  - [x] 10.8 Property test P8 in `src/ui/panels/CoronerView.pbt.test.tsx`
     - Coroner view gating and no-future (DOM): step labels are in the DOM only under P5's condition; output equals the `truncated(c)` render; a report with cursor > c renders only `reportHidden`. `numRuns` 100, timeout 60 s.
     - _Requirements: 15.3, 15.5, 15.7, 20.6_
-  - [ ] 10.9 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 10.9 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 19.4_
 
 - [ ] 11. Scene view model and SceneSlot

@@ -13,18 +13,26 @@ import { Scrubber } from '../panels/Scrubber';
 import { CHART_CODES, TREND_CODES } from '../panels/charts/axes';
 import { SignalChart } from '../panels/charts/SignalChart';
 import { TrendChart } from '../panels/charts/TrendChart';
+import { AccusationPanel } from '../panels/AccusationPanel';
 import { AlarmLog } from '../panels/AlarmLog';
+import { CoronerView } from '../panels/CoronerView';
 import { EvidenceBoard } from '../panels/EvidenceBoard';
 import { EvidenceDetail } from '../panels/EvidenceDetail';
 import { NotesPanel } from '../panels/NotesPanel';
+import { SeanceSwitch } from '../panels/SeanceSwitch';
+import { TestimonyView } from '../panels/TestimonyView';
+import { WitnessPanel } from '../panels/WitnessPanel';
 import { StatusPanel } from '../panels/StatusPanel';
+import { VerdictPanel } from '../panels/VerdictPanel';
 import { WireTapPanel } from '../panels/WireTapPanel';
+import type { Ask } from '../narration/use-questions';
 import { hiddenPinCount, visiblePins } from '../state/selectors';
 import type { UiState } from '../state/state';
 
 interface InvestigationLayerProps {
   state: UiState;
   data: CaseData;
+  ask: Ask;
 }
 
 /**
@@ -34,9 +42,12 @@ interface InvestigationLayerProps {
 export function InvestigationLayer({
   state,
   data,
+  ask,
 }: InvestigationLayerProps): React.JSX.Element {
   const slider = useRef<HTMLDivElement>(null);
   const boardHeading = useRef<HTMLHeadingElement>(null);
+  const verdictHeading = useRef<HTMLHeadingElement>(null);
+  const coronerHeading = useRef<HTMLHeadingElement>(null);
 
   // After the cold open the Scrubber takes focus (3.3).
   useEffect(() => {
@@ -59,6 +70,10 @@ export function InvestigationLayer({
         <header className="gs-header">
           <h1>{copy.appTitle}</h1>
           <SimulatedLabel />
+          <SeanceSwitch
+            offline={state.seanceOffline}
+            endpoint={state.endpoint}
+          />
         </header>
         <main className="gs-main">
           <div className="gs-top">
@@ -122,10 +137,14 @@ export function InvestigationLayer({
           </div>
           <div className="gs-col gs-col-c">
             <PanelBoundary heading={copy.h.witnesses}>
-              <Panel heading={copy.h.witnesses} />
+              <Panel heading={copy.h.witnesses}>
+                <WitnessPanel selected={state.selectedWitness} ask={ask} />
+              </Panel>
             </PanelBoundary>
             <PanelBoundary heading={copy.h.testimony}>
-              <Panel heading={copy.h.testimony} />
+              <Panel heading={copy.h.testimony}>
+                <TestimonyView state={state} />
+              </Panel>
             </PanelBoundary>
             <PanelBoundary heading={copy.h.board}>
               <Panel heading={copy.h.board} headingRef={boardHeading}>
@@ -138,19 +157,32 @@ export function InvestigationLayer({
               </Panel>
             </PanelBoundary>
             <PanelBoundary heading={copy.h.accuse}>
-              <Panel heading={copy.h.accuse} />
+              <Panel heading={copy.h.accuse}>
+                <AccusationPanel
+                  selected={state.selectedHypothesis}
+                  pins={pins}
+                  resultSeq={state.current?.seq ?? null}
+                  verdictHeadingRef={verdictHeading}
+                />
+              </Panel>
             </PanelBoundary>
             <PanelBoundary heading={copy.h.verdict}>
               <Panel
                 heading={copy.h.verdict}
                 headingExtra={<SimulatedLabel />}
-              />
+                headingRef={verdictHeading}
+              >
+                <VerdictPanel state={state} pins={pins} />
+              </Panel>
             </PanelBoundary>
             <PanelBoundary heading={copy.h.coroner}>
               <Panel
                 heading={copy.h.coroner}
                 headingExtra={<SimulatedLabel />}
-              />
+                headingRef={coronerHeading}
+              >
+                <CoronerView state={state} headingRef={coronerHeading} />
+              </Panel>
             </PanelBoundary>
           </div>
         </main>

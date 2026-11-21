@@ -127,7 +127,15 @@ export const copy = {
     head: { time: 'Time', id: 'ID', entry: 'Entry', pin: 'Pin' },
   },
   /** Shape glyphs: alarm states are never colour alone. */
-  glyph: { alarm: '▲', status: '◆', on: '■', off: '□' },
+  glyph: {
+    alarm: '▲',
+    status: '◆',
+    on: '■',
+    off: '□',
+    cross: '✕',
+    check: '✓',
+    question: '?',
+  },
   latched: 'LATCHED · NOT ACKNOWLEDGED',
   bit: ['Run', 'Torque warning', 'Thermal trip', 'E-stop'] as readonly string[],
   on: 'ON',

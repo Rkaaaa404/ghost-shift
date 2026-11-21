@@ -1,17 +1,36 @@
 import { act, screen, within } from '@testing-library/react';
 import { useRef } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { check, narrate } from '../../engine';
 import { LiveRegions } from '../a11y/LiveRegions';
 import { Panel } from '../components/Panel';
 import { copy } from '../copy';
 import { hiddenPinCount, visiblePins } from '../state/selectors';
 import type { UiState } from '../state/state';
 import { caseDataFor, readyState } from '../test-support/arbitraries';
+import { createFakeFetch } from '../test-support/fake-fetch';
+import {
+  accuse,
+  openLayer,
+  pin,
+  scrubTo,
+  section,
+} from '../test-support/layer';
 import { renderWithReducer } from '../test-support/render';
 import { AlarmLog } from './AlarmLog';
 import { EvidenceBoard } from './EvidenceBoard';
 import { Scrubber } from './Scrubber';
 import { SignalChart } from './charts/SignalChart';
+
+// Spies around the real checker and narrator, to see exactly what the UI passes them.
+vi.mock('../../engine', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../engine')>();
+  return {
+    ...actual,
+    check: vi.fn(actual.check),
+    narrate: vi.fn(actual.narrate),
+  };
+});
 
 const data = caseDataFor();
 
@@ -174,5 +193,66 @@ describe('EvidenceBoard (13.1, 13.3 to 13.8)', () => {
     expect(boardItems()).toHaveLength(1);
     expect(boardItems()[0]?.textContent).toContain(later);
     expect(within(board()).queryByText(/pin\(s\) hidden/)).toBeNull();
+  });
+
+  it('accuses and asks with no hidden pin, then restores the pin when the cursor returns (11.12, 13.6, 13.11, 14.2)', async () => {
+    const later = 'EV-STS-015620-B1';
+    const f = createFakeFetch(
+      { kind: 'reply', status: 405, body: { error: 'Method not allowed' } },
+      { kind: 'reply', status: 500, body: { error: 'down' } },
+    );
+    const { user } = await openLayer({ offline: false, fetch: f });
+    await scrubTo(user, 380);
+    await pin(user, later);
+    await scrubTo(user, 370);
+    const accusePanel = section(copy.h.accuse);
+    expect(
+      within(accusePanel).getByText('Evidence attached: 0 pin(s)'),
+    ).toBeDefined();
+    expect(accusePanel.textContent).not.toContain(later);
+
+    vi.mocked(check).mockClear();
+    await accuse(user, 'Conveyor jammed');
+    const calls = vi.mocked(check).mock.calls;
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.[1]).toEqual({
+      hypothesis: 'H3-jam',
+      pins: [],
+      cursor: 370,
+    });
+    const stored = vi.mocked(check).mock.results[0]?.value as ReturnType<
+      typeof check
+    >;
+    expect(stored.ok && stored.value.pins).toEqual([]);
+
+    vi.mocked(narrate).mockClear();
+    await user.click(screen.getByRole('radio', { name: 'The Belt' }));
+    await user.click(screen.getByRole('button', { name: copy.intent.observe }));
+    await within(section(copy.h.testimony)).findByText(/The Belt at 01:56:10/);
+    const posted = f.calls.find((c) => c.method === 'POST');
+    expect(posted).toBeDefined();
+    const body = JSON.parse(posted?.body ?? '{}') as {
+      pins: string[];
+      accusation?: { pins: string[]; cursor: number };
+    };
+    expect(body.pins).toEqual([]);
+    expect(body.accusation).toEqual({
+      hypothesis: 'H3-jam',
+      pins: [],
+      cursor: 370,
+    });
+    expect(posted?.body).not.toContain(later);
+    const narrateCalls = vi.mocked(narrate).mock.calls;
+    expect(narrateCalls).toHaveLength(1);
+    expect(narrateCalls[0]?.[0].pins).toEqual([]);
+    expect(JSON.stringify(narrateCalls[0]?.[0])).not.toContain(later);
+    expect(document.body.outerHTML).not.toContain(later);
+
+    await scrubTo(user, 380);
+    expect(boardItems()).toHaveLength(1);
+    expect(boardItems()[0]?.textContent).toContain(later);
+    expect(
+      within(section(copy.h.accuse)).getByText('Evidence attached: 1 pin(s)'),
+    ).toBeDefined();
   });
 });

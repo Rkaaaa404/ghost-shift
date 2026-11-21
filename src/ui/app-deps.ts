@@ -4,6 +4,7 @@ import { WORKER_TIMEOUT_MS } from './constants';
 import { loadCase } from './data/load-case';
 import type { CaseData } from './data/load-case';
 import { createPlcWorker } from './data/plc-worker';
+import { createPreferenceStore } from './storage';
 
 /** Persists the Séance_Offline choice (12.2, 12.3). `read` is null when nothing valid is stored. */
 export interface PreferenceStore {
@@ -32,16 +33,6 @@ function afterPaint(): Promise<void> {
       }, 0);
     });
   });
-}
-
-function memoryPreferences(): PreferenceStore {
-  let value: boolean | null = null;
-  return {
-    read: () => value,
-    write: (v) => {
-      value = v;
-    },
-  };
 }
 
 /**
@@ -73,7 +64,6 @@ export function createBrowserDeps(): AppDeps {
       return memo;
     },
     fetch: globalThis.fetch.bind(globalThis),
-    // In memory until the preference store of task 9.1 replaces it.
-    preferences: memoryPreferences(),
+    preferences: createPreferenceStore(),
   };
 }
