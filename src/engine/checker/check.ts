@@ -1,4 +1,6 @@
 import type { EvidenceEntry, EvidenceId, EvidenceLedger } from '../../sim';
+import type { Claim } from '../narrator/schema';
+import { validateFlavor } from '../narrator/validator';
 import { err, ok } from '../result';
 import type { Result } from '../result';
 import {
@@ -22,6 +24,7 @@ import type {
   CoronerReport,
   CoronerStep,
   HypothesisId,
+  ReportOptions,
   RevealError,
 } from './types';
 
@@ -42,6 +45,7 @@ function inputError(
 export function check(
   ledger: EvidenceLedger,
   accusation: Accusation,
+  options?: ReportOptions,
 ): Result<CheckerResult, CheckerInputError> {
   const { cursor } = accusation;
   if (!Number.isInteger(cursor) || cursor < 0 || cursor > WINDOW_END_T) {
@@ -70,14 +74,16 @@ export function check(
   resolved.sort(compareEntries);
 
   const visible = ledger.visibleAt(cursor);
-  return ok(evaluate(hypothesis, visible, resolved, cursor));
+  return ok(evaluate(ledger, hypothesis, visible, resolved, cursor, options));
 }
 
 function evaluate(
+  ledger: EvidenceLedger,
   hypothesis: HypothesisId,
   visible: readonly EvidenceEntry[],
   pins: readonly EvidenceEntry[],
   cursor: number,
+  options?: ReportOptions,
 ): CheckerResult {
   const base = {
     hypothesis,
@@ -112,7 +118,13 @@ function evaluate(
   if (r.verdict !== 'supported') return result;
   return {
     ...result,
-    report: buildCoronerReport(visible, cursor, 'supported', r.satisfying),
+    report: buildCoronerReport(
+      ledger,
+      cursor,
+      'supported',
+      r.satisfying,
+      options,
+    ),
   };
 }
 
@@ -128,6 +140,7 @@ export function reveal(
   ledger: EvidenceLedger,
   prior: CheckerResult | null,
   cursor: number,
+  options?: ReportOptions,
 ): Result<CoronerReport, RevealError> {
   if (prior === null) {
     return err({
@@ -143,7 +156,7 @@ export function reveal(
       message: 'Cursor must be an integer from 0 to 900.',
     });
   }
-  return ok(buildCoronerReport(ledger.visibleAt(cursor), cursor, 'reveal'));
+  return ok(buildCoronerReport(ledger, cursor, 'reveal', undefined, options));
 }
 
 type Satisfying = Readonly<
@@ -152,11 +165,13 @@ type Satisfying = Readonly<
 
 /** Private: only `check()` (supported path) and `reveal()` call this. */
 function buildCoronerReport(
-  visible: readonly EvidenceEntry[],
+  ledger: EvidenceLedger,
   cursor: number,
   path: 'supported' | 'reveal',
   pinned?: Satisfying,
+  options?: ReportOptions,
 ): CoronerReport {
+  const visible = ledger.visibleAt(cursor);
   const pick = (...entries: (EvidenceEntry | undefined)[]): EvidenceEntry[] =>
     entries.filter((e): e is EvidenceEntry => e !== undefined);
   const firstAlarm = (text: string): EvidenceEntry | undefined =>
@@ -241,17 +256,25 @@ function buildCoronerReport(
   for (const row of rows) {
     const evidenceIds = sortedIds(row.entries);
     if (evidenceIds.length === 0) continue;
-    const step: CoronerStep = {
+    let step: CoronerStep = {
       n: row.n,
       id: row.id,
       label: row.label,
       evidenceIds,
     };
     if (path === 'supported' && row.pinned !== undefined) {
-      steps.push({ ...step, pinnedIds: sortedIds(row.pinned) });
-    } else {
-      steps.push(step);
+      step = { ...step, pinnedIds: sortedIds(row.pinned) };
     }
+    const candidate = options?.flavor?.[row.id];
+    if (candidate !== undefined) {
+      const v = validateFlavor(candidate, step, {
+        ledger,
+        cursor,
+        supportedState: path === 'supported',
+      });
+      if (v.ok) step = { ...step, flavor: v.response.claims[0] as Claim };
+    }
+    steps.push(step);
   }
   return { path, cursor, steps };
 }

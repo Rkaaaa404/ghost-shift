@@ -179,3 +179,71 @@ describe('export scan', () => {
     expect([...(byFile[0]?.[1] ?? [])].sort()).toEqual(['check', 'reveal']);
   });
 });
+
+describe('coroner flavor hook', () => {
+  const prior = checked('H1-motor-thermal', [], 900);
+  const baseline = revealed(prior, 900);
+  const flavorFor = (text: string, ids: string[]) => ({
+    'belt-slows': { text, evidence_ids: ids },
+  });
+  const withFlavor = (
+    flavor: Parameters<typeof reveal>[3] extends infer O
+      ? O extends { flavor?: infer F }
+        ? F
+        : never
+      : never,
+  ): CoronerReport => {
+    const r = reveal(ledger, prior, 900, { flavor });
+    if (!r.ok) throw new Error(JSON.stringify(r.error));
+    return r.value;
+  };
+  const stripFlavor = (report: CoronerReport): CoronerReport => ({
+    ...report,
+    steps: report.steps.map((s) => {
+      const copy = { ...s };
+      delete copy.flavor;
+      return copy;
+    }),
+  });
+
+  it('attaches a valid flavor sentence', () => {
+    const report = withFlavor(
+      flavorFor('At 01:56:11 I read 1101 rpm.', ['EV-SPD-015611']),
+    );
+    const step = report.steps.find((s) => s.id === 'belt-slows');
+    expect(step?.flavor?.evidence_ids).toEqual(['EV-SPD-015611']);
+    expect(stripFlavor(report)).toEqual(baseline);
+  });
+
+  it.each([
+    [
+      'an ID outside the step',
+      'At 01:56:10 I read 1197 rpm.',
+      ['EV-SPD-015610'],
+    ],
+    [
+      'a causal sentence on the reveal path',
+      'The belt slowed because of it.',
+      ['EV-SPD-015611'],
+    ],
+    ['no citation', 'At 01:56:11 I read 1101 rpm.', []],
+  ])('drops flavor with %s', (_name, text, ids) => {
+    const report = withFlavor(flavorFor(text, ids));
+    expect(report.steps.every((s) => s.flavor === undefined)).toBe(true);
+    expect(report).toEqual(baseline);
+  });
+
+  it('accepts the causal sentence on the supported path', () => {
+    const pins = ['EV-SPD-015610', 'EV-SPD-015611', 'EV-STS-015620-B1'];
+    const r = check(
+      ledger,
+      { hypothesis: 'H3-jam', pins, cursor: 403 },
+      {
+        flavor: flavorFor('The belt slowed because of it.', ['EV-SPD-015611']),
+      },
+    );
+    if (!r.ok) throw new Error('check failed');
+    const step = r.value.report?.steps.find((s) => s.id === 'belt-slows');
+    expect(step?.flavor?.text).toBe('The belt slowed because of it.');
+  });
+});

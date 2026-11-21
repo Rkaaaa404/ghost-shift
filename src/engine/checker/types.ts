@@ -1,4 +1,5 @@
 import type { EvidenceId } from '../../sim';
+import type { Claim } from '../narrator/schema';
 
 export type HypothesisId = 'H1-motor-thermal' | 'H2-bearing' | 'H3-jam';
 
@@ -65,6 +66,8 @@ export interface CoronerStep {
   evidenceIds: readonly EvidenceId[];
   /** Supported path, steps 2-4 only. */
   pinnedIds?: readonly EvidenceId[];
+  /** Present only if validateFlavor accepted it. */
+  flavor?: Claim;
 }
 
 export interface CoronerReport {
@@ -77,4 +80,9 @@ export interface RevealError {
   kind: 'reveal-error';
   code: 'NO_PRIOR_RESULT' | 'BAD_CURSOR';
   message: string;
+}
+
+/** Optional flavor sentences per step; each is validated and dropped silently if rejected. */
+export interface ReportOptions {
+  flavor?: Partial<Record<CoronerStepId, Claim>>;
 }
