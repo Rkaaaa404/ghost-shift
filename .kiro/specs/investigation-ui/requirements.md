@@ -4,7 +4,7 @@
 
 The investigation UI is the 2D investigation layer of Ghost Shift: the CRT-terminal panels where the player scrubs the replay, reads the charts, the Modbus wire tap, the alarm log and the notes, questions witnesses, pins evidence, accuses a root cause, and reads the verdict and the coroner's report. It is the critical path to a submission on **Dec 4, 2026**: this spec must make Case 1 playable end to end in the browser with the LLM off.
 
-Every requirement is marked **Must** or **Should**. Must requirements contain only what a complete, rule-abiding Case 1 solve needs. Nice-to-haves are grouped in the Should requirements at the end (Requirements 23–26) and can be cut without breaking a Must.
+Every requirement is marked **Must** or **Should**. Must requirements contain only what a complete, rule-abiding Case 1 solve needs. Nice-to-haves are grouped in the Should requirements at the end (Requirements 23–27) and can be cut without breaking a Must.
 
 Ground truth for this spec: `product.md` (product rules, Art direction 2D layer, Scope priority), `tech.md`, `structure.md`, `register-map.md`, `grounding.md`, and `#case-1`.
 
@@ -23,7 +23,7 @@ The lists below describe the API as it stands after this prerequisite.
 - **From `src/sim` outside the barrel:** the worker entry `src/sim/plc/plc.worker.ts`, which speaks the `load` and `fc03` messages of `src/sim/plc/worker-protocol.ts` (its types come from the barrel after the prerequisite task).
 - **From `src/engine/index.ts`** (investigation-engine, complete): `check`, `reveal`, `HYPOTHESIS_IDS`, `BAD_PINS_MESSAGE`, `narrate`, `validateResponse`, `parseTestimonyCache`, and the types `Accusation`, `CheckerResult`, `CheckerInputError`, `CoronerReport`, `CoronerStep`, `MissingEvidenceItem`, `H3Condition`, `HypothesisId`, `Verdict`, `Narration`, `NarrationSource`, `NarrateRequest`, `Question`, `QuestionIntent`, `VerdictContext`, `NarratorResponse`, `Claim`, `TestimonyCache`, `ValidationContext`. After the prerequisite task it also exports `CASE_1_ENGINE` (required by `narrate()`'s `config`), `WITNESSES`, `WITNESS_NAMES`, `SIGNALS_BY_WITNESS`, `QUESTION_INTENTS`, `formatValue`, `wallClock` and `effectiveVerdict`.
 - **From `src/data/cases/case-1/`:** `CASE_1_BANDS` and `CASE_1_DEFAULT_SEED` (`scenario.ts`), and `testimony-cache.json` (540 entries, about 291 KB).
-- **`/api/narrate`** (`api/_lib/request.ts`, `api/_lib/handler.ts`): `POST` with a JSON body of exactly `{ caseId: 'case-1', witness, cursor, pins, question, accusation? }`, where `cursor` is an integer in [0, 900], `pins` holds at most 64 strings matching `^EV-[A-Z0-9-]{1,24}$`, `question` is `{ intent }` or `{ text }`, `accusation` is `{ hypothesis, pins, cursor }`, and the body is at most 4096 bytes. A `200` reply is a Narration body: `{ kind: 'silent', witness, cursor }` or `{ kind: 'testimony', witness, cursor, claims, unsupported, source }`. Rejections are `400`, `405` or `413` with `{ error }`. A `GET` returns `405` without running the narrator.
+- **`/api/narrate`** (`api/_lib/request.ts`, `api/_lib/handler.ts`): `POST` with a JSON body of exactly `{ caseId: 'case-1', witness, cursor, pins, question, accusation? }`, where `cursor` is an integer in [0, 900], `pins` holds at most 64 strings matching `^EV-[A-Z0-9-]{1,24}$`, `question` is `{ intent }` or `{ text }`, `accusation` is `{ hypothesis, pins, cursor }`, and the body is at most 4096 bytes. A `200` reply is a Narration body: `{ kind: 'silent', witness, cursor }` or `{ kind: 'testimony', witness, cursor, claims, unsupported, source }`. Rejections are `400`, `405` or `413` with `{ error }`. `api/narrate.ts` exports `GET`, which routes to the handler and returns a JSON `405` without building the ledger or calling the model (already implemented and tested in `api/narrate.test.ts`). The endpoint probe of Requirement 11.3 relies on this export.
 
 Facts from the incident-sim and engine specs that the examples below rely on (default seed): `EV-NOTE-1` at t=−129000, `EV-NOTE-2` at t=340, `EV-SPD-015610` (t=370, 1197 rpm, in band), first SPD sample below band `EV-SPD-015611` (t=371), `EV-STS-015620-B1` and `EV-ALM-1` at t=380, first CUR sample above band `EV-CUR-015621` (t=381), first TMP sample above band at t=403, `EV-STS-020005-B0/B2/B3`, `EV-ALM-2` and `EV-ALM-3` at t=605, `EV-NOTE-3` at t=660. The ledger holds 5475 entries.
 
@@ -45,7 +45,7 @@ The 3D PSX scene (spec `investigation-scene`); audio beyond the optional Require
 ## Decisions made (override if you disagree)
 
 1. **Later-cursor artifacts are hidden, not deleted.** Testimony, a verdict and a coroner's report each carry the cursor they were produced at. While the cursor is earlier, they are not rendered, and a neutral placeholder says so. Scrubbing forward again shows them. This mirrors the engine's `effectiveVerdict` rule.
-2. **Pins that become future are removed** (not set aside), as the brief asks. The notice names how many were removed but never their IDs, times or summaries, because those would be future knowledge.
+2. **Pins that become future are hidden, not removed.** The Pin_Set keeps every pinned ID. The Visible_Pins (pinned IDs with t ≤ Cursor) are the only pins the Evidence_Board, the Pin_Controls, the accusation and the narration requests use. While hidden pins exist, the board shows how many, never their IDs, times or summaries, because those would be future knowledge. Scrubbing forward shows them again.
 3. **No forward event jumps.** "Previous event" and the event list cover only events with 0 ≤ t ≤ cursor. A "next event" control would reveal that something happens later.
 4. **Reveal uses the current cursor.** `reveal(ledger, prior, cursor)` omits evidence after the cursor (engine Decision 2), so a Reveal at 380 shows a shorter chain than a Reveal at 900.
 5. **The ledger is built in the PLC worker by default**, with a main-thread fallback.
@@ -53,7 +53,7 @@ The 3D PSX scene (spec `investigation-scene`); audio beyond the optional Require
 
 Rulings on the decisions raised during drafting (the requirements are written against them; the criteria each affects are named):
 
-- **D1 · Initial cursor after the cold open: 660** (02:01:00, when the case file opens and `EV-NOTE-3` is written). The investigator arrives after the stop and scrubs back, so the cold open's "Line 3 stopped 02:00:05" is evidence visible at the cursor, and accusing H1 first gives the demo-critical contradicted verdict at once. Affects 3.1, 3.3, 3.6, 4.1, 14.12 and 22.3.
+- **D1 · Initial cursor after the cold open: 660** (02:01:00, when the case file opens and `EV-NOTE-3` is written). The investigator arrives after the stop and scrubs back, so the cold open's "Line 3 stopped 02:00:05" (t=605) is already in the past at the Initial_Cursor and is a Static_Text constant, not Ledger evidence (3.6, 3.8), and accusing H1 first gives the demo-critical contradicted verdict at once. Affects 3.1, 3.3, 3.6, 3.8, 4.1, 14.12 and 22.3.
 - **D2 · Missing barrel exports: added by the owning specs.** The listed sim and engine exports are added to `src/sim/index.ts` and `src/engine/index.ts` as an export-only change, owned by `incident-sim` and `investigation-engine` respectively, recorded as a prerequisite task in the Consumed API section. It changes no behaviour. `src/ui` does not deep-import these modules. Affects 19.1.
 - **D3 · Scene view-model type lives in `src/ui/scene-model.ts`.** `SceneViewModel` and `SceneProps` are defined there. `structure.md` now lets `src/scene` `import type` from that one file and from nothing else in `src/ui`, and never from `src/engine`. Affects Requirement 16 and 19.2.
 - **D4 · Root config ownership: `investigation-ui`.** This spec owns the UI-specific blocks of `eslint.config.js` and `vite.config.ts` and adds UI cases to `scripts/lint-rules.test.ts`. `structure.md`'s Spec ownership table now says so. Affects Requirement 19.
@@ -72,7 +72,7 @@ Rulings on the decisions raised during drafting (the requirements are written ag
 - **Visible_Evidence**: `ledger.visibleAt(Cursor)`. Entries with t < 0 are always visible.
 - **Future_Entry**: A ledger entry or wire-tap record with t > Cursor.
 - **Truncated_Ledger(c)**: `ledgerFromEntries(ledger.visibleAt(c), ledger.wireTapAt(c))`.
-- **Static_Text**: Fixed UI strings and constants that do not depend on the Ledger: labels, help text, hypothesis labels, witness names, `CASE_1_BANDS`, fixed chart axis ranges, and the window bounds 01:50:00 and 02:05:00.
+- **Static_Text**: Fixed UI strings and constants that do not depend on the Ledger: labels, help text, hypothesis labels, witness names, `CASE_1_BANDS`, fixed chart axis ranges, the window bounds 01:50:00 and 02:05:00, and the Cold_Open line "Line 3 stopped 02:00:05" and case title "The 2:00 AM Line Stop". The Cold_Open constants appear only on the Cold_Open, never in the Investigation_Layer.
 - **Investigation_Layer**: The 2D panels shown after the cold open.
 - **Cold_Open**: The opening screen before the Investigation_Layer.
 - **Scrubber**: The control that sets the Cursor.
@@ -95,8 +95,10 @@ Rulings on the decisions raised during drafting (the requirements are written ag
 - **Seance_Offline**: The player preference "Séance offline" (on = never call the Live_Endpoint).
 - **Endpoint_Available**: The session flag set by the probe (11.3) and cleared by repeated failures (11.9).
 - **Effective_Offline**: True when Seance_Offline is on or Endpoint_Available is false.
-- **Pin_Set**: The set of pinned evidence IDs. At most 64.
-- **Evidence_Board**: The panel listing the Pin_Set.
+- **Pin_Set**: The set of every pinned evidence ID, including IDs whose entry is later than the Cursor. At most 64. It changes only by a pin or unpin action (or "Clear all pins", 24.5), never by a Cursor change.
+- **Visible_Pins**: The IDs in the Pin_Set whose entry has t ≤ Cursor. A Pin_Set ID absent from Visible_Evidence is not in Visible_Pins.
+- **Hidden_Pin**: A Pin_Set ID that is not in Visible_Pins.
+- **Evidence_Board**: The panel listing the Visible_Pins and the hidden-pin notice.
 - **Pin_Control**: A toggle button that pins or unpins one entry.
 - **Evidence_Detail**: A small dialog for one evidence ID: Wall_Clock_Label, witness name, register and raw value where present, summary, and its Pin_Control.
 - **Accusation**: `{ hypothesis, pins, cursor }` passed to `check()`.
@@ -121,10 +123,9 @@ Rulings on the decisions raised during drafting (the requirements are written ag
 
 1. THE UI SHALL render one application from `src/main.tsx` into `#root`, with these regions, each with a heading and a landmark or region role: Scrubber, Signal_Charts and Trend_Charts, Wire_Tap_Panel, Alarm_Log and Status_Panel, Notes_Panel, Witness_Panel and Testimony_View, Evidence_Board, and Verdict_Panel with the accusation controls.
 2. THE UI SHALL show the text "Simulated incident" on the Cold_Open, the loading screen, the Investigation_Layer, the Verdict_Panel and the Coroner_View, as visible text that needs no interaction and is part of the accessible text, not conveyed by colour or icon alone.
-3. THE UI SHALL provide an "About" control in the shell that opens a short notice stating that Ghost Shift is a training and incident-review game using simulated data, and is not industrial control, safety, or diagnostic software.
-4. THE UI SHALL make no network request except same-origin static assets and the Live_Endpoint calls defined in Requirements 11 and 12. It SHALL load no third-party fonts, scripts, analytics or CDN resources.
-5. `index.html` SHALL declare `lang="en"`, the title "Ghost Shift", a viewport meta tag, and a `<noscript>` message.
-6. IF rendering a panel throws, THEN THE UI SHALL show a plain error message in that panel and keep the other panels usable.
+3. THE UI SHALL make no network request except same-origin static assets and the Live_Endpoint calls defined in Requirements 11 and 12. It SHALL load no third-party fonts, scripts, analytics or CDN resources.
+4. `index.html` SHALL declare `lang="en"`, the title "Ghost Shift", a viewport meta tag, and a `<noscript>` message.
+5. IF rendering a panel throws, THEN THE UI SHALL show a plain error message in that panel and keep the other panels usable.
 
 ### Requirement 2: Loading the precomputed case
 
@@ -157,8 +158,9 @@ Rulings on the decisions raised during drafting (the requirements are written ag
 3. WHEN the Cold_Open is dismissed and the Ledger is ready, THE UI SHALL show the Investigation_Layer with Cursor = Initial_Cursor and move focus to the Scrubber.
 4. WHEN the Cold_Open is dismissed while the Ledger is still loading, THE UI SHALL show the loading state, then the Investigation_Layer as in criterion 3.
 5. WHILE Reduced_Motion, THE Cold_Open SHALL show no animation; the alarm indicator SHALL be static.
-6. THE Cold_Open SHALL show only times of evidence with t ≤ Initial_Cursor.
+6. THE Cold_Open line "Line 3 stopped 02:00:05" and the case title SHALL be Static_Text constants, not derived from the Ledger, shown only on the Cold_Open. THE Cold_Open SHALL show no Ledger-derived value and no time other than 02:00:05.
 7. THE Cold_Open SHALL never flash more than three times in any one-second period.
+8. THE Cold_Open SHALL appear only with the Initial_Cursor of 660, which is ≥ 605 (t of 02:00:05), so the stop time it shows is never later than the Cursor. THE truncation-equivalence property (20.3) SHALL apply to the Investigation_Layer only and SHALL not cover the Cold_Open.
 
 ### Requirement 4: Shared scrub cursor
 
@@ -252,7 +254,7 @@ Rulings on the decisions raised during drafting (the requirements are written ag
 1. THE Witness_Panel SHALL list the seven witnesses in `WITNESSES` order with their `WITNESS_NAMES` and a short source description (register address for sensors, "shift note" for humans), as a keyboard-operable single-selection group.
 2. THE Witness_Panel SHALL show one Intent_Button per entry of `QUESTION_INTENTS` except `other`, each with a plain player-facing label in Static_Text.
 3. THE Witness_Panel SHALL provide an optional free-text question field limited to 200 characters, with a visible character count. Submitting SHALL be disabled while the trimmed text is empty.
-4. WHEN the player activates an Intent_Button or submits free text, THE UI SHALL send one Question to the Narration_Router for the selected witness at the current Cursor with the current Pin_Set and the Effective_Verdict, and SHALL show a pending status as text.
+4. WHEN the player activates an Intent_Button or submits free text, THE UI SHALL send one Question to the Narration_Router for the selected witness at the current Cursor with the Visible_Pins and the Effective_Verdict, and SHALL show a pending status as text.
 5. WHILE a Question is pending, THE UI SHALL keep every other control usable. WHEN a newer Question is sent, THE UI SHALL discard the reply to any older Question.
 6. WHEN the Narration is `silent`, THE Testimony_View SHALL show "<witness name> has nothing to say at <Wall_Clock_Label>."
 7. WHEN the Narration is `testimony`, THE Testimony_View SHALL show each claim's text followed by its evidence IDs as buttons; WHEN the player activates an ID, THE UI SHALL open its Evidence_Detail.
@@ -283,9 +285,9 @@ Rulings on the decisions raised during drafting (the requirements are written ag
 
 #### Acceptance Criteria
 
-1. WHILE Effective_Offline, THE Narration_Router SHALL answer every Question with Local_Narrate and SHALL make no request to `/api/narrate`.
-2. WHILE not Effective_Offline, THE Narration_Router SHALL `POST /api/narrate` with `Content-Type: application/json` and a body containing exactly `caseId: 'case-1'`, `witness`, `cursor`, `pins` (the Pin_Set sorted by t then ID), `question`, and `accusation` (`{ hypothesis, pins, cursor }` of the Current_Result) only when an Effective_Verdict exists.
-3. THE Narration_Router SHALL probe the Live_Endpoint once at startup with `GET /api/narrate` and a timeout of at most 3 s, and SHALL set Endpoint_Available to true only for a `405` reply with a JSON content type (D7). Until the probe completes, Endpoint_Available SHALL be false.
+1. WHILE Effective_Offline, THE Narration_Router SHALL answer every Question with Local_Narrate, passing the Visible_Pins as `pins`, and SHALL make no request to `/api/narrate`.
+2. WHILE not Effective_Offline, THE Narration_Router SHALL `POST /api/narrate` with `Content-Type: application/json` and a body containing exactly `caseId: 'case-1'`, `witness`, `cursor`, `pins` (the Visible_Pins sorted by t then ID), `question`, and `accusation` (`{ hypothesis, pins, cursor }` of the Current_Result) only when an Effective_Verdict exists.
+3. THE Narration_Router SHALL probe the Live_Endpoint once at startup with `GET /api/narrate` and a timeout of at most 3 s, relying on `api/narrate.ts` exporting `GET` (Consumed API), and SHALL set Endpoint_Available to true only for a `405` reply with a JSON content type (D7). Until the probe completes, Endpoint_Available SHALL be false.
 4. WHEN the Live_Endpoint replies `200`, THE Narration_Router SHALL accept the reply only if all hold: it is JSON; `kind` is `testimony` or `silent`; `witness` and `cursor` equal the request's; for `testimony`, `source` is `live`, `cache` or `template` and `validateResponse({ claims, unsupported }, ctx)` succeeds with `ctx = { ledger, cursor, witness, pins: new Set(pins), supportedState }`, where `supportedState` is true only when the Effective_Verdict is `supported`; for `silent`, the witness has no own entry in Visible_Evidence.
 5. IF the request fails for any reason (network error, timeout, non-`200` status, unparseable body, or a reply rejected by criterion 4), THEN THE Narration_Router SHALL answer the Question with Local_Narrate and SHALL show no error to the player.
 6. THE Narration_Router SHALL abort a Live_Endpoint request after a client timeout set in the design, no longer than 10 s.
@@ -294,7 +296,7 @@ Rulings on the decisions raised during drafting (the requirements are written ag
 9. WHEN two consecutive Live_Endpoint requests fail, THE Narration_Router SHALL set Endpoint_Available to false for the rest of the session.
 10. FOR ALL Live_Endpoint replies (arbitrary status, headers and bodies from a fake `fetch`), the displayed Narration SHALL be either a reply accepted by criterion 4 or exactly the Local_Narrate result for the same request (fallback property).
 11. FOR ALL reachable UI states, the body built by criterion 2 SHALL be accepted by `parseNarrateBody` (request-shape property; the design chooses a test location the lint rules allow).
-12. FOR ALL Questions, the request SHALL carry no pin with t > Cursor and no accusation with Accusation_Cursor > Cursor.
+12. FOR ALL Questions, the request `pins` SHALL equal the Visible_Pins, so the request carries no pin with t > Cursor, and it SHALL carry no accusation with Accusation_Cursor > Cursor. The Local_Narrate call SHALL receive the same pins.
 13. WHEN the app runs under `npm run dev`, which serves no `/api` route of its own, THE probe of criterion 3 SHALL fail, Endpoint_Available SHALL stay false, and the full case SHALL run offline through Local_Narrate with no error shown. THE `design.md` SHALL state how to exercise the Live_Endpoint locally, for example a small dev-only Vite middleware (`configureServer`, serve mode only) that forwards `/api/narrate` to `handleNarrate`. Such a middleware SHALL read `GEMINI_API_KEY` and `GEMINI_MODEL` only from the server-side environment, SHALL never expose either value to the client bundle (no `VITE_` prefix, no `define`, no `import.meta.env`, no response or log output), SHALL live in `vite.config.ts` or a file imported only from it, and SHALL not be part of `npm run build`. `npm run build`, including `check-bundle`, SHALL still pass with the middleware present.
 
 ### Requirement 12: Séance offline toggle
@@ -320,14 +322,17 @@ Rulings on the decisions raised during drafting (the requirements are written ag
 
 #### Acceptance Criteria
 
-1. THE UI SHALL offer a Pin_Control for every pinnable entry it shows (Readouts, Alarm_Log rows, the Status_Panel sample, notes, Evidence_Detail). Each Pin_Control SHALL be a button with `aria-pressed` and an accessible name of the form "Pin EV-SPD-015610" or "Unpin EV-SPD-015610".
+1. THE UI SHALL offer a Pin_Control for every pinnable entry it shows (Readouts, Alarm_Log rows, the Status_Panel sample, notes, Evidence_Detail). Each Pin_Control SHALL be a button with `aria-pressed` (true only for an ID in Visible_Pins) and an accessible name of the form "Pin EV-SPD-015610" or "Unpin EV-SPD-015610".
 2. THE UI SHALL add an ID to the Pin_Set only if the ID exists in the Ledger and its t ≤ Cursor; any other pin attempt SHALL leave the Pin_Set unchanged.
-3. THE Evidence_Board SHALL list the Pin_Set sorted by t, then ID, each item with its Wall_Clock_Label, witness name, summary and an Unpin button.
+3. THE Evidence_Board SHALL list the Visible_Pins sorted by t, then ID, each item with its Wall_Clock_Label, witness name, summary and an Unpin button.
 4. WHEN a focused Evidence_Board item receives Delete or Backspace, THE UI SHALL unpin it and move focus to the next item, or to the board heading if none remain.
-5. WHILE the Pin_Set holds 64 IDs, THE UI SHALL disable pinning and show "Board full (64)".
-6. WHEN the Cursor moves to c and the Pin_Set holds IDs with t > c, THE UI SHALL remove them in the same update and announce in the Live_Region "<n> pinned item(s) removed: they are later than <Wall_Clock_Label of c>." The notice SHALL contain no evidence ID, summary or time of a removed entry.
-7. FOR ALL sequences of pin, unpin and Cursor actions, after every action the Pin_Set SHALL be a duplicate-free subset of the IDs with t ≤ Cursor (pin-visibility property).
-8. FOR ALL such sequences, every removal notice SHALL contain no evidence ID and no Wall_Clock_Label later than the Cursor (removal-notice property).
+5. WHILE the Pin_Set holds 64 IDs, counting Hidden_Pins, THE UI SHALL disable pinning and show "Board full (64)".
+6. WHEN the Cursor moves to c and the Pin_Set holds IDs with t > c, THE UI SHALL keep them in the Pin_Set, leave them out of Visible_Pins in the same update, and show on the Evidence_Board "<n> pin(s) hidden: later than <Wall_Clock_Label of c>" with n the number of Hidden_Pins. WHEN n changes to a non-zero value, THE UI SHALL announce the same text in the Live_Region.
+7. THE hidden-pin notice, and every other part of the DOM, SHALL contain no ID, summary, time or accessible name of a Hidden_Pin's entry. THE UI SHALL offer no control that unpins or opens a Hidden_Pin while it is hidden.
+8. WHEN the Cursor moves so that Hidden_Pins have t ≤ Cursor, THE UI SHALL include them in Visible_Pins again in the same update, list them on the Evidence_Board and update or remove the notice.
+9. FOR ALL sequences of pin, unpin and Cursor actions, after every action the Visible_Pins SHALL be a duplicate-free subset of the IDs with t ≤ Cursor, and a Cursor action alone SHALL leave the Pin_Set unchanged (pin-visibility property).
+10. FOR ALL such sequences, the rendered Evidence_Board and Live_Region SHALL contain the ID of no Hidden_Pin, and the hidden-pin notice SHALL contain no evidence ID and no Wall_Clock_Label other than the Cursor's (hidden-pin privacy property).
+11. FOR ALL such sequences, WHEN the Cursor moves earlier and then moves forward again to the same value with no pin or unpin action in between, the Visible_Pins SHALL equal the Visible_Pins before the first move (hide-and-restore property).
 
 ### Requirement 14: Accusation and verdict
 
@@ -337,10 +342,10 @@ Rulings on the decisions raised during drafting (the requirements are written ag
 
 #### Acceptance Criteria
 
-1. THE accusation controls SHALL offer the three hypotheses of `HYPOTHESIS_IDS` as a single-selection group with the labels of D8 in fixed order, the current Pin_Set as the evidence to attach, and an "Accuse" button. No control or text SHALL indicate which hypothesis is true.
-2. WHEN the player activates "Accuse", THE UI SHALL call `check(ledger, { hypothesis, pins: Pin_Set, cursor: Cursor })` in the browser and SHALL make the result the Current_Result. The UI SHALL accept an accusation with any number of pins, including none, and SHALL show no warning that steers the choice.
+1. THE accusation controls SHALL offer the three hypotheses of `HYPOTHESIS_IDS` as a single-selection group with the labels of D8 in fixed order, the current Visible_Pins as the evidence to attach, and an "Accuse" button. No control or text SHALL indicate which hypothesis is true.
+2. WHEN the player activates "Accuse", THE UI SHALL call `check(ledger, { hypothesis, pins: Visible_Pins, cursor: Cursor })` in the browser and SHALL make the result the Current_Result. The UI SHALL accept an accusation with any number of pins, including none, and SHALL show no warning that steers the choice.
 3. THE Verdict_Panel SHALL show the verdict as text ("SUPPORTED", "CONTRADICTED" or "INSUFFICIENT") with a distinct icon shape, the accused hypothesis label, and the Accusation_Cursor's Wall_Clock_Label.
-4. WHEN the verdict is `contradicted`, THE Verdict_Panel SHALL list every ID in `contradictingIds` with its Wall_Clock_Label and summary, mark each as "pinned" or "not pinned", and make each ID open its Evidence_Detail.
+4. WHEN the verdict is `contradicted`, THE Verdict_Panel SHALL list every ID in `contradictingIds` with its Wall_Clock_Label and summary, mark each as "pinned" (in Visible_Pins) or "not pinned", and make each ID open its Evidence_Detail.
 5. THE Verdict_Panel SHALL use fixed Static_Text per (hypothesis, verdict) that restates only the checker rule that fired (for H1: "This evidence changed before the winding temperature rose."), SHALL never name another hypothesis as the cause, and SHALL show no coroner's report content on a `contradicted` or `insufficient` verdict.
 6. WHEN the verdict is `insufficient` for `H3-jam`, THE Verdict_Panel SHALL show one hint per `missingEvidence` item in the order a, b, c, each a fixed Static_Text that describes the kind of evidence needed without times or IDs: (a) a belt-speed reading below its normal band; (b) a drive-current reading above its normal band, or the torque-warning bit; (c) a belt-speed reading still inside its normal band, from before it slowed. Each hint SHALL render its `candidateIds` only after the player activates that hint's "Show me" control (D6), and SHALL say "None visible yet" when `candidateIds` is empty.
 7. WHEN the verdict is `insufficient` for `H1-motor-thermal` or `H2-bearing`, THE Verdict_Panel SHALL show "Not enough visible evidence at <Wall_Clock_Label> to rule on this accusation."
@@ -411,7 +416,7 @@ Rulings on the decisions raised during drafting (the requirements are written ag
 
 1. Every function needed to solve Case 1 (dismiss the Cold_Open, scrub, select a witness, ask, open evidence, pin, unpin, choose a hypothesis, accuse, Reveal, toggle the séance) SHALL be operable by keyboard alone, in a logical tab order, with a visible focus indicator and no keyboard trap except inside an open dialog that Escape closes.
 2. Single-key shortcuts (such as `[`) SHALL work only while the Scrubber has focus.
-3. THE UI SHALL announce new testimony, silent replies and pin-removal notices through a polite Live_Region, and verdicts through a Live_Region, without announcing the same text twice and without announcing every Cursor change.
+3. THE UI SHALL announce new testimony, silent replies and hidden-pin notices through a polite Live_Region, and verdicts through a Live_Region, without announcing the same text twice and without announcing every Cursor change.
 4. WHEN the player accuses, focus SHALL move to the Verdict_Panel heading; WHEN Reveal is activated, focus SHALL move to the Coroner_View heading; WHEN a Question is sent, focus SHALL stay on the control used.
 5. THE UI SHALL never convey alarm state, band status, verdict, pin state or the "UNSUPPORTED" stamp by colour alone.
 6. Interactive targets SHALL be at least 24×24 CSS pixels (WCAG 2.2, 2.5.8).
@@ -441,8 +446,10 @@ Rulings on the decisions raised during drafting (the requirements are written ag
 
 1. WHILE the Cursor is c, THE UI SHALL render nothing derived from an entry or wire-tap record with t > c: no text, attribute, accessible name or description, title, SVG coordinate, or `data-*` value.
 2. Every panel SHALL derive its Ledger data from `ledger.visibleAt(c)` and `ledger.wireTapAt(c)` only; the only other inputs SHALL be Static_Text, player actions, and Narrations, verdicts and reports, each shown only while c ≥ its own cursor.
-3. FOR ALL Cursors c (generated, plus the boundaries 339, 340, 369, 370, 371, 379, 380, 381, 402, 403, 604, 605, 659, 660, 900) and all UI states reachable at c by pins, witness selection and questions asked at c, the Investigation_Layer DOM rendered with the Ledger SHALL equal the DOM rendered with Truncated_Ledger(c) (truncation-equivalence property).
-4. FOR ALL generated action sequences (scrub, pin, unpin, ask, accuse, Reveal) and every resulting Cursor c, the DOM SHALL contain no evidence ID of an entry with t > c, and no Future-only token, where a Future-only token is a `formatValue` string or Wall_Clock_Label of an entry with t > c that appears neither in any visible entry nor in Static_Text (DOM no-future property, failing seed printed).
+3. FOR ALL Cursors c (generated, plus the boundaries 339, 340, 369, 370, 371, 379, 380, 381, 402, 403, 604, 605, 659, 660, 900) and all UI states reachable at c by pins (including a Pin_Set that holds Hidden_Pins), witness selection and questions asked at c, the Investigation_Layer DOM rendered with the Ledger SHALL equal the DOM rendered with Truncated_Ledger(c) (truncation-equivalence property). Because each case renders the full DOM, the generated cursors SHALL run with `numRuns` of at most 15, and each listed boundary cursor SHALL run once as an explicit example in addition.
+4. FOR ALL generated action sequences (scrub, pin, unpin, ask, accuse, Reveal) and every resulting Cursor c, the DOM SHALL contain no evidence ID of an entry with t > c, and no Future-only token, where a Future-only token is a `formatValue` string or Wall_Clock_Label of an entry with t > c that appears neither in any visible entry nor in Static_Text (DOM no-future property, failing seed printed). It SHALL run with `numRuns` of at most 15.
+5. THE properties of criteria 3 and 4 SHALL live in their own `*.pbt.test.tsx` file that holds no other test. THE file SHALL build the Ledger once per file, not once per run, and `design.md` SHALL set a per-test timeout for them.
+6. THE per-component no-future properties SHALL be the primary guard and SHALL run at the project's normal `numRuns`, not the reduced cap of criterion 3. They are 5.10 (Signal_Charts), 16.5 (scene view model) and one property each for the Wire_Tap_Panel, the Alarm_Log with the Status_Panel, the Notes_Panel, the Evidence_Board with its hidden-pin notice, the Verdict_Panel and the Coroner_View. Each renders that component alone at a generated Cursor c (and at the boundaries of criterion 3 as examples) and requires that its output equals the output built from Truncated_Ledger(c) and contains no evidence ID of an entry with t > c. For the Verdict_Panel and Coroner_View, a result made at an Accusation_Cursor later than c SHALL render only the hiding message (14.9, 15.5).
 
 ### Requirement 21: Scrubbing performance
 
@@ -454,7 +461,6 @@ Rulings on the decisions raised during drafting (the requirements are written ag
 
 1. THE UI SHALL precompute per-signal series and per-second lookups once after the Ledger loads, so that a Cursor change does not rescan all 5475 Ledger entries.
 2. Each Signal_Chart SHALL render its visible samples as one SVG path per signal (at most 901 points), and panels whose content does not depend on the Cursor SHALL not re-render on a Cursor change.
-3. WHILE the player holds an arrow key on the Scrubber or drags it across [0, 900], THE Investigation_Layer SHALL keep at least 95% of frames at or under 16.7 ms (60 fps) on the reference laptop (A1), verified with a Chrome performance trace whose result is recorded in `docs/kiro-log.md`.
 
 ### Requirement 22: Tests and the keyboard-only solve
 
@@ -464,8 +470,8 @@ Rulings on the decisions raised during drafting (the requirements are written ag
 
 #### Acceptance Criteria
 
-1. THE UI SHALL include React Testing Library tests for: Cold_Open dismissal and focus; Scrubber keys and bounds; pin, unpin and the removal notice; intent and free-text questions, including the 200-character limit; a silent witness; the "UNSUPPORTED" stamp; the online path with a fake `fetch` returning a valid reply, an invalid reply, a network error and a timeout; the Séance offline preference with localStorage throwing; each verdict kind; hint "Show me"; the supported report; the Reveal path; and verdict, testimony and report hiding when scrubbing earlier.
-2. Each property in Requirements 4, 5, 6, 11, 13, 14, 15, 16 and 20 SHALL be a fast-check test in a `*.pbt.test.ts(x)` file that prints the failing seed.
+1. THE UI SHALL include React Testing Library tests for: Cold_Open dismissal and focus; Scrubber keys and bounds; pin, unpin and the hidden-pin notice; hide-and-restore (pin `EV-STS-015620-B1` at 380, scrub to 370 and see "1 pin(s) hidden: later than 01:56:10" with no ID or summary of it, accuse and ask with no hidden pin attached, scrub back to 380 and see the pin again); intent and free-text questions, including the 200-character limit; a silent witness; the "UNSUPPORTED" stamp; the online path with a fake `fetch` returning a valid reply, an invalid reply, a network error and a timeout; the Séance offline preference with localStorage throwing; each verdict kind; hint "Show me"; the supported report; the Reveal path; and verdict, testimony and report hiding when scrubbing earlier.
+2. Each property in Requirements 4, 5, 6, 11, 13, 14, 15, 16 and 20 SHALL be a fast-check test in a `*.pbt.test.ts(x)` file that prints the failing seed. The full-DOM properties of 20.3 and 20.4 follow 20.3–20.5 (reduced `numRuns`, own file); every other property runs at the normal `numRuns`, including the per-component properties of 20.6.
 3. THE UI SHALL include an end-to-end test in jsdom, in a file named `*.scenario.test.tsx` so `npm run test:scenario` runs it, that uses only keyboard input (driven with `@testing-library/user-event`) from the Cold_Open onward, with Seance_Offline on and a `fetch` stub that fails the test if called, and that: dismisses the Cold_Open; accuses `H1-motor-thermal` at Cursor 660 and sees "CONTRADICTED"; scrubs to 370 and pins the SPD Readout (`EV-SPD-015610`); steps to 371 and pins `EV-SPD-015611`; steps to 380 and pins `EV-STS-015620-B1` from the Alarm_Log; questions at least one witness and reads its testimony; accuses `H3-jam` and sees "SUPPORTED"; and finds the coroner's report with its step labels.
 4. THE end-to-end test SHALL use the real default-seed Ledger and the committed testimony cache through the injectable loader (2.7).
 
@@ -478,7 +484,7 @@ Rulings on the decisions raised during drafting (the requirements are written ag
 #### Acceptance Criteria
 
 1. WHERE audio is enabled, THE UI SHALL play a klaxon in the Cold_Open and a short cue when stepping across an alarm, only after a user gesture, at a low default volume, with a mute control in the shell, and off by default.
-2. WHERE the player activates "Replay cold open", THE UI SHALL show the Cold_Open again and then restore the previous Cursor.
+2. WHERE the player activates "Replay cold open", THE UI SHALL show the Cold_Open again and then restore the previous Cursor. THE control SHALL be enabled only while the Cursor is ≥ 605, because the Cold_Open's Static_Text names the stop time (3.8).
 3. THE shell SHALL offer a "Reduce effects" switch that applies the Reduced_Motion behaviour of 17.5 regardless of the OS setting, stored like the séance preference.
 
 ### Requirement 24: Should · Investigation conveniences
@@ -493,7 +499,7 @@ Rulings on the decisions raised during drafting (the requirements are written ag
 2. THE UI SHALL offer a "Return to <Wall_Clock_Label>" control that sets the Cursor to the furthest Cursor the player has visited.
 3. THE Testimony_View SHALL keep the last three testimonies per witness, each labelled with its cursor and subject to 9.10.
 4. WHEN the player activates Reveal, THE UI SHALL first ask for confirmation ("This shows the full causal chain.") with confirm and cancel buttons.
-5. THE Evidence_Board SHALL offer "Clear all pins" with confirmation.
+5. THE Evidence_Board SHALL offer "Clear all pins" with confirmation, which empties the whole Pin_Set, including Hidden_Pins.
 6. THE Trend_Charts SHALL let the player pin any trend point from the keyboard.
 7. WHEN the player steps the Cursor by one second across an alarm entry, THE UI SHALL announce that alarm's summary in the polite Live_Region.
 
@@ -521,12 +527,25 @@ Rulings on the decisions raised during drafting (the requirements are written ag
 2. THE testimony cache SHALL load as a separate chunk in parallel with the Ledger, and the initial JavaScript for the 2D layer SHALL stay under 250 KB gzip.
 3. An accessibility check SHALL be performed by hand on the Cold_Open, the Investigation_Layer at Cursor 660, and the Verdict_Panel with a contradicted verdict: a keyboard-only walk-through, a pass with at least one screen reader announcing the Live_Region text, and a check of focus indicators and non-colour cues. The result, with the browser and screen reader used, SHALL be recorded in `docs/kiro-log.md`.
 4. THE layout SHALL reflow without loss of content at 1024 px width and at 200% browser zoom.
+5. WHILE the player holds an arrow key on the Scrubber or drags it across [0, 900], THE Investigation_Layer SHALL keep at least 95% of frames at or under 16.7 ms (60 fps) on the reference laptop (A1), verified with a Chrome performance trace whose result is recorded in `docs/kiro-log.md`.
+
+### Requirement 27: Should · About notice
+
+**Priority: Should**
+
+**User Story:** As a player or judge, I want a short notice about what Ghost Shift is and is not, so that nobody mistakes the game for plant software.
+
+#### Acceptance Criteria
+
+1. THE shell SHALL provide an "About" control that opens a short notice stating that Ghost Shift is a training and incident-review game using simulated data, and is not industrial control, safety, or diagnostic software.
+2. WHEN the notice opens, focus SHALL move into it; WHEN it closes (Escape, a close button), focus SHALL return to the "About" control.
+3. THE notice SHALL give no safety advice (A8) and SHALL not replace the "Simulated incident" label of 1.2.
 
 ## Priority summary
 
 | Priority | Requirements |
 |---|---|
 | Must | 1 App shell · 2 Loading · 3 Cold open · 4 Scrubber · 5 Charts and trend · 6 Wire tap · 7 Alarm log and status · 8 Notes · 9 Witnesses and questioning · 10 Evidence detail · 11 Narration routing · 12 Séance offline · 13 Evidence board · 14 Accusation and verdict · 15 Coroner's report and Reveal · 16 Scene view model and scene slot · 17 Theme · 18 Accessibility · 19 Build and boundaries · 20 No future knowledge · 21 Scrubbing performance · 22 Tests and keyboard-only solve |
-| Should | 23 Atmosphere extras (audio, replay cold open, reduce-effects switch) · 24 Investigation conveniences · 25 Modbus probe · 26 Quality budgets (load time, bundle size, manual accessibility check, reflow) |
+| Should | 23 Atmosphere extras (audio, replay cold open, reduce-effects switch) · 24 Investigation conveniences · 25 Modbus probe · 26 Quality budgets (load time, bundle size, manual accessibility check, reflow, manual 60 fps scrub trace) · 27 About notice |
 
-Suggested cut order inside the Should group, first to go: 25 → 23 → 24 → 26.
+Suggested cut order inside the Should group, first to go: 25 → 23 → 24 → 27 → 26. Inside 26, criterion 26.5 (the manual trace) goes before 26.1–26.4.
