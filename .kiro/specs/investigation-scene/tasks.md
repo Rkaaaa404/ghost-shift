@@ -152,51 +152,51 @@ A task is done when its own tests pass and `npm run typecheck` and `npm run lint
   - [x] 4.5 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 12.4_
 
-- [ ] 5. Scene graph, lights and cameras
-  - [ ] 5.1 Complete `src/scene/look.ts`
+- [x] 5. Scene graph, lights and cameras
+  - [x] 5.1 Complete `src/scene/look.ts`
     - Colours, light intensities, positions, fog (`0x050607`, 6, 24), clear colour, the motor amber `#ff7a26`, selectable-part albedo ≥ 0.35 against walls and floor ≤ 0.08, and an emissive floor of 0.04 on selectable parts. No value here carries evidence.
     - _Requirements: 3.1, 5.5, 8.3_
-  - [ ] 5.2 Implement `src/scene/geometry/builders.ts`
+  - [x] 5.2 Implement `src/scene/geometry/builders.ts`
     - `buildGeometries()`: one merged `BufferGeometry` per draw group for rows 1–21 of the design's scene-graph table (static parts merged with `mergeGeometries` from `three/addons/utils/BufferGeometryUtils.js`), the seven hit-proxy boxes from `WITNESS_PARTS`, and the 1×8 belt stripe `DataTexture` with `NearestFilter` and no mipmaps.
     - Primitives only: no human figure or body part, no foreign object or jam point, no text, sprite, canvas texture or signage.
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.6, 8.4_
-  - [ ] 5.3 Implement `src/scene/resources.ts`
+  - [x] 5.3 Implement `src/scene/resources.ts`
     - `buildSceneResources(makeTarget)`: meshes with `makePsxMaterial`, the beacon cones (additive, `depthWrite: false`), the focus outline (`LineSegments` of `EdgesGeometry`, `LineBasicMaterial` `#e8f6ff`), the selected marker (4-segment cone), hit proxies with `material.visible = false`, the four lights of the design's Lights table (no shadows), `Fog`, the post scene from 4.2, the render target from `makeTarget`, and one registration list of every disposable.
     - `applyFrame(res, frame, camera)`: belt `map.offset.x`, encoder rotation, motor emissive and light from the glow level, tube emissive, ambient `0.10 + 0.30 × lightsLevel`, overhead `1.6 × lightsLevel × flicker`, beacon lamp, spot and cones from the beacon level, sweep and angle, ink-line `visible` from `notes`, outline and marker placement; the camera: preset pose, `lookAt`, `fov`, `setViewOffset` for a non-zero shake, else `clearViewOffset`, then `updateProjectionMatrix`. Only uniforms, intensities, transforms and `visible` change.
     - `resizeResources(res, cssW, cssH)`: `internalSize`, `target.setSize`, `psxUniforms.uSnapRes` and the quad's `uRes`; nothing is created. `disposeAll(res)` disposes every registered item.
     - _Requirements: 1.5, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 8.1, 8.5, 8.6, 10.2_
-  - [ ] 5.4 Example tests in `src/scene/resources.test.ts`
+  - [x] 5.4 Example tests in `src/scene/resources.test.ts`
     - Budget: visible meshes (draw calls) ≤ 30 including the quad, triangle sum ≤ 3000, exactly 4 lights, no light or mesh with `castShadow`; every texture ≤ 256×256 with `NearestFilter` and `generateMipmaps` false; total texture bytes far below 2 MB.
     - Content: the mesh count equals the design's table; no `Sprite`, `CanvasTexture` or text geometry.
     - `applyFrame` over 500 random frames changes no `material.version`, creates no geometry or material, and never changes a light's `visible`; ink lines follow `notes`; the beacon cones are hidden at level 0; with the lights channel at 0, the ambient intensity is 0.10 and the overhead 0.
     - `resizeResources` calls `setSize` and creates no target; `disposeAll` calls `dispose` on every registered resource (spies).
     - _Requirements: 1.5, 3.2, 3.3, 3.4, 3.6, 5.4, 5.5, 5.6, 8.4, 8.6, 10.2, 17.4_
-  - [ ] 5.5 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 5.5 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 12.4_
 
-- [ ] 6. CanvasContent frame callback, frame-loop rules and visibility pausing
-  - [ ] 6.1 Implement `src/scene/health/frameloop.ts`
+- [x] 6. CanvasContent frame callback, frame-loop rules and visibility pausing
+  - [x] 6.1 Implement `src/scene/health/frameloop.ts`
     - `frameloopFor({ visible, animating, busy }) = !visible ? 'never' : (animating || busy) ? 'always' : 'demand'`.
     - _Requirements: 10.3, 10.4_
-  - [ ] 6.2 Extend property test P7 in `src/scene/mapping.pbt.test.ts`
+  - [x] 6.2 Extend property test P7 in `src/scene/mapping.pbt.test.ts`
     - Second part: for all inputs, `frameloopFor` returns `'never'` when not visible, else `'always'` exactly when `animating || busy`; with `animating` from `toVisualParams(m)` for arbitrary Models.
     - _Requirements: 10.3, 10.4, 10.6_
-  - [ ] 6.3 Create the `Scene.tsx` shell and `src/scene/scene.css`
+  - [x] 6.3 Create the `Scene.tsx` shell and `src/scene/scene.css`
     - `Scene({ model, onSelectWitness })`: root `div` (`width: 100%`), canvas area (`aspect-ratio: 16 / 9; max-height: min(45vh, 480px)`, fog-colour background) wrapped in `aria-hidden="true"`, and `<Canvas flat dpr={[1, 2]} gl={{ antialias: false, alpha: false, stencil: false, powerPreference: 'default', failIfMajorPerformanceCaveat: true }}>` per S5. Stores `toVisualParams(model)` in a ref and calls `invalidate()` on each Model change (S11); the r3f tree does not re-render on Model changes.
     - Takes no focus on mount and adds no `document` or `window` key listener. Nothing over the 2D panels blocks input while loading. Group 8 adds the robustness paths; nothing reaches this component until task 9.2.
     - _Requirements: 1.3, 1.4, 2.1, 7.6, 10.5, 11.6_
-  - [ ] 6.4 Implement `src/scene/CanvasContent.tsx`
+  - [x] 6.4 Implement `src/scene/CanvasContent.tsx`
     - Builds resources once (state initializer) with `makeRenderTarget`; calls `onModel` on each new params ref value; the priority-1 `useFrame` callback exactly as in the design (`stepAnimator`, `applyFrame`, render into the target, render the post scene to the canvas, inside `try/catch` that queues `onFail('frame-error')` with `queueMicrotask`, never `setState` in the loop).
     - Resize effect on r3f `size` → `resizeResources` and one `invalidate`; frame-loop effect → `setFrameloop(frameloopFor(…))`; a governor or camera `wakeAt` schedules one `setTimeout(invalidate)`, cleared on unmount; cleanup calls `disposeAll`.
     - _Requirements: 1.5, 2.1, 8.1, 8.5, 8.6, 9.4, 10.3, 10.5_
-  - [ ] 6.5 Implement visibility pausing in `src/scene/health/use-visible.ts`
+  - [x] 6.5 Implement visibility pausing in `src/scene/health/use-visible.ts`
     - `useVisible(rootRef)`: `document.visibilityState === 'visible'` (`visibilitychange`) and an `IntersectionObserver` on the root with threshold 0; listeners removed on unmount. `CanvasContent` feeds it to `frameloopFor`, so hidden or off-screen means `'never'`; becoming visible invalidates once. A small addition to the design's module layout.
     - _Requirements: 10.4_
-  - [ ] 6.6 Source-rule test `src/scene/source-rules.test.ts`
+  - [x] 6.6 Source-rule test `src/scene/source-rules.test.ts`
     - Every non-test scene file: no `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `localStorage`, `sessionStorage`, `indexedDB`, `location`, `document.cookie`, `dangerouslySetInnerHTML`, `innerHTML` or `http(s)://` URL; `console.` only in `health/dev-log.ts` (task 8.4; the test lists it as the only allowed file).
     - The pure modules (`constants`, `look`, `mapping`, `animation`, `transitions`, `animator`, `witness-parts`, `picking`, `pipeline/internal-size`, `health/frameloop`, `health/fps-monitor`, `health/session`, `geometry/builders`, `materials/*`, `resources`): no `performance`, `Date`, `Math.random`, `window`, `document` or `requestAnimationFrame`, and no import of `react`, `@react-three/fiber` or `WebGLRenderer`. The test lists files that do not exist yet as pending, so it can land now.
     - _Requirements: 2.2, 2.3, 11.7, 13.1_
-  - [ ] 6.7 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 6.7 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 12.4_
 
 - [ ] 7. Witness_List overlay, selection and focus

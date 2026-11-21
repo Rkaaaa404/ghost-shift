@@ -54,7 +54,7 @@ export const WITNESS_PARTS: Record<Witness, PartSpec> = {
   },
   'night-watch': {
     label: 'clipboard',
-    hitBox: { center: [5.4, 0.85, -3.95], size: [0.6, 0.4, 0.5] },
-    markerAt: [5.4, 1.35, -3.95],
+    hitBox: { center: [5.4, 1.0, -3.95], size: [0.6, 0.6, 0.5] },
+    markerAt: [5.4, 1.55, -3.95],
   },
 };

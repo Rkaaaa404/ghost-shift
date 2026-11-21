@@ -1,6 +1,7 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { sampleFrame, shakeOffset } from './animation';
+import { frameloopFor } from './health/frameloop';
 import { toVisualParams } from './mapping';
 import type { SceneViewModel } from './model';
 import { arbModel } from './test-support/arbitraries';
@@ -232,6 +233,62 @@ describe('P7 frame-loop flag', () => {
       );
       expect(seen.still).toBeGreaterThan(0);
       expect(seen.moving).toBeGreaterThan(0);
+    },
+    TIMEOUT,
+  );
+});
+
+describe('P7 frame-loop rules', () => {
+  /** Each branch of `frameloopFor` has its own weighted arbitrary. */
+  const arbHidden = fc
+    .tuple(arbModel(), fc.boolean())
+    .map(([m, busyNow]) => ({
+      branch: 'never' as const,
+      visible: false,
+      busy: busyNow,
+      model: m,
+    }));
+  const arbAlways = fc
+    .tuple(fc.oneof(arbMoving, arbModel()), fc.boolean())
+    .map(([m, busyNow]) => ({
+      branch: 'always' as const,
+      visible: true,
+      // Either the model animates (arbMoving) or a ramp runs; at least one holds.
+      busy: toVisualParams(m).animating ? busyNow : true,
+      model: m,
+    }));
+  const arbDemand = arbStill.map((m) => ({
+    branch: 'demand' as const,
+    visible: true,
+    busy: false,
+    model: m,
+  }));
+
+  it(
+    'is never when hidden, always iff animating or busy, else demand, in all three branches',
+    () => {
+      const seen = { never: 0, always: 0, demand: 0 };
+      fc.assert(
+        fc.property(
+          fc.oneof(
+            { weight: 1, arbitrary: arbHidden },
+            { weight: 1, arbitrary: arbAlways },
+            { weight: 1, arbitrary: arbDemand },
+          ),
+          ({ branch, visible, busy: busyNow, model }) => {
+            const animating = toVisualParams(model).animating;
+            const result = frameloopFor({ visible, animating, busy: busyNow });
+            seen[branch] += 1;
+            if (!visible) expect(result).toBe('never');
+            else expect(result).toBe(animating || busyNow ? 'always' : 'demand');
+            expect(result).toBe(branch);
+          },
+        ),
+        RUNS,
+      );
+      expect(seen.never).toBeGreaterThan(0);
+      expect(seen.always).toBeGreaterThan(0);
+      expect(seen.demand).toBeGreaterThan(0);
     },
     TIMEOUT,
   );

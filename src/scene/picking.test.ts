@@ -1,8 +1,11 @@
 import { PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three';
+import type { Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import { CAMERA_PRESETS } from './look';
 import type { Witness } from './model';
 import { ndcFromOffset, outlineTarget, proxyBoxes, selectTarget } from './picking';
+import { buildSceneResources } from './resources';
+import { makeRenderTarget } from './materials/upscale';
 import { PART_ORDER } from './witness-parts';
 
 const W = 427;
@@ -142,4 +145,67 @@ describe('picking', () => {
     expect(outlineTarget(null, 'belt')).toBe('belt');
     expect(outlineTarget(null, null)).toBeNull();
   });
+});
+
+/** The scene groups that make up each witness's part. */
+const OWN_GROUPS: Record<Witness, readonly string[]> = {
+  drive: ['drive'],
+  stator: ['motor'],
+  belt: ['belt', 'encoder'],
+  logbook: ['plc'],
+  bearing: ['bearing'],
+  'day-shift': ['wallNote', 'noteInk'],
+  'night-watch': ['clipboard', 'clipboardInk'],
+};
+
+describe('picking against the drawn scene', () => {
+  const cam = makeCamera();
+  const res = buildSceneResources(makeRenderTarget);
+  res.parts.clipboardInk.visible = true;
+  res.parts.noteInk.visible = true;
+  res.root.updateMatrixWorld(true);
+  const drawn: Mesh[] = Object.values(res.parts).filter(
+    (m) => m.visible && m.name !== 'beaconCones',
+  );
+  const boxes = proxyBoxes();
+  const ray = new Raycaster();
+
+  /** Name of the nearest drawn mesh along the ray, or null. */
+  function nearestDrawn(ndc: { x: number; y: number }): {
+    name: string;
+    distance: number;
+  } | null {
+    ray.setFromCamera(new Vector2(ndc.x, ndc.y), cam);
+    const hit = ray.intersectObjects(drawn, false)[0];
+    return hit ? { name: hit.object.name, distance: hit.distance } : null;
+  }
+
+  function stats(w: Witness): { clickable: number; shown: number; hidden: number } {
+    let clickable = 0;
+    let shown = 0;
+    let hidden = 0;
+    const own = OWN_GROUPS[w];
+    for (let py = 0; py < H; py += 1) {
+      for (let px = 0; px < W; px += 1) {
+        const ndc = ndcFromOffset(px + 0.5, py + 0.5, W, H);
+        if (pick(cam, ndc) !== w) continue;
+        clickable += 1;
+        ray.setFromCamera(new Vector2(ndc.x, ndc.y), cam);
+        const entry = ray.ray.intersectBox(boxes[w], new Vector3());
+        const near = nearestDrawn(ndc);
+        if (near === null) continue;
+        if (own.includes(near.name)) shown += 1;
+        else if (entry && near.distance < entry.distanceTo(ray.ray.origin) - 0.02) hidden += 1;
+      }
+    }
+    return { clickable, shown, hidden };
+  }
+
+  it('every part shows its own geometry in a clear clickable area, mostly unobscured', () => {
+    for (const w of PART_ORDER) {
+      const s = stats(w);
+      expect(s.shown, `${w} visible clickable pixels`).toBeGreaterThanOrEqual(40);
+      expect(s.hidden / s.clickable, `${w} share hidden by other objects`).toBeLessThan(0.5);
+    }
+  }, 120_000);
 });
