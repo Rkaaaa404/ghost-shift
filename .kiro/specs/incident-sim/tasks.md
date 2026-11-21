@@ -127,16 +127,16 @@ Conventions for every task: pure TypeScript in `src/sim/` (no React, DOM, networ
     - For arbitrary integer-dA current traces: bit 1 sets at the first scan after `≥ debounce` of continuous time at or above the threshold and never clears; bits 2 and 3 set on the first scan with `i2t ≥ trip` and bit 0 clears in the same scan; bits 4–15 stay 0.
     - _Requirements: 8.1, 8.2, 8.3, 8.6, 9.5_
 
-- [ ] 7. Case runner
-  - [ ] 7.1 Implement `src/sim/scenario/run-case.ts` (plant and PLC loop)
+- [x] 7. Case runner
+  - [x] 7.1 Implement `src/sim/scenario/run-case.ts` (plant and PLC loop)
     - `runCase(caseId, seed, options?)` with `options.noise: 'seeded' | 'off'` (default `'seeded'`). Tick `k` runs at `τ = −28 800 000 + 100·k`: `stepPlant`, four PRNG draws in order CUR, TMP, SPD, VIB (drawn on every scan), `scanPlc`. Runs through the window end.
     - Returns the PLC events (with `scanMs`), the register block at every poll tick (1 Hz for `t ∈ [0, windowEndT]`, 1/min for the trend range), and the first tick at which noise-free speed drops below nominal (`speedDropStartMs`). Validates the seed with `assertValidSeed`. The historian is added in task 8.7.
     - _Requirements: 1.1, 1.4, 4.1, 5.6, 7.1, 7.5, 8.4, 8.5_
-  - [ ] 7.2 Property tests P10 and P11 in `src/sim/scenario/case-1.pbt.test.ts` (`numRuns: 25`)
+  - [x] 7.2 Property tests P10 and P11 in `src/sim/scenario/case-1.pbt.test.ts` (`numRuns: 25`)
     - P10: for every seed, bit-1 `scanMs ∈ [380 000, 381 000)`; bit 2, bit 3, bit 0 `scanMs ∈ [605 000, 606 000)`; `speedDropStartMs` identical across seeds and floors to 370.
     - P11: for every seed, the PLC event list and status words equal those of the `noise: 'off'` run, and each `raw − raw₀` of a seeded poll register is within `±A` of its noise-free value (`A` from the script).
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 7.1, 7.5, 8.4, 8.5_
-  - [ ] 7.3 Margin test P13 in `src/sim/scenario/case-1.scenario.test.ts` (deterministic, noise off)
+  - [x] 7.3 Margin test P13 in `src/sim/scenario/case-1.scenario.test.ts` (deterministic, noise off)
     - Using the zero-noise run: each crossing sample in the design's margin table is more than `A` from its band edge (SPD t=370/371, CUR t=380/381, TMP t=402/403, trend VIB all within 180–240 with margin > 6). Every noise-free CUR raw in `t ∈ [370, 380]` is within 120–136 and non-decreasing. If a TMP margin fails, adjust `deadTimeScans` or `copperCoeffCPerA2` in `scenario.ts` and update `design.md`.
     - _Requirements: 4.2, 4.3, 7.6_
 
