@@ -49,7 +49,7 @@ inclusion: always
 - `src/sim` imports nothing from `src/engine`, `src/ui`, or `api`.
 - `src/engine` may import types and the ledger from `src/sim`, never from `src/ui`.
 - `src/ui` may import from `src/sim` and `src/engine`. It loads `src/scene` only through a lazy dynamic import.
-- `src/scene` receives a cursor-derived view model as props from `src/ui` and may import types from `src/sim`. It never imports `src/engine` or reads the ledger beyond what it is given, so it cannot show future evidence.
+- `src/scene` receives a cursor-derived view model as props from `src/ui` and may import types from `src/sim`. It may also `import type` from `src/ui/scene-model.ts`, and from nothing else in `src/ui`. It never imports `src/engine` or reads the ledger beyond what it is given, so it cannot show future evidence.
 - `api/` (and its server-only `api/_lib/`) may import from `src/engine` (narrator and checker), `src/sim` (to build the memoized ledger), and shared types. It never imports UI or scene code. Only `api/` and `scripts/` may import `@google/genai`.
 - Nothing imports from `planning/`.
 
@@ -59,7 +59,7 @@ inclusion: always
 |---|---|
 | `incident-sim` | `src/sim/**`, `src/data/cases/**` (except cached testimony and eval fixtures), `docs/physics.md` |
 | `investigation-engine` | `src/engine/**`, `api/**`, `scripts/eval-grounding.ts`, `scripts/build-testimony-cache.ts`, `scripts/check-bundle.ts`, `scripts/lib/**`, cached testimony files, eval fixtures |
-| `investigation-ui` | `src/ui/**`, `src/main.tsx` |
+| `investigation-ui` | `src/ui/**`, `src/main.tsx`, the UI-specific blocks of `eslint.config.js` and `vite.config.ts`, and UI cases added to `scripts/lint-rules.test.ts` |
 | `investigation-scene` | `src/scene/**`, CC0 asset files under `public/assets/scene/` |
 
 A task in one spec must not rewrite another spec's files except to consume a published type. If a change is needed across specs, update the owning spec first.
