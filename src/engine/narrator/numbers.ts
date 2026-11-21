@@ -103,7 +103,11 @@ function extractDigits(text: string): { tokens: string[]; rest: string } {
   rest = take(
     rest,
     /\b0x[0-9a-f]+\b/gi,
-    (m) => `0x${stripLeadingZeros((m[0] as string).slice(2).toLowerCase())}`,
+    (m) =>
+      `0x${(m[0] as string)
+        .slice(2)
+        .toLowerCase()
+        .replace(/^0+(?=[0-9a-f])/, '')}`,
     tokens,
   );
   rest = take(

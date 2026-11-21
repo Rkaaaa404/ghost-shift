@@ -64,6 +64,9 @@ describe('extractNumberTokens', () => {
     ]);
     expect(extractNumberTokens('at 1:56')).toEqual(['01:56']);
     expect(extractNumberTokens('word 0x0003')).toEqual(['0x3']);
+    // Regression: leading zeros before a hex letter digit must be stripped too.
+    expect(extractNumberTokens('Status 0x000E')).toEqual(['0xe']);
+    expect(extractNumberTokens('Status 0x0000')).toEqual(['0x0']);
     expect(extractNumberTokens('1,200 rpm')).toEqual(['1200']);
   });
 
