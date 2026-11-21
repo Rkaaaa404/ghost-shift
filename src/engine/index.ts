@@ -11,7 +11,17 @@ export type {
   H3Condition,
   HypothesisId,
   MissingEvidenceItem,
+  ReportOptions,
   RevealError,
   Verdict,
 } from './checker/types';
 export type { Result } from './result';
+export { validateResponse, validateFlavor } from './narrator/validator';
+export type {
+  FlavorContext,
+  ValidationCheck,
+  ValidationContext,
+  ValidationFailure,
+  ValidationResult,
+} from './narrator/validator';
+export type { Claim, NarratorResponse } from './narrator/schema';

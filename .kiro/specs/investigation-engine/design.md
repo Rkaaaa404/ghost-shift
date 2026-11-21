@@ -245,7 +245,7 @@ export class ProviderError extends Error { readonly code: 'config' | 'provider-e
 export interface CaseConfig { caseId: 'case-1'; defaultSeed: number; windowEndT: 900; bands: Bands; bucketStarts: readonly number[] }
 ```
 
-`Supported_State` is computed in one place, `effectiveVerdict(req)` in `narrate.ts`: `req.verdict && req.verdict.accusationCursor <= req.cursor ? req.verdict : null`, and `supportedState = effective?.verdict === 'supported'`. The adapter applies the same rule before running the Checker (Req 8.3); the engine repeats it as defense in depth.
+`Supported_State` is computed in one place, `effectiveVerdict(req)` in `narrator/types.ts` (so the input builder can use it within its import allow-list; `narrate.ts` imports it): `req.verdict && req.verdict.accusationCursor <= req.cursor ? req.verdict : null`, and `supportedState = effective?.verdict === 'supported'`. The adapter applies the same rule before running the Checker (Req 8.3); the engine repeats it as defense in depth.
 
 `ValidationFailure.token` holds the offending ID, number, or term for the eval report. The adapter never logs it.
 

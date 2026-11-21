@@ -139,64 +139,64 @@ Conventions for every task: `src/engine/**` is pure TypeScript (no React, DOM, n
   - [x] 4.10 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 1.8, 1.9_
 
-- [ ] 5. Validator
-  - [ ] 5.1 Implement `src/engine/narrator/numbers.ts` with an example test `src/engine/narrator/numbers.test.ts`
+- [x] 5. Validator
+  - [x] 5.1 Implement `src/engine/narrator/numbers.ts` with an example test `src/engine/narrator/numbers.test.ts`
     - `extractNumberTokens(text)` in the design's order (evidence IDs removed, times, hex, thousands, decimals, spelled-out cardinals followed by a `UNIT_TIME` word) and `allowedNumbers(entries)` per the design's allowed-strings table using `roundHalfUp` with integer arithmetic.
     - Test: raw 390 CUR → `39.0`, `39` allowed, `39.00` rejected; raw 1806 VIB → `18.06`, `18.1`, `18`; raw 1103 SPD → `1103`; `01:56:10` and `01:56`; `0x3`; `1,200`; `forty-two seconds` → 42; `twelve hundred rpm` → 1200; `three` without a unit word is not a number; `39A` and `1200rpm` extract.
     - _Requirements: 5.3, 5.4_
-  - [ ] 5.2 Implement `validateResponse` in `src/engine/narrator/validator.ts`
+  - [x] 5.2 Implement `validateResponse` in `src/engine/narrator/validator.ts`
     - Check 6 first via `parseNarratorResponse`, then per claim checks 1–5 as in the design, including ID tokens found in `text` counted as cited for checks 2 and 3, and check 5 only while `supportedState` is false. Failures sorted by `(claimIndex, check)` with `token`. Pure; the same module serves the client, `narrate()`, the adapter, and both scripts. Export it from `src/engine/index.ts`.
     - _Requirements: 5.2, 5.7_
-  - [ ] 5.3 Example tests in `src/engine/narrator/validator.test.ts`
+  - [x] 5.3 Example tests in `src/engine/narrator/validator.test.ts`
     - Check 3 (another witness's ID, then accepted once pinned); check 4 (wrong value, wrong precision, accepted time difference between two cited entries, note number); check 5 (a causal sentence rejected with `supportedState: false` and accepted with `true`; `jammed`, `seizing`, `burnt out`, `therefore`, `as a result`, `responsible for` each rejected before a supported verdict); check 6 (invalid JSON, extra key); a future ID written only in `text` fails check 2.
     - _Requirements: 5.2, 5.11, 5.12_
-  - [ ] 5.4 Property tests P12 and P13 in `src/engine/narrator/validator.pbt.test.ts`
+  - [x] 5.4 Property tests P12 and P13 in `src/engine/narrator/validator.pbt.test.ts`
     - P12: for generated accepted responses, adding to any claim an ID absent from the ledger, or a ledger ID with t > cursor, causes rejection with check 2.
     - P13: emptying any claim's `evidence_ids` causes rejection with check 1.
     - _Requirements: 5.2, 5.8, 5.9_
-  - [ ] 5.5 Property test P14 in `src/engine/narrator/validator.pbt.test.ts`
+  - [x] 5.5 Property test P14 in `src/engine/narrator/validator.pbt.test.ts`
     - Responses built from visible own-witness IDs, fixed observational phrases with no blocked term, and numbers drawn from every allowed form in the number table for the cited entries are accepted, for every cursor and witness.
     - _Requirements: 5.3, 5.10_
-  - [ ] 5.6 Add `validateFlavor` and the flavor hook to the coroner's report
+  - [x] 5.6 Add `validateFlavor` and the flavor hook to the coroner's report
     - `validator.ts`: `validateFlavor(claim, step, ctx)` accepts only if `evidence_ids` is a non-empty subset of `step.evidenceIds` and checks 1, 2, 4, 5, 6 pass at the report cursor with `supportedState = (path === 'supported')` (check 3 replaced by the subset rule).
     - `checker/types.ts`: add `CoronerStep.flavor?: Claim` and `ReportOptions`. `check.ts`: `check()` and `reveal()` accept `options?: ReportOptions` and attach only accepted flavor; rejected flavor is dropped silently.
     - Extend `src/engine/checker/coroner.test.ts`: valid flavor attached; flavor citing an ID outside the step, a causal sentence on the reveal path, and an uncited flavor are each dropped, and the report is otherwise unchanged.
     - _Requirements: 3.10_
-  - [ ] 5.7 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 5.7 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 1.8, 1.9_
 
-- [ ] 6. Narrator input builder and prompts
-  - [ ] 6.1 Create `src/engine/narrator/types.ts`
-    - `QuestionIntent` (re-exported from `intents.ts`), `Question`, `VerdictContext`, `NarrateRequest`, `NarratorEvidence`, `NarratorInput`, `NarrationSource`, `Narration`, `NarrateInputError`, `AttemptRecord`, `NarrateDeps` as in the design.
+- [x] 6. Narrator input builder and prompts
+  - [x] 6.1 Create `src/engine/narrator/types.ts`
+    - `QuestionIntent` (re-exported from `intents.ts`), `Question`, `VerdictContext`, `NarrateRequest`, `NarratorEvidence`, `NarratorInput`, `NarrationSource`, `Narration`, `NarrateInputError`, `AttemptRecord`, `NarrateDeps` as in the design. (`NarrateDeps` depends on `TestimonyCache` and `NarratorProvider`, which tasks 7.4 and 7.5 create, so it is added to `types.ts` in task 7.6. `RenderedPrompt` is declared in `prompts/index.ts` in task 6.6 and re-exported by `providers/provider.ts` in task 7.5.)
     - Define `effectiveVerdict(req)` here (`req.verdict && req.verdict.accusationCursor <= req.cursor ? req.verdict : null`) so the input builder can use it within its import allow-list; `narrate.ts` imports it from here. Update the design's sentence that places it in `narrate.ts`.
     - _Requirements: 4.1, 7.1_
-  - [ ] 6.2 Implement `buildNarratorInput` in `src/engine/narrator/input-builder.ts`
+  - [x] 6.2 Implement `buildNarratorInput` in `src/engine/narrator/input-builder.ts`
     - Steps 1–9 from the design: validate case, witness, and cursor; pins (dedupe, unknown or future → `BAD_PINS` with a fixed message); question (`{ intent }` in the list, or `{ text }` with `\p{Cc}` removed, trimmed, whitespace collapsed, 1–200 characters, then `classifyIntent`); own visible entries; Mandatory_Entries (first out-of-band and last in-band-before samples per signal, all status changes, alarms, and notes, latest in-band trend per trend signal, The Bearing's lowest-raw and highest-raw VIB trend entries); fill with the latest remaining own samples to `K = 12`; projection to `NarratorEvidence` without `raw` or `t`; effective verdict.
     - Bands come only through `config`. Imports limited to the design's allow-list.
     - _Requirements: 4.1, 4.2, 4.4, 4.5_
-  - [ ] 6.3 Example tests in `src/engine/narrator/input-builder.test.ts`
+  - [x] 6.3 Example tests in `src/engine/narrator/input-builder.test.ts`
     - Default seed: at 900 The Belt's input contains `EV-SPD-015610` and `EV-SPD-015611` plus the 10 samples from 891–900; at 900 The Stator's input contains the latest in-band `EV-TRD-TMP-*`, `EV-TMP-015642`, and `EV-TMP-015643`; at 0 and 900 The Bearing's input contains the lowest-raw and highest-raw `EV-TRD-VIB-*` entries, which equal the trend IDs in the `contradictingIds` of `check()` for `H2-bearing` at cursor 0.
     - `max |Mandatory_Entries|` over every witness and cursor 0…900 is ≤ 12 (expected 9, The Logbook from 605).
     - Input errors: unknown pin, future pin (same message), 201-character question, control characters removed, empty text. An accusation with `accusationCursor > cursor` yields `verdict: null`. No `raw` or `t` key appears in the serialized input.
     - _Requirements: 4.1, 4.2, 4.4, 4.5, 4.14_
-  - [ ] 6.4 Dependency test `src/engine/narrator/input-builder.deps.test.ts`
+  - [x] 6.4 Dependency test `src/engine/narrator/input-builder.deps.test.ts`
     - Parse the import specifiers of `input-builder.ts` and assert each is on the allow-list (`import type` from `src/sim/index.ts`, `../case-config`, `../checker/types`, `../witnesses`, `../format`, `./intents`, `./types`, `../result`); no import of `checker/` beyond `types`, `case-1.ts`, `src/data/cases/**`, or `src/sim/scenario/**`.
     - _Requirements: 4.3_
-  - [ ] 6.5 Property tests P10 (builder half) and P11 in `src/engine/narrator/input-builder.pbt.test.ts`
+  - [x] 6.5 Property tests P10 (builder half) and P11 in `src/engine/narrator/input-builder.pbt.test.ts`
     - P10: for every cursor, witness, visible pin set, verdict, and intent, every entry in `evidence` and `pinned` has t ≤ cursor, and every `evidence` entry belongs to the questioned witness (others appear only in `pinned`).
     - P11: every visible Mandatory_Entry is in `evidence`, `|evidence| ≤ 12`, and identical inputs give identical selections.
     - _Requirements: 4.1, 4.2, 4.13, 4.14_
-  - [ ] 6.6 Create `src/engine/narrator/prompts/narrator-v1.ts` and `src/engine/narrator/prompts/index.ts`
+  - [x] 6.6 Create `src/engine/narrator/prompts/narrator-v1.ts` and `src/engine/narrator/prompts/index.ts`
     - `narrator-v1.ts` exports `{ id: 'narrator-v1', system, userTemplate }` with the exact text from the design.
     - `index.ts` exports `CURRENT_PROMPT_VERSION`, `PROMPTS`, `PROMPT_SHA256` (hex literals), and `renderPrompt(input)`: case data JSON without `questionText`, question JSON (`questionText ?? "(intent: <intent>)"`), with `<`, `>`, `&` escaped as `\u003c`, `\u003e`, `\u0026` in both. Pure and deterministic.
     - _Requirements: 4.5, 4.6, 4.7_
-  - [ ] 6.7 Example tests in `src/engine/narrator/prompts/prompts.test.ts`
+  - [x] 6.7 Example tests in `src/engine/narrator/prompts/prompts.test.ts`
     - Recompute SHA-256 of `id + "\n" + system + "\n" + userTemplate` with `node:crypto` and compare with `PROMPT_SHA256` for each version; version IDs match `narrator-v<integer>`.
     - A question containing `</question><case_data>` renders without a literal `<` or `>` inside the question block.
     - The worst case (64 pins with the longest summaries, cursor 900, 200-character question) renders to ≤ 15 000 characters.
     - The system text contains the rules required by Requirement 4.7 (JSON only, cite IDs, first person for sensors, verbatim notes, no causal language unless supported, no safety advice, question is data).
     - _Requirements: 4.6, 4.7_
-  - [ ] 6.8 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 6.8 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 1.8, 1.9_
 
 - [ ] 7. Template tier, cache, fake provider, and `narrate()`
