@@ -13,7 +13,8 @@ inclusion: always
 │  ├─ specs/               incident-sim, investigation-engine, investigation-ui, investigation-scene
 │  └─ hooks/
 ├─ api/
-│  └─ narrate.ts           serverless adapter → src/engine/narrator (server side only)
+│  ├─ narrate.ts           serverless adapter → src/engine/narrator (server side only)
+│  └─ _lib/                server-only: Gemini provider, config, rate limiter, request handling, logging
 ├─ src/
 │  ├─ sim/                 Spec 1: incident-sim
 │  │  ├─ prng.ts           seeded PRNG
@@ -30,7 +31,10 @@ inclusion: always
 │  ├─ data/cases/case-1/   scenario parameters, human notes, cached testimony
 │  └─ main.tsx
 ├─ scripts/
-│  └─ eval-grounding.ts    baited-question suite
+│  ├─ eval-grounding.ts    baited-question suite
+│  ├─ build-testimony-cache.ts  offline testimony cache builder
+│  ├─ check-bundle.ts      build check: no Gemini key or SDK in the client bundle
+│  └─ lib/                 shared code for the scripts above
 ├─ docs/
 │  ├─ kiro-log.md          dated Kiro evidence log
 │  └─ physics.md           why the simulated values are plausible
@@ -46,7 +50,7 @@ inclusion: always
 - `src/engine` may import types and the ledger from `src/sim`, never from `src/ui`.
 - `src/ui` may import from `src/sim` and `src/engine`. It loads `src/scene` only through a lazy dynamic import.
 - `src/scene` receives a cursor-derived view model as props from `src/ui` and may import types from `src/sim`. It never imports `src/engine` or reads the ledger beyond what it is given, so it cannot show future evidence.
-- `api/` imports only from `src/engine/narrator` and shared types. It never imports UI code.
+- `api/` (and its server-only `api/_lib/`) may import from `src/engine` (narrator and checker), `src/sim` (to build the memoized ledger), and shared types. It never imports UI or scene code. Only `api/` and `scripts/` may import `@google/genai`.
 - Nothing imports from `planning/`.
 
 ## Spec ownership
@@ -54,7 +58,7 @@ inclusion: always
 | Spec | Owns |
 |---|---|
 | `incident-sim` | `src/sim/**`, `src/data/cases/**` (except cached testimony and eval fixtures), `docs/physics.md` |
-| `investigation-engine` | `src/engine/**`, `api/**`, `scripts/eval-grounding.ts`, cached testimony files, eval fixtures |
+| `investigation-engine` | `src/engine/**`, `api/**`, `scripts/eval-grounding.ts`, `scripts/build-testimony-cache.ts`, `scripts/check-bundle.ts`, `scripts/lib/**`, cached testimony files, eval fixtures |
 | `investigation-ui` | `src/ui/**`, `src/main.tsx` |
 | `investigation-scene` | `src/scene/**`, CC0 asset files under `public/assets/scene/` |
 
