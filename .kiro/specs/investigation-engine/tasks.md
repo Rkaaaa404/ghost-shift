@@ -235,43 +235,43 @@ Conventions for every task: `src/engine/**` is pure TypeScript (no React, DOM, n
   - [x] 7.9 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 1.8, 1.9, 7.7_
 
-- [ ] 8. Server: Gemini provider, configuration, limiter, handler, and secret checks
-  - [ ] 8.1 Implement `api/_lib/config.ts` with an example test `api/_lib/config.test.ts`
+- [x] 8. Server: Gemini provider, configuration, limiter, handler, and secret checks
+  - [x] 8.1 Implement `api/_lib/config.ts` with an example test `api/_lib/config.test.ts`
     - `readServerConfig(env) → ServerConfig` with the design's variables and defaults; `NARRATE_LIVE` enables calls only for the exact value `on`; timeout clamped to [1000, 8000]; invalid numbers fall back to the default and log `{ evt: 'config-invalid', name }`; `hasKey: boolean` instead of the key; `GEMINI_MODEL` must be in the allow-list.
     - Test: defaults with an empty env; each override; invalid values; the returned object never contains the key value.
     - _Requirements: 8.4, 8.7, 8.8_
-  - [ ] 8.2 Implement `api/_lib/gemini-provider.ts` with an example test `api/_lib/gemini-provider.test.ts`
+  - [x] 8.2 Implement `api/_lib/gemini-provider.ts` with an example test `api/_lib/gemini-provider.test.ts`
     - `createGeminiProvider({ apiKey, model, timeoutMs, fetch? })` exactly as in the design: config error with no network for an unset key or unknown model; `MODEL_THINKING` allow-list (`gemini-3.6-flash → MINIMAL`, `gemini-3.8-flash → LOW`, `gemini-3.5-flash-lite → MINIMAL`); `retryOptions.attempts: 1`; `responseMimeType: 'application/json'`, `responseJsonSchema: NARRATOR_RESPONSE_JSON_SCHEMA`, `temperature: 0.2`, `maxOutputTokens: 512`, `thinkingConfig`, `candidateCount: 1`, `automaticContinuation: false`, `abortSignal`; SDK errors mapped to `ProviderError` without the original message or `cause`.
     - Test with an injected `fetch`: no fetch call when the key is empty; the request body carries the settings above; a 500 response becomes `ProviderError('provider-error')` whose message and properties contain no key or response text; an empty response becomes `empty`.
     - _Requirements: 4.9, 4.10, 4.11_
-  - [ ] 8.3 Implement `api/_lib/rate-limiter.ts` with an example test `api/_lib/rate-limiter.test.ts`
+  - [x] 8.3 Implement `api/_lib/rate-limiter.ts` with an example test `api/_lib/rate-limiter.test.ts`
     - `CounterStore`, `createMemoryStore(maxKeys = 10_000)` (module-scope `Map`, prunes expired keys, fails closed when full), `createRateLimiter(store, cfg, now)` with `day:<YYYY-MM-DD UTC>` and `client:<id or "anonymous">:<window>` keys incremented together or not at all. A module comment records that counters are best-effort, reset on cold start, and are not shared between instances.
     - Test with an injected clock: the daily cap stops at 8 and resets at 00:00 UTC; the per-client limit and window; a full client bucket does not consume the daily cap; missing client IDs share one bucket; a full store fails closed.
     - _Requirements: 8.4, 8.5, 8.6_
-  - [ ] 8.4 Implement `api/_lib/ledger-memo.ts` and `api/_lib/request.ts` with an example test `api/_lib/request.test.ts`
+  - [x] 8.4 Implement `api/_lib/ledger-memo.ts` and `api/_lib/request.ts` with an example test `api/_lib/request.test.ts`
     - `getLedger(caseId)`: module-scope `Map` filled on first use with `runCase('case-1', CASE_1_DEFAULT_SEED).ledger`, reused across requests.
     - `parseNarrateBody`: 405 for non-POST; 400 for a non-JSON content type; 413 over 4096 bytes (header or streamed body); 400 for invalid JSON or any key-set, type, range, or size violation listed in the design; `accusation.cursor` may exceed `cursor`.
     - Test: each rejection path with its status and generic message; a valid body with and without `accusation`; `getLedger` returns the same object on repeated calls.
     - _Requirements: 8.2, 8.3_
-  - [ ] 8.5 Implement `api/_lib/log.ts`
+  - [x] 8.5 Implement `api/_lib/log.ts`
     - `logLine(record)` writes one `JSON.stringify` line from the design's allow-listed record type (`evt`, `status`, `source`, `outcome`, `attempts`, `failedChecks`, `latencyMs`); the type cannot express a key, prompt, question, raw output, token, error message, or client address.
     - _Requirements: 8.11_
-  - [ ] 8.6 Implement `api/_lib/handler.ts` and `api/narrate.ts`
+  - [x] 8.6 Implement `api/_lib/handler.ts` and `api/narrate.ts`
     - `handleNarrate(request, ctx)` per the design's steps 1–8: parse; memoized ledger; verdict null without running the Checker when `accusation` is absent or `accusation.cursor > cursor`, else `check()` (input error → 400); provider created once per instance only when `NARRATE_LIVE === 'on'` and the key is set; `acquireLiveCall = () => liveOn && provider !== null && limiter.acquire(clientId)`; `narrate()` with the parsed committed cache; body from `toNarrationBody` (only `kind, witness, cursor, claims, unsupported, source`); `Cache-Control: no-store`; unexpected exceptions → 200 template for a valid request, else 400, never a stack trace; one log line per request.
     - `api/narrate.ts`: `export async function POST(request: Request)` delegating to `handleNarrate` with `hostClientId(request)` (first `x-forwarded-for` hop) and `process.env`.
     - _Requirements: 8.1, 8.3, 8.7, 8.8, 8.9, 8.10, 8.11_
-  - [ ] 8.7 Example tests in `api/_lib/handler.test.ts`
+  - [x] 8.7 Example tests in `api/_lib/handler.test.ts`
     - Req 8.15: default seed, `H3-jam`, pins {`EV-SPD-015610`, `EV-SPD-015611`, `EV-STS-015620-B1`}, `accusation.cursor` 380, Fake scripted with "The belt slowed because it was held." citing `EV-SPD-015611`, `NARRATE_LIVE=on`. At 375: status 200, recorded verdict null, the claim rejected by check 5, no body field about the accusation. At 380 and 381: recorded verdict `{ hypothesis: 'H3-jam', verdict: 'supported' }`, claim served with `source: 'live'`.
     - Limit reached, provider throwing, both attempts rejected, live off, and no key each return 200 with a body of the same key set and a `cache` or `template` source. Response bodies contain only Narration fields. Log lines contain the source, outcome, latency, and failed check numbers and no question text.
     - _Requirements: 8.2, 8.3, 8.7, 8.9, 8.10, 8.11, 8.15_
-  - [ ] 8.8 Sentinel-key tests in `api/_lib/handler.test.ts` and `api/_lib/gemini-provider.test.ts`
+  - [x] 8.8 Sentinel-key tests in `api/_lib/handler.test.ts` and `api/_lib/gemini-provider.test.ts`
     - Set `GEMINI_API_KEY = 'AIza' + 'S'.repeat(35)`; inject a provider that throws `new Error(sentinel)` and a Gemini provider whose fetch echoes the key in a 500 body; capture every log line and response body for valid, invalid, and failing requests; assert the sentinel appears nowhere.
     - _Requirements: 4.11, 8.10, 8.11, 8.12_
-  - [ ] 8.9 Implement `scripts/check-bundle.ts` and append it to `build`
+  - [x] 8.9 Implement `scripts/check-bundle.ts` and append it to `build`
     - Scan every file under `dist/` and exit 1 if any contains `GEMINI_API_KEY` or `@google/genai`; print only file names. Change `build` to `tsc -p tsconfig.app.json --noEmit && vite build && tsx scripts/check-bundle.ts`.
     - Together with the lint ban from task 1.4 (proved in task 1.5), this enforces that no `src/` module imports the Gemini provider or the SDK.
     - _Requirements: 8.13_
-  - [ ] 8.10 Checkpoint: run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build`; all pass
+  - [x] 8.10 Checkpoint: run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build`; all pass
     - _Requirements: 1.8, 1.9, 8.13_
 
 - [ ] 9. Cache builder and the initial testimony cache
