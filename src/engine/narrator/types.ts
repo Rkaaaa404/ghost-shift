@@ -1,6 +1,14 @@
-import type { EvidenceEntry, EvidenceId, Witness } from '../../sim';
+import type {
+  EvidenceEntry,
+  EvidenceId,
+  EvidenceLedger,
+  Witness,
+} from '../../sim';
+import type { CaseConfig } from '../case-config';
 import type { HypothesisId, Verdict } from '../checker/types';
+import type { TestimonyCache } from './cache';
 import type { QuestionIntent } from './intents';
+import type { NarratorProvider } from './providers/provider';
 import type { Claim } from './schema';
 import type { ValidationCheck, ValidationFailure } from './validation-types';
 
@@ -91,5 +99,14 @@ export function effectiveVerdict(
     : null;
 }
 
-// `NarrateDeps` needs the cache and provider types, which arrive in tasks 7.4 and
-// 7.5. It is added to this module in task 7.6, when those modules exist.
+export interface NarrateDeps {
+  ledger: EvidenceLedger;
+  config: CaseConfig;
+  cache: TestimonyCache | null;
+  provider?: NarratorProvider;
+  /** Called before each provider attempt. Default `() => false`. */
+  acquireLiveCall?: () => boolean;
+  /** Per-attempt timeout in ms. Default 4000. */
+  attemptTimeoutMs?: number;
+  observer?: (rec: AttemptRecord) => void;
+}

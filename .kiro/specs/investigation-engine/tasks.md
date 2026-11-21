@@ -199,40 +199,40 @@ Conventions for every task: `src/engine/**` is pure TypeScript (no React, DOM, n
   - [x] 6.8 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 1.8, 1.9_
 
-- [ ] 7. Template tier, cache, fake provider, and `narrate()`
-  - [ ] 7.1 Implement `templateTestimony` in `src/engine/narrator/template.ts`
+- [x] 7. Template tier, cache, fake provider, and `narrate()`
+  - [x] 7.1 Implement `templateTestimony` in `src/engine/narrator/template.ts`
     - Sensor claims per intent, The Logbook's alarm and bit-1 lines (never "never cleared"), and human notes quoted verbatim with their note ID, exactly as in the design's template table. Numbers only from `formatValue` and `wallClock`; each claim cites exactly the entries whose numbers it uses; 1–4 claims of ≤ 240 characters; `unsupported = intent === 'other' || (CAUSE_SEEKING.has(intent) && !supportedState)`.
     - _Requirements: 7.4, 7.5_
-  - [ ] 7.2 Example tests in `src/engine/narrator/template.test.ts`
+  - [x] 7.2 Example tests in `src/engine/narrator/template.test.ts`
     - Default seed: The Belt `timeline` at 380 cites `EV-SPD-015610` and `EV-SPD-015611` and states their 1-second difference, which check 4 accepts; The Logbook at 605 lists `EV-ALM-1`…`EV-ALM-3`; The Night Watch at 700 quotes `EV-NOTE-2` and `EV-NOTE-3` verbatim; `cause` before a supported verdict sets `unsupported: true`, after one `false`; `other` is always `true`. Every fixed phrase in `template.ts` contains no blocked term.
     - _Requirements: 7.4, 7.5_
-  - [ ] 7.3 Property test P16 in `src/engine/narrator/template.pbt.test.ts`
+  - [x] 7.3 Property test P16 in `src/engine/narrator/template.pbt.test.ts`
     - For every witness with a visible own entry, cursor, visible pin set, verdict, and intent, `templateTestimony` output passes `validateResponse` with the matching context and Supported_State.
     - _Requirements: 7.4, 7.5, 7.8_
-  - [ ] 7.4 Implement `src/engine/narrator/cache.ts`, the placeholder `src/data/cases/case-1/testimony-cache.json`, and the tests `src/engine/narrator/cache.test.ts` and `src/engine/narrator/cache-file.test.ts`
+  - [x] 7.4 Implement `src/engine/narrator/cache.ts`, the placeholder `src/data/cases/case-1/testimony-cache.json`, and the tests `src/engine/narrator/cache.test.ts` and `src/engine/narrator/cache-file.test.ts`
     - `TestimonyCache` type, `parseTestimonyCache(json)` (every field, responses via `parseNarratorResponse`, sort order witness → `bucketStart` → intent, unique keys), `cacheKey`, and exact-key `lookup`.
     - Placeholder file: valid metadata (`schemaVersion: 1`, `caseId`, `seed: 539365425`, `ledgerDigest` of the default ledger, `promptVersion: CURRENT_PROMPT_VERSION`, `model: "none"`) and `entries: []`, so the adapter can import it in group 8. Task 9.5 replaces it.
     - `cache.test.ts`: unsorted, duplicate, and malformed files are rejected; lookup hits and misses.
     - `cache-file.test.ts` (on the committed file): `ledgerDigest` equals SHA-256 of `serializeLedger` for the current default ledger; `promptVersion === CURRENT_PROMPT_VERSION`; every entry cites only its own witness's IDs with t ≤ `bucketStart` and passes `validateResponse` at `cursor = bucketStart`, empty pins, `supportedState: false`.
     - _Requirements: 6.3, 6.4, 6.6, 6.7, 6.8_
-  - [ ] 7.5 Implement `src/engine/narrator/providers/provider.ts` and `src/engine/narrator/providers/fake.ts` with an example test `src/engine/narrator/providers/fake.test.ts`
+  - [x] 7.5 Implement `src/engine/narrator/providers/provider.ts` and `src/engine/narrator/providers/fake.ts` with an example test `src/engine/narrator/providers/fake.test.ts`
     - `RenderedPrompt`, `NarratorProvider` (`id`, `model`, `generate(prompt, signal)`), `ProviderError` with codes `config | provider-error | empty | aborted`.
     - `createFakeProvider({ script? })` with steps `valid | raw | throw | hang`, consumed per call then `valid`; records `inputs` parsed from the `<case_data>` block; default output as in the design; `hang` resolves only on abort. Deterministic, no key or network.
     - Test: default output validates; each scripted step behaves as specified; recorded inputs equal the rendered `NarratorInput`.
     - _Requirements: 4.8, 4.12_
-  - [ ] 7.6 Implement `narrate()` in `src/engine/narrator/narrate.ts` and extend `src/engine/index.ts`
+  - [x] 7.6 Implement `narrate()` in `src/engine/narrator/narrate.ts` and extend `src/engine/index.ts`
     - Tier logic exactly as in the design: build input (errors returned as `NarrateInputError`); `silent` when the witness has no own visible entry; tier A exact cache match re-validated; tier B live only when a provider is supplied, the rendered prompt is ≤ 15 000 characters, and `acquireLiveCall()` returns true before each attempt, with one regeneration carrying `previousRejection` and a per-attempt timeout (`AbortController` plus `Promise.race`, default 4000 ms); tier C default-intent cache entry with `unsupported` raised for cause-seeking intents; tier D template. `observer` receives each attempt record; errors, timeouts, and rejections are never returned.
     - With no provider the function uses no timer or network. The barrel exports `narrate`, `templateTestimony`, `parseTestimonyCache`, `createFakeProvider`, and the narrator types; it never exports anything that needs a key.
     - _Requirements: 6.4, 6.5, 6.8, 7.1, 7.2, 7.3, 7.6, 7.7_
-  - [ ] 7.7 Example tests in `src/engine/narrator/narrate.test.ts`
+  - [x] 7.7 Example tests in `src/engine/narrator/narrate.test.ts`
     - The Night Watch at 300 is `silent` and the Fake records no call; tier order (cache hit served as `cache`; cache entry failing re-validation falls through; provider valid → `live`; first attempt rejected and second valid → `live` with `previousRejection` recorded; both rejected → default-intent cache, then template); `acquireLiveCall` returning false skips the provider; a `hang` step ends at the timeout; an empty cache and `cache: null` fall through without error.
     - _Requirements: 6.5, 6.8, 7.2, 7.3, 7.6_
-  - [ ] 7.8 Property tests P10 (narrate half), P17, and P18 in `src/engine/narrator/narrate.pbt.test.ts`
+  - [x] 7.8 Property tests P10 (narrate half), P17, and P18 in `src/engine/narrator/narrate.pbt.test.ts`
     - P10: every input recorded by the Fake during `narrate()` has only entries with t ≤ cursor that are own or pinned.
     - P17: for generated requests and Fake step sequences (valid, invalid JSON, schema violation, unknown, future, or uncited IDs, throw, hang with a short timeout), every testimony Narration passes `validateResponse` for its cursor, pins, and Supported_State, and no provider error text appears in the result.
     - P18: without a provider, identical inputs give identical Narrations.
     - _Requirements: 4.13, 7.3, 7.6, 7.7, 7.9, 7.10_
-  - [ ] 7.9 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 7.9 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 1.8, 1.9, 7.7_
 
 - [ ] 8. Server: Gemini provider, configuration, limiter, handler, and secret checks

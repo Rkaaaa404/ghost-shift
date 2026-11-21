@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "caseId": "case-1",
+  "seed": 539365425,
+  "ledgerDigest": "594a50556098afce23a5c55b6111a06a55e09bde52380b82f491f75c835a980f",
+  "promptVersion": "narrator-v1",
+  "model": "none",
+  "entries": []
+}

@@ -25,3 +25,24 @@ export type {
   ValidationResult,
 } from './narrator/validator';
 export type { Claim, NarratorResponse } from './narrator/schema';
+export { narrate } from './narrator/narrate';
+export { templateTestimony } from './narrator/template';
+export { parseTestimonyCache } from './narrator/cache';
+export type { TestimonyCache, CacheParseError } from './narrator/cache';
+export { createFakeProvider } from './narrator/providers/fake';
+export type { FakeProvider, FakeStep } from './narrator/providers/fake';
+export type {
+  NarratorProvider,
+  RenderedPrompt,
+} from './narrator/providers/provider';
+export type {
+  AttemptRecord,
+  NarrateDeps,
+  NarrateInputError,
+  NarrateRequest,
+  Narration,
+  NarrationSource,
+  Question,
+  QuestionIntent,
+  VerdictContext,
+} from './narrator/types';
