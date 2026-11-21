@@ -71,61 +71,61 @@ Conventions for every task: this spec owns `src/ui/**`, `src/main.tsx`, `index.h
   - [x] 2.8 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 19.4_
 
-- [ ] 3. State model, reducer and selectors
-  - [ ] 3.1 Create `src/ui/copy.ts`
+- [x] 3. State model, reducer and selectors
+  - [x] 3.1 Create `src/ui/copy.ts`
     - Every key of the design's copy table, including the Should strings, as constants and template functions (`hiddenPins(n, time)`, `silent(name, time)`, `verdictHidden(time)`, `reportHidden(time)`, `testimonyAnnouncement(…)`, `verdictAnnouncement(…)`, `trendSummary(…)`, `readout(…)`). The Cold_Open constants (`coldOpen.*`) are used only by `ColdOpen`. The verdict wording table goes in `verdict-copy.ts` (task 10.1). No string gives safety advice or maintenance instructions.
     - _Requirements: 3.6, 9.2, 14.1, 17.6_
-  - [ ] 3.2 Create `src/ui/state/state.ts` and `src/ui/state/actions.ts`
+  - [x] 3.2 Create `src/ui/state/state.ts` and `src/ui/state/actions.ts`
     - `UiState`, `TestimonyRecord`, `Announcement` exactly as in the design; `createInitialState({ seanceOffline })` with `cursor = maxVisited = INITIAL_CURSOR`, empty `pinSet`, `selectedWitness: 'drive'`, `endpoint: 'unknown'`, `seq: 0`. The action union holds every action of the reducer table.
     - _Requirements: 4.1, 13.9_
-  - [ ] 3.3 Implement `src/ui/state/reducer.ts`
+  - [x] 3.3 Implement `src/ui/state/reducer.ts`
     - Every rule of the design's action table: cursor clamp and round, same object when unchanged, `maxVisited`, the hidden-pin announcement when the count changes to a non-zero n, closing `detail` when it becomes future; `previousEvent` and `eventJump` never move forward; `pin` only for a known ID with t ≤ cursor, not already pinned, below 64; `unpin` only for a visible pin; `narrationReceived` failure counting (`endpoint: 'unavailable'` at two consecutive failures) and stale-seq discard; `accused` runs `check(ledger, { hypothesis, pins: visiblePins, cursor })` and resets `revealed` and `hintsShown`, or records `checkerError` (`BAD_PINS_MESSAGE` for `BAD_PINS`) leaving `current` and `pinSet` unchanged; `revealRequested` requires `current` and `cursor ≥ current.result.cursor` and calls `reveal(ledger, current.result, cursor)`; `detailOpened` only for visible IDs. Actions needing case data are ignored while `load.status !== 'ready'`.
     - Pure: no React, DOM, clock or randomness.
     - _Requirements: 4.1, 4.3, 4.7, 4.8, 9.5, 10.2, 11.9, 13.2, 13.5, 13.6, 13.7, 14.2, 14.8, 14.10, 15.2, 15.6_
-  - [ ] 3.4 Implement `src/ui/state/selectors.ts`
+  - [x] 3.4 Implement `src/ui/state/selectors.ts`
     - `visiblePins` (sorted by t, then ID), `hiddenPinCount`, `effectiveResult`, `verdictContext` (through the engine's `effectiveVerdict`), `shownReport`, `shownTestimony(witness)` (records with `cursor > state.cursor` become the hidden placeholder), `effectiveOffline`, exactly as in the design's selector table.
     - _Requirements: 9.10, 13.6, 13.8, 14.9, 15.5_
-  - [ ] 3.5 Example tests in `src/ui/state/reducer.test.ts` and `src/ui/state/selectors.test.ts`
+  - [x] 3.5 Example tests in `src/ui/state/reducer.test.ts` and `src/ui/state/selectors.test.ts`
     - One case per action rule. State-level oracles: at 660 with no pins, `H1-motor-thermal` gives `contradicted` with [`EV-SPD-015611`, `EV-STS-015620-B1`, `EV-CUR-015621`] (14.12); at 380 with {`EV-SPD-015611`, `EV-STS-015620-B1`}, `H3-jam` gives `insufficient` with only `H3-c` and candidate `EV-SPD-015610` (14.13).
     - Pin `EV-STS-015620-B1` at 380 and scrub to 370: `pinSet` unchanged, `visiblePins` empty, announcement "1 pin(s) hidden: later than 01:56:10". A stale `narrationReceived` is dropped; two failed live outcomes set `endpoint: 'unavailable'`, one `ok` in between resets the count. Reveal at a cursor below the Accusation_Cursor is ignored. Actions before `loadSucceeded` change nothing.
     - _Requirements: 9.5, 11.9, 13.6, 14.8, 14.12, 14.13_
-  - [ ] 3.6 Create the state arbitrary `src/ui/test-support/arbitraries.ts`
+  - [x] 3.6 Create the state arbitrary `src/ui/test-support/arbitraries.ts`
     - Action sequences of `cursorSet`, `cursorStepped`, `previousEvent`, `eventJump`, `pin` (IDs visible at the current cursor, random strings and future IDs), `unpin`, `accused` (each hypothesis), `revealRequested`, `hintShown`, `witnessSelected`, `narrationReceived` (bodies built by Local_Narrate), folded through the real reducer from a ready state, with cursors biased to `BOUNDARY_CURSORS`. Pure TypeScript (no JSX) so `tests/contract` can use it.
     - _Requirements: 22.2_
-  - [ ] 3.7 Property tests P1 and P2 in `src/ui/state/reducer.pbt.test.ts`
+  - [x] 3.7 Property tests P1 and P2 in `src/ui/state/reducer.pbt.test.ts`
     - P1 cursor bounds: after any action sequence the cursor is an integer in [0, 900].
     - P2 no forward jump: `previousEvent` and `eventJump` never leave a cursor greater than the one before.
     - `numRuns` 200, timeout 60 s.
     - _Requirements: 4.1, 4.3, 4.7, 4.8, 4.9, 4.10_
-  - [ ] 3.8 Property tests P3 and P4 in `src/ui/state/reducer.pbt.test.ts`
+  - [x] 3.8 Property tests P3 and P4 in `src/ui/state/reducer.pbt.test.ts`
     - P3 pin visibility: Visible_Pins is a duplicate-free subset of IDs with t ≤ cursor; a cursor action leaves `pinSet` unchanged; `pin` of an unknown or future ID changes nothing; `pinSet` size ≤ 64.
     - P4 hide-and-restore: moving earlier and back to the same cursor with no pin action restores the same Visible_Pins.
     - `numRuns` 200, timeout 60 s.
     - _Requirements: 13.2, 13.5, 13.6, 13.8, 13.9, 13.11_
-  - [ ] 3.9 Property test P5 in `src/ui/state/reducer.pbt.test.ts`
+  - [x] 3.9 Property test P5 in `src/ui/state/reducer.pbt.test.ts`
     - Report gating (state level): `shownReport` is non-null only if (current is supported, or Reveal followed the current result) and cursor ≥ the report's cursor; a new accusation clears `revealed`. `numRuns` 200, timeout 60 s.
     - _Requirements: 15.3, 15.5, 15.6, 15.7_
-  - [ ] 3.10 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 3.10 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 19.4_
 
-- [ ] 4. App shell, cold open, loading, theme and live regions
-  - [ ] 4.1 Create `src/ui/theme/tokens.ts`, `src/ui/theme/contrast.ts`, and `src/ui/theme/app.css`
+- [x] 4. App shell, cold open, loading, theme and live regions
+  - [x] 4.1 Create `src/ui/theme/tokens.ts`, `src/ui/theme/contrast.ts`, and `src/ui/theme/app.css`
     - `tokens.ts`: every token of the design's theme table with its hex value. `contrast.ts`: WCAG relative luminance, `contrastRatio`, and `CONTRAST_PAIRS` (every pair of the contrast table with its threshold).
     - `app.css`: colour only through `var(--gs-*)`; monospace stack for data, IDs and hex; handwritten stack for notes; scanlines as a background gradient; heading glow only at 24 px and larger; overlays `pointer-events: none`; focus ring 2 px solid `focus` with 2 px offset; `min-width`/`min-height: 24px` for interactive elements; the cold-open beacon rotation with a 2 s period as the only animation; `@media (prefers-reduced-motion: reduce)` turning off every animation, transition and smooth scroll; the grid (three columns ≥ 1280 px, two below 1180 px, one below 760 px, no fixed widths).
     - _Requirements: 3.5, 3.7, 8.3, 17.1, 17.2, 17.4, 17.5, 17.7, 18.6_
-  - [ ] 4.2 Example tests in `src/ui/theme/tokens.test.ts` (Node)
+  - [x] 4.2 Example tests in `src/ui/theme/tokens.test.ts` (Node)
     - Recompute every `CONTRAST_PAIRS` ratio and fail below its threshold. Read `app.css` and fail on any literal colour, any undeclared `--gs-*` variable, any animation period under 1 s (at most one flash per beacon pass), a missing `prefers-reduced-motion` block, a decorative overlay without `pointer-events: none`, or interactive selectors without the 24 px minimum.
     - _Requirements: 3.7, 17.2, 17.3, 17.4, 17.5, 18.6_
-  - [ ] 4.3 Create the accessibility primitives in `src/ui/a11y/` with tests
+  - [x] 4.3 Create the accessibility primitives in `src/ui/a11y/` with tests
     - `LiveRegions.tsx` (polite `aria-live` and verdict `role="status"`, re-render only on a new `seq`, cleared for one frame before writing), `RadioGroup.tsx` (roving tabindex; arrows, Home and End move and select; Tab leaves), `Dialog.tsx` (focus to heading on open, Tab cycles inside, Escape closes, focus returns to the opener), `use-reduced-motion.ts`, `VisuallyHidden.tsx`.
     - Tests `LiveRegions.test.tsx` (same text with a new `seq` is announced once per event, identical `seq` not re-announced), `RadioGroup.test.tsx`, `Dialog.test.tsx` (trap, Escape, focus return).
     - _Requirements: 10.3, 17.5, 18.1, 18.3_
-  - [ ] 4.4 Create `src/ui/state/context.ts` and the shared components in `src/ui/components/`
+  - [x] 4.4 Create `src/ui/state/context.ts` and the shared components in `src/ui/components/`
     - `context.ts`: the dispatch and case-data React contexts used by panels (add the file to the design's module layout table; it is a small addition the design leaves implicit under `App.tsx`).
     - `SimulatedLabel.tsx` (visible text "Simulated incident"), `Panel.tsx` (`<section aria-labelledby>` with an `h2`), `PanelBoundary.tsx` (class error boundary rendering `copy.panelError`), `PinControl.tsx` (`aria-pressed` true only for Visible_Pins, accessible name "Pin <id>"/"Unpin <id>", disabled for pinning at 64), `EvidenceLink.tsx` (button that dispatches `detailOpened`).
     - Test `src/ui/components/PanelBoundary.test.tsx`: a throwing child shows the error text and a sibling panel stays usable.
     - _Requirements: 1.1, 1.2, 1.5, 13.1, 13.5_
-  - [ ] 4.5 Implement `src/ui/app-deps.ts`, `src/ui/App.tsx`, the screens, `src/main.tsx`, and `src/ui/test-support/render.tsx`
+  - [x] 4.5 Implement `src/ui/app-deps.ts`, `src/ui/App.tsx`, the screens, `src/main.tsx`, and `src/ui/test-support/render.tsx`
     - `app-deps.ts`: `AppDeps` (`loadCase`, `fetch`, `preferences`, `sceneLoader?`) and `createBrowserDeps()` with a module-level promise memo around `loadCase`, so StrictMode cannot build twice; Retry clears the memo.
     - `App.tsx`: one `useReducer`, derived phase, `:root` token injection, context providers; after dismissal with a ready ledger, focus moves to the Scrubber (the Scrubber element exists from task 5.1; until then focus goes to the timeline heading).
     - `screens/ColdOpen.tsx` (ALARM text with icon, the two Static_Text lines, Simulated label, focused "Open the case file" button, `document` keydown for Escape, Enter, Space; reads no ledger data), `screens/LoadingScreen.tsx` (`role="status"` text, Simulated label, error text with Retry and no panels), `screens/InvestigationLayer.tsx` (header with title and Simulated label, then every Must region as a `Panel` in its `PanelBoundary` with its heading, with placeholder bodies that later groups replace, and `LiveRegions`).
@@ -133,15 +133,15 @@ Conventions for every task: this spec owns `src/ui/**`, `src/main.tsx`, `index.h
     - `test-support/render.tsx`: `renderApp({ ledger?, cache?, fetch?, preferences? })` with an injected `loadCase`, plus `renderPanel` helpers.
     - The app is now runnable with `npm run dev`: cold open, loading, then the investigation skeleton at 02:01:00.
     - _Requirements: 1.1, 1.2, 2.1, 2.4, 2.5, 2.7, 3.1, 3.2, 3.3, 3.6_
-  - [ ] 4.6 Example tests in `src/ui/screens/ColdOpen.test.tsx` and `src/ui/App.test.tsx`
+  - [x] 4.6 Example tests in `src/ui/screens/ColdOpen.test.tsx` and `src/ui/App.test.tsx`
     - Cold open: all 3.1 texts, button focused, dismissal by click, Enter, Space and Escape with no delay, no Ledger-derived value and no time other than 02:00:05, static beacon under mocked reduced motion. Dismissal with a ready ledger shows the layer at cursor 660 with focus on the Scrubber target; dismissal while loading shows `role="status"`, then the layer (3.4).
     - App: an injected `loadCase` is the only loader used and no worker is created (2.7); a rejecting `loadCase` shows the error and Retry with no panel; Retry calls `loadCase` again; "Simulated incident" is visible on the cold open, the loading screen and the layer; every 1.1 region exists with its heading and a region role.
     - _Requirements: 1.1, 1.2, 2.4, 2.5, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.8_
-  - [ ] 4.7 Source-scan tests `src/ui/no-html.test.ts` and `src/ui/source-rules.test.ts` (Node)
+  - [x] 4.7 Source-scan tests `src/ui/no-html.test.ts` and `src/ui/source-rules.test.ts` (Node)
     - `no-html.test.ts`: no `dangerouslySetInnerHTML` or `innerHTML` in any `src/ui` file.
     - `source-rules.test.ts`: in non-test `src/ui` files and `src/main.tsx`, no `Math.random`, `Date.now`, `new Date(` or `performance.now`; no `http://` or `https://` URL; `fetch(` appears only in `narration/router.ts` (added in task 9.3, so the test lists that file as the only allowed one); no `import.meta.env` and no `VITE_`; `index.html` loads no external resource.
     - _Requirements: 1.3, 9.11, 11.13, 19.6_
-  - [ ] 4.8 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 4.8 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 19.4_
 
 - [ ] 5. Scrubber and event list

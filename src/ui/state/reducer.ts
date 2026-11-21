@@ -1,0 +1,284 @@
+import {
+  BAD_PINS_MESSAGE,
+  WITNESS_NAMES,
+  check,
+  reveal,
+  wallClock,
+} from '../../engine';
+import { MAX_PINS, TESTIMONY_PER_WITNESS, WINDOW_END_T } from '../constants';
+import { copy } from '../copy';
+import type { CaseData } from '../data/load-case';
+import type { Action } from './actions';
+import { hiddenPinCountAt, visiblePinsAt } from './selectors';
+import type { TestimonyBody, TestimonyRecord, UiState } from './state';
+
+function clampCursor(t: number): number {
+  if (!Number.isFinite(t)) return Number.NaN;
+  return Math.min(WINDOW_END_T, Math.max(0, Math.round(t)));
+}
+
+function withPolite(state: UiState, text: string): UiState {
+  const seq = state.seq + 1;
+  return {
+    ...state,
+    seq,
+    announce: { ...state.announce, polite: { seq, text } },
+  };
+}
+
+/** Moves the cursor: clamps, tracks maxVisited, announces hidden-pin changes, closes a future detail. */
+function moveCursor(
+  state: UiState,
+  data: CaseData,
+  requested: number,
+): UiState {
+  const t = clampCursor(requested);
+  if (Number.isNaN(t) || t === state.cursor) return state;
+
+  const before = hiddenPinCountAt(state.pinSet, state.cursor, data.index);
+  const after = hiddenPinCountAt(state.pinSet, t, data.index);
+  let next: UiState = {
+    ...state,
+    cursor: t,
+    maxVisited: Math.max(state.maxVisited, t),
+  };
+  if (state.detail !== null && !data.index.isVisible(state.detail.id, t)) {
+    next = { ...next, detail: null };
+  }
+  if (after !== before && after > 0) {
+    next = withPolite(next, copy.hiddenPins(after, wallClock(t)));
+  }
+  return next;
+}
+
+function announceTestimony(state: UiState, record: TestimonyRecord): UiState {
+  // A reply that belongs to a later time is stored but not announced (20.4).
+  if (record.cursor > state.cursor) return state;
+  const name = WITNESS_NAMES[record.witness];
+  const time = wallClock(record.cursor);
+  const body: TestimonyBody = record.body;
+  let text: string;
+  if (body.kind === 'testimony') {
+    text = copy.testimonyAnnouncement({
+      name,
+      time,
+      claims: body.claims.map((c) => c.text),
+      unsupported: body.unsupported,
+    });
+  } else if (body.kind === 'silent') {
+    text = copy.silent(name, time);
+  } else {
+    text = copy.noAnswer;
+  }
+  return withPolite(state, text);
+}
+
+/** Keeps the newest TESTIMONY_PER_WITNESS records of each witness, newest first. */
+function addTestimony(
+  records: readonly TestimonyRecord[],
+  record: TestimonyRecord,
+): readonly TestimonyRecord[] {
+  const seen = new Map<string, number>();
+  const out: TestimonyRecord[] = [];
+  for (const r of [record, ...records]) {
+    const n = (seen.get(r.witness) ?? 0) + 1;
+    seen.set(r.witness, n);
+    if (n <= TESTIMONY_PER_WITNESS) out.push(r);
+  }
+  return out;
+}
+
+/**
+ * The single state transition function of the investigation layer. Pure: no
+ * React, DOM, clock or randomness. Actions that need the loaded case are
+ * ignored until `load.status === 'ready'`.
+ */
+export function reducer(state: UiState, action: Action): UiState {
+  switch (action.type) {
+    case 'coldOpenDismissed':
+      return state.coldOpenDismissed
+        ? state
+        : { ...state, coldOpenDismissed: true };
+    case 'loadSucceeded':
+      return { ...state, load: { status: 'ready', data: action.data } };
+    case 'loadFailed':
+      return { ...state, load: { status: 'error' } };
+    case 'retryRequested':
+      return { ...state, load: { status: 'loading' } };
+    case 'witnessSelected':
+      return state.selectedWitness === action.witness
+        ? state
+        : { ...state, selectedWitness: action.witness };
+    case 'hypothesisSelected':
+      return state.selectedHypothesis === action.hypothesis
+        ? state
+        : { ...state, selectedHypothesis: action.hypothesis };
+    case 'probeStarted':
+      return state.probeStarted ? state : { ...state, probeStarted: true };
+    case 'probeFinished':
+      return {
+        ...state,
+        endpoint: action.available ? 'available' : 'unavailable',
+        consecutiveFailures: action.available ? 0 : state.consecutiveFailures,
+      };
+    case 'seanceToggled':
+      return { ...state, seanceOffline: !state.seanceOffline };
+    default:
+      break;
+  }
+
+  if (state.load.status !== 'ready') return state;
+  const data = state.load.data;
+  const { ledger, index } = data;
+
+  switch (action.type) {
+    case 'cursorSet':
+      return moveCursor(state, data, action.t);
+    case 'cursorStepped':
+      return moveCursor(state, data, state.cursor + action.delta);
+    case 'previousEvent': {
+      const t = index.previousEventT(state.cursor);
+      return t === null ? state : moveCursor(state, data, t);
+    }
+    case 'eventJump':
+      // Never forward (4.8, 4.10).
+      return action.t <= state.cursor
+        ? moveCursor(state, data, action.t)
+        : state;
+
+    case 'pin': {
+      const entry = ledger.byId(action.id);
+      if (
+        entry === undefined ||
+        entry.t > state.cursor ||
+        state.pinSet.includes(entry.id) ||
+        state.pinSet.length >= MAX_PINS
+      ) {
+        return state;
+      }
+      return { ...state, pinSet: [...state.pinSet, entry.id] };
+    }
+    case 'unpin': {
+      const entry = ledger.byId(action.id);
+      if (
+        entry === undefined ||
+        !state.pinSet.includes(entry.id) ||
+        entry.t > state.cursor
+      ) {
+        return state;
+      }
+      return {
+        ...state,
+        pinSet: state.pinSet.filter((id) => id !== entry.id),
+      };
+    }
+    case 'pinsCleared':
+      return state.pinSet.length === 0 ? state : { ...state, pinSet: [] };
+
+    case 'questionSent':
+      return {
+        ...state,
+        pending: {
+          seq: action.seq,
+          witness: action.witness,
+          cursor: action.cursor,
+        },
+      };
+    case 'narrationReceived': {
+      let { consecutiveFailures, endpoint } = state;
+      if (action.live === 'ok') {
+        consecutiveFailures = 0;
+      } else if (action.live === 'failed') {
+        consecutiveFailures += 1;
+        if (consecutiveFailures >= 2) endpoint = 'unavailable';
+      }
+      const counted: UiState =
+        consecutiveFailures === state.consecutiveFailures &&
+        endpoint === state.endpoint
+          ? state
+          : { ...state, consecutiveFailures, endpoint };
+      const pending = state.pending;
+      // A reply for a question that is no longer the pending one is dropped (9.5).
+      if (pending === null || pending.seq !== action.seq) return counted;
+      const record: TestimonyRecord = {
+        seq: action.seq,
+        witness: pending.witness,
+        cursor: pending.cursor,
+        body: action.body,
+      };
+      return announceTestimony(
+        {
+          ...counted,
+          pending: null,
+          testimony: addTestimony(state.testimony, record),
+        },
+        record,
+      );
+    }
+
+    case 'accused': {
+      if (state.selectedHypothesis === null) return state;
+      const result = check(ledger, {
+        hypothesis: state.selectedHypothesis,
+        pins: visiblePinsAt(state.pinSet, state.cursor, index),
+        cursor: state.cursor,
+      });
+      if (!result.ok) {
+        return {
+          ...state,
+          checkerError:
+            result.error.code === 'BAD_PINS'
+              ? BAD_PINS_MESSAGE
+              : result.error.message,
+        };
+      }
+      const seq = state.seq + 1;
+      const r = result.value;
+      return {
+        ...state,
+        seq,
+        current: { seq, result: r },
+        checkerError: null,
+        revealed: null,
+        hintsShown: [],
+        announce: {
+          ...state.announce,
+          verdict: {
+            seq,
+            text: copy.verdictAnnouncement(
+              copy.verdict.word[r.verdict],
+              copy.hyp[r.hypothesis],
+            ),
+          },
+        },
+      };
+    }
+    case 'revealRequested': {
+      const current = state.current;
+      if (current === null || state.cursor < current.result.cursor) {
+        return state;
+      }
+      const report = reveal(ledger, current.result, state.cursor);
+      if (!report.ok) return state;
+      return {
+        ...state,
+        revealed: { forSeq: current.seq, report: report.value },
+      };
+    }
+    case 'hintShown':
+      return state.hintsShown.includes(action.condition)
+        ? state
+        : { ...state, hintsShown: [...state.hintsShown, action.condition] };
+
+    case 'detailOpened': {
+      const entry = ledger.byId(action.id);
+      if (entry === undefined || entry.t > state.cursor) return state;
+      return { ...state, detail: { id: entry.id } };
+    }
+    case 'detailClosed':
+      return state.detail === null ? state : { ...state, detail: null };
+
+    default:
+      return state;
+  }
+}

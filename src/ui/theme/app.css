@@ -1,0 +1,328 @@
+/*
+ * Ghost Shift: CRT-terminal theme for the 2D layer.
+ * Colour comes only from the --gs-* custom properties that App injects from
+ * theme/tokens.ts. Nothing here is a literal colour.
+ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--gs-bg);
+  color: var(--gs-text);
+}
+
+body {
+  font-family:
+    ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-weight: 700;
+}
+
+h1 {
+  font-size: 1.75rem;
+  text-shadow: 0 0 8px color-mix(in srgb, var(--gs-text) 55%, transparent);
+}
+
+h2 {
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+}
+
+p {
+  margin: 0.4rem 0;
+}
+
+/* Interactive targets are at least 24 by 24 CSS pixels (WCAG 2.2, 2.5.8). */
+button,
+[role='button'],
+[role='slider'],
+[role='radio'],
+[role='switch'],
+input,
+textarea,
+select,
+summary,
+a[href] {
+  min-width: 24px;
+  min-height: 24px;
+}
+
+button {
+  font: inherit;
+  color: var(--gs-text);
+  background: var(--gs-raised);
+  border: 1px solid var(--gs-border);
+  border-radius: 2px;
+  padding: 0.2rem 0.65rem;
+  cursor: pointer;
+}
+
+button:disabled {
+  color: var(--gs-disabled);
+  cursor: not-allowed;
+}
+
+/* Pressed state is shown by a double border as well as by the changed label. */
+button[aria-pressed='true'],
+[role='radio'][aria-checked='true'],
+[role='switch'][aria-checked='true'] {
+  border-style: double;
+  border-width: 4px;
+}
+
+textarea,
+input {
+  font: inherit;
+  color: var(--gs-text);
+  background: var(--gs-panel);
+  border: 1px solid var(--gs-border);
+}
+
+:focus-visible {
+  outline: 2px solid var(--gs-focus);
+  outline-offset: 2px;
+}
+
+a,
+.gs-link {
+  color: var(--gs-link);
+}
+
+.gs-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.gs-mono {
+  font-family:
+    ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace;
+}
+
+.gs-muted {
+  color: var(--gs-muted);
+}
+
+.gs-simulated {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  border: 1px solid var(--gs-amber);
+  color: var(--gs-amber);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.8rem;
+}
+
+/* Panels: the scanlines are part of the background, so they only darken it. */
+.gs-panel {
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 2px,
+      color-mix(in srgb, var(--gs-bg) 45%, transparent) 2px 3px
+    ),
+    var(--gs-panel);
+  border: 1px solid var(--gs-border);
+  padding: 0.6rem 0.8rem;
+  margin: 0 0 0.75rem;
+}
+
+.gs-panel-head {
+  margin-bottom: 0.4rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.gs-panel-error {
+  color: var(--gs-alarm);
+}
+
+/* Cold open and loading screens. */
+.gs-screen {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 2rem 1rem;
+  text-align: center;
+}
+
+.gs-cold-open-alarm {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  color: var(--gs-alarm);
+  font-size: 2.25rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.gs-beacon {
+  position: relative;
+  flex: none;
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 50%;
+  border: 3px solid var(--gs-alarm);
+  background: var(--gs-panel);
+  overflow: hidden;
+}
+
+/* The wedge passes the viewer once per 2 s: well under three flashes a second. */
+.gs-beacon::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(
+    from 0deg,
+    color-mix(in srgb, var(--gs-alarm) 80%, transparent) 0deg 70deg,
+    transparent 70deg 360deg
+  );
+  animation: gs-beacon-spin 2s linear infinite;
+  pointer-events: none;
+}
+
+.gs-beacon[data-motion='reduced']::before {
+  animation: none;
+}
+
+@keyframes gs-beacon-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.gs-cold-open-line {
+  font-size: 1.25rem;
+  margin: 0;
+}
+
+/* Investigation layer. */
+.gs-layer {
+  padding: 0.75rem;
+}
+
+.gs-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.gs-main {
+  display: grid;
+  gap: 0 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.gs-top {
+  grid-column: 1 / -1;
+}
+
+.gs-col {
+  min-width: 0;
+  padding: 4px;
+}
+
+@media (min-width: 760px) {
+  .gs-main {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .gs-col-c {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1180px) {
+  .gs-main {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .gs-col-c {
+    grid-column: auto;
+  }
+}
+
+@media (min-width: 1280px) {
+  .gs-col {
+    max-height: calc(100vh - 12rem);
+    overflow-y: auto;
+  }
+}
+
+/* Radio groups (witnesses, hypotheses) and the modal dialog. */
+.gs-radiogroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.gs-radiogroup > button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+}
+
+.gs-radio-description {
+  font-size: 0.8rem;
+}
+
+.gs-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: color-mix(in srgb, var(--gs-bg) 85%, transparent);
+}
+
+.gs-dialog {
+  width: 100%;
+  max-width: 40rem;
+  max-height: 90vh;
+  overflow: auto;
+  padding: 1rem;
+  background: var(--gs-raised);
+  border: 2px solid var(--gs-border);
+}
+
+/* Reduced motion switches off every animation, transition and smooth scroll. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

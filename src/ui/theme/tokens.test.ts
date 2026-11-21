@@ -1,0 +1,236 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { CONTRAST_PAIRS, contrastRatio, pairRatio } from './contrast';
+import { TOKEN_NAMES, TOKENS, cssVar, tokensToCss } from './tokens';
+import type { TokenName } from './tokens';
+
+const css = readFileSync(new URL('./app.css', import.meta.url), 'utf8');
+const noComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
+
+interface Rule {
+  selector: string;
+  body: string;
+}
+
+/** Flat list of the innermost rules, which is all this stylesheet needs (media blocks are unwrapped). */
+function rules(): Rule[] {
+  const out: Rule[] = [];
+  const re = /([^{}]+)\{([^{}]*)\}/g;
+  for (const m of noComments.matchAll(re)) {
+    out.push({
+      selector: (m[1] as string).trim().replace(/\s+/g, ' '),
+      body: m[2] as string,
+    });
+  }
+  return out;
+}
+
+function declarations(body: string): { property: string; value: string }[] {
+  return body
+    .split(';')
+    .map((d) => d.trim())
+    .filter((d) => d.includes(':'))
+    .map((d) => {
+      const i = d.indexOf(':');
+      return {
+        property: d.slice(0, i).trim().toLowerCase(),
+        value: d.slice(i + 1).trim(),
+      };
+    });
+}
+
+describe('contrast pairs (17.3)', () => {
+  it('declares only well-formed #rrggbb tokens', () => {
+    for (const name of TOKEN_NAMES) {
+      expect(TOKENS[name], name).toMatch(/^#[0-9a-f]{6}$/);
+    }
+  });
+
+  it.each(CONTRAST_PAIRS.map((p) => [`${p.fg} on ${p.bg}`, p] as const))(
+    '%s meets its threshold',
+    (_label, pair) => {
+      expect(pairRatio(pair)).toBeGreaterThanOrEqual(pair.threshold);
+    },
+  );
+
+  it('computes the WCAG ratio', () => {
+    expect(contrastRatio('#000000', '#ffffff')).toBeCloseTo(21, 5);
+    expect(contrastRatio('#ffffff', '#ffffff')).toBeCloseTo(1, 5);
+  });
+
+  it('matches the ratios measured in the design', () => {
+    const measured: readonly [TokenName, TokenName, number][] = [
+      ['text', 'bg', 15.66],
+      ['text', 'panel', 14.75],
+      ['text', 'raised', 13.65],
+      ['text', 'bandFill', 11.22],
+      ['muted', 'bg', 8.83],
+      ['amber', 'panel', 11.51],
+      ['alarm', 'bandFill', 5.67],
+      ['ok', 'raised', 11.33],
+      ['focus', 'bg', 12.24],
+      ['link', 'panel', 12.22],
+      ['disabled', 'raised', 5.18],
+      ['stamp', 'bg', 9.76],
+      ['notesInk', 'noteBg', 13.75],
+      ['lineTMP', 'panel', 8.49],
+      ['lineSPD', 'bandFill', 8.48],
+      ['lineVIB', 'panel', 9.54],
+      ['bandEdge', 'bandFill', 4.86],
+      ['cursor', 'panel', 17.33],
+      ['marker', 'bandFill', 14.29],
+      ['border', 'bandFill', 3.54],
+    ];
+    for (const [fg, bg, ratio] of measured) {
+      expect(
+        contrastRatio(TOKENS[fg], TOKENS[bg]),
+        `${fg} on ${bg}`,
+      ).toBeCloseTo(ratio, 1);
+    }
+  });
+
+  it('lists every token that is used as a foreground', () => {
+    const covered = new Set<TokenName>(CONTRAST_PAIRS.map((p) => p.fg));
+    for (const name of [
+      'text',
+      'muted',
+      'amber',
+      'alarm',
+      'ok',
+      'focus',
+      'link',
+      'disabled',
+      'stamp',
+      'notesInk',
+      'lineTMP',
+      'lineSPD',
+      'lineVIB',
+      'bandEdge',
+      'cursor',
+      'marker',
+      'border',
+    ] as const) {
+      expect(covered.has(name), name).toBe(true);
+    }
+  });
+});
+
+describe('app.css', () => {
+  it('uses no literal colour', () => {
+    const named =
+      /\b(black|white|red|green|blue|yellow|orange|purple|pink|gray|grey|cyan|magenta|lime|navy|teal|maroon|olive|silver|aqua|fuchsia|brown|gold)\b/i;
+    for (const rule of rules()) {
+      for (const { property, value } of declarations(rule.body)) {
+        const where = `${rule.selector} { ${property}: ${value} }`;
+        expect(value, where).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+        expect(value, where).not.toMatch(
+          /\b(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch)\(/i,
+        );
+        expect(value.replace(/var\([^)]*\)/g, ''), where).not.toMatch(named);
+      }
+    }
+  });
+
+  it('declares every --gs-* variable it uses', () => {
+    const declared = new Set(TOKEN_NAMES.map(cssVar));
+    const used = new Set(noComments.match(/--gs-[A-Za-z0-9]+/g) ?? []);
+    expect(used.size).toBeGreaterThan(0);
+    for (const name of used)
+      expect(declared.has(name as never), name).toBe(true);
+  });
+
+  it('injects every token as a custom property', () => {
+    const root = tokensToCss();
+    for (const name of TOKEN_NAMES) {
+      expect(root).toContain(`${cssVar(name)}:${TOKENS[name]}`);
+    }
+  });
+
+  it('has no animation shorter than one second', () => {
+    const periods: number[] = [];
+    for (const rule of rules()) {
+      for (const { property, value } of declarations(rule.body)) {
+        if (property !== 'animation' && property !== 'animation-duration')
+          continue;
+        for (const m of value.matchAll(/(\d+(?:\.\d+)?)(ms|s)\b/g)) {
+          const n = Number(m[1]);
+          periods.push(m[2] === 'ms' ? n / 1000 : n);
+        }
+      }
+    }
+    expect(periods.length).toBeGreaterThan(0);
+    for (const p of periods) expect(p).toBeGreaterThanOrEqual(1);
+  });
+
+  it('has a prefers-reduced-motion block that turns off animation, transition and smooth scroll', () => {
+    const at = noComments.indexOf('@media (prefers-reduced-motion: reduce)');
+    expect(at).toBeGreaterThanOrEqual(0);
+    const block = noComments.slice(at);
+    expect(block).toMatch(/animation:\s*none/);
+    expect(block).toMatch(/transition:\s*none/);
+    expect(block).toMatch(/scroll-behavior:\s*auto/);
+  });
+
+  it('keeps every decorative overlay from intercepting the pointer', () => {
+    let overlays = 0;
+    for (const rule of rules()) {
+      const decls = declarations(rule.body);
+      const isOverlay =
+        /::?(before|after)\b/.test(rule.selector) &&
+        decls.some((d) => d.property === 'content');
+      if (!isOverlay) continue;
+      overlays += 1;
+      expect(
+        decls.some(
+          (d) => d.property === 'pointer-events' && d.value === 'none',
+        ),
+        rule.selector,
+      ).toBe(true);
+    }
+    expect(overlays).toBeGreaterThan(0);
+  });
+
+  it('gives interactive elements a 24 px minimum target', () => {
+    const wanted = [
+      'button',
+      "[role='slider']",
+      "[role='radio']",
+      "[role='switch']",
+      'input',
+      'textarea',
+    ];
+    const sized = rules().filter((r) => {
+      const d = declarations(r.body);
+      return (
+        d.some((x) => x.property === 'min-width' && x.value === '24px') &&
+        d.some((x) => x.property === 'min-height' && x.value === '24px')
+      );
+    });
+    const selectors = sized
+      .flatMap((r) => r.selector.split(','))
+      .map((s) => s.trim());
+    for (const w of wanted) expect(selectors, w).toContain(w);
+  });
+
+  it('sets a focus ring of 2 px solid with a 2 px offset in the focus token', () => {
+    const ring = rules().find((r) => r.selector === ':focus-visible');
+    expect(ring).toBeDefined();
+    const d = declarations(ring?.body ?? '');
+    expect(d).toContainEqual({
+      property: 'outline',
+      value: '2px solid var(--gs-focus)',
+    });
+    expect(d).toContainEqual({ property: 'outline-offset', value: '2px' });
+  });
+
+  it('adds glow only to headings of 24 px and larger', () => {
+    for (const rule of rules()) {
+      const d = declarations(rule.body);
+      if (!d.some((x) => x.property === 'text-shadow')) continue;
+      const size = d.find((x) => x.property === 'font-size')?.value ?? '';
+      const rem = /^(\d+(?:\.\d+)?)rem$/.exec(size);
+      expect(rem, `${rule.selector} needs a rem font-size`).not.toBeNull();
+      expect(Number(rem?.[1]) * 16, rule.selector).toBeGreaterThanOrEqual(24);
+    }
+  });
+});

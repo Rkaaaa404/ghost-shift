@@ -1,0 +1,79 @@
+import { CASE_1_DEFAULT_SEED } from '../data/cases/case-1/scenario';
+import { runCase } from '../sim';
+import { WORKER_TIMEOUT_MS } from './constants';
+import { loadCase } from './data/load-case';
+import type { CaseData } from './data/load-case';
+import { createPlcWorker } from './data/plc-worker';
+
+/** Persists the Séance_Offline choice (12.2, 12.3). `read` is null when nothing valid is stored. */
+export interface PreferenceStore {
+  read(): boolean | null;
+  write(value: boolean): void;
+}
+
+/** Everything `App` needs from the outside, so tests can inject all of it (2.7). */
+export interface AppDeps {
+  loadCase: () => Promise<CaseData>;
+  fetch: typeof fetch;
+  preferences: PreferenceStore;
+  /** Test-only override for the scene module; production code leaves it unset. */
+  sceneLoader?: () => Promise<unknown>;
+}
+
+/** Resolves after the loading state has had a chance to paint. */
+function afterPaint(): Promise<void> {
+  return new Promise((resolve) => {
+    // A hidden tab never runs animation frames, so a timer also ends the wait.
+    const fallback = setTimeout(resolve, 250);
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        clearTimeout(fallback);
+        resolve();
+      }, 0);
+    });
+  });
+}
+
+function memoryPreferences(): PreferenceStore {
+  let value: boolean | null = null;
+  return {
+    read: () => value,
+    write: (v) => {
+      value = v;
+    },
+  };
+}
+
+/**
+ * The deps used in the browser. The case loads once per page: the promise is
+ * memoized, so StrictMode's double effect cannot build the ledger twice (2.1).
+ * A failed load clears the memo, so Retry starts a fresh attempt (2.5).
+ */
+export function createBrowserDeps(): AppDeps {
+  let memo: Promise<CaseData> | null = null;
+  return {
+    loadCase: () => {
+      if (memo === null) {
+        const attempt = loadCase({
+          createWorker: createPlcWorker,
+          buildOnMainThread: () =>
+            runCase('case-1', CASE_1_DEFAULT_SEED).ledger,
+          importCache: () =>
+            import('../data/cases/case-1/testimony-cache.json').then(
+              (m) => m.default,
+            ),
+          afterPaint,
+          workerTimeoutMs: WORKER_TIMEOUT_MS,
+        });
+        memo = attempt;
+        attempt.catch(() => {
+          if (memo === attempt) memo = null;
+        });
+      }
+      return memo;
+    },
+    fetch: globalThis.fetch.bind(globalThis),
+    // In memory until the preference store of task 9.1 replaces it.
+    preferences: memoryPreferences(),
+  };
+}
