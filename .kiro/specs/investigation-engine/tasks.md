@@ -4,78 +4,78 @@ Conventions for every task: `src/engine/**` is pure TypeScript (no React, DOM, n
 
 ## Tasks
 
-- [ ] 1. Configuration and tooling
-  - [ ] 1.1 Add the Gemini SDK dependency and the server type-check to `package.json`
+- [x] 1. Configuration and tooling
+  - [x] 1.1 Add the Gemini SDK dependency and the server type-check to `package.json`
     - Add `@google/genai@^3.6.1` to `dependencies`. Reason (already in `design.md`, "Build, lint, and test configuration changes"): Gemini structured JSON output as required by `tech.md`; imported only by `api/_lib/` and `scripts/`.
     - Change `typecheck` to `tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.sim.json && tsc --noEmit -p tsconfig.server.json`.
     - Do not add `cache:testimony` or the `check-bundle` step to `build` yet; tasks 9.3 and 8.9 add them once their scripts exist, so every script in `package.json` works at every checkpoint.
     - Run `npm install` and commit the lockfile.
     - _Requirements: 4.9_
-  - [ ] 1.2 Create `tsconfig.server.json` and update `tsconfig.app.json`
+  - [x] 1.2 Create `tsconfig.server.json` and update `tsconfig.app.json`
     - `tsconfig.server.json`: same `target`, `module`, `moduleResolution`, `skipLibCheck`, `isolatedModules`, `resolveJsonModule` as `tsconfig.sim.json`; `lib: ["ES2022"]` (no DOM), `types: ["node"]`, `strict: true`, `noEmit`, `include: ["api", "scripts"]`. `@types/node` supplies `Request`, `Response`, and `AbortSignal`. `scripts/lint-rules.test.ts` already exists, so the config has inputs before `api/` does.
     - `tsconfig.app.json`: remove `scripts` from `include` (one owner per folder). `tsconfig.sim.json` is unchanged.
     - _Requirements: 4.10_
-  - [ ] 1.3 Extend Vitest discovery in `vite.config.ts`
+  - [x] 1.3 Extend Vitest discovery in `vite.config.ts`
     - `test.include` becomes `['src/**/*.test.ts', 'scripts/**/*.test.ts', 'api/**/*.test.ts']`. Nothing else changes.
     - _Requirements: 8.1_
-  - [ ] 1.4 Add the purity-split blocks to `eslint.config.js`
+  - [x] 1.4 Add the purity-split blocks to `eslint.config.js`
     - Add `'@google/genai'` to `baseImportPaths` and `'**/api/**'`, `'**/scene/**'`, `'@google/genai/*'` to `baseImportPatterns`. Apply a block with these restrictions to all of `src/**/*.{ts,tsx}`; the sim/engine blocks keep their stricter superset and list the full set, because flat config replaces a rule's options per block.
     - New block for `api/**/*.ts` and `scripts/**/*.ts`: Node globals allowed; `no-restricted-imports` bans `react`, `react-dom`, `**/ui/**`, `**/scene/**`, `**/planning/**`. `api/**` additionally bans `**/scripts/**`.
     - Existing `src/engine/**` bans (`Math.random`, `Date`, `performance.now`, `crypto.getRandomValues`, DOM globals, `process`, `Buffer`, Node built-ins) stay unchanged.
     - _Requirements: 1.9, 4.10, 8.13_
-  - [ ] 1.5 Extend `scripts/lint-rules.test.ts`
+  - [x] 1.5 Extend `scripts/lint-rules.test.ts`
     - New cases through the ESLint Node API: `import '@google/genai'` is an error in `src/ui/x.ts` and in `src/engine/narrator/x.ts`; `process.env.X` is an error in `src/engine/narrator/x.ts` and clean in `api/_lib/x.ts` and `scripts/x.ts`; `import '../../src/ui/x'` is an error in `api/_lib/x.ts`; `import '../scripts/x'` is an error in `api/x.ts`. The existing cases keep passing.
     - _Requirements: 1.9, 4.10, 8.13_
-  - [ ] 1.6 Create `.env.example` and `scripts/env-example.test.ts`
+  - [x] 1.6 Create `.env.example` and `scripts/env-example.test.ts`
     - `.env.example` lists `GEMINI_API_KEY=` (empty), `GEMINI_MODEL=gemini-3.6-flash`, `NARRATE_LIVE=off`, `NARRATE_DAILY_CAP=8`, `NARRATE_CLIENT_MAX=4`, `NARRATE_CLIENT_WINDOW_S=3600`, `NARRATE_ATTEMPT_TIMEOUT_MS=4000`, each with a one-line comment. Confirm `.gitignore` keeps `!.env.example`.
-    - The test parses the file, asserts every variable in the design's configuration table is present, and asserts no value matches `AIza[0-9A-Za-z_-]{35}`.
+    - The test parses the file, asserts every variable in the design's configuration table is present, and asserts no value matches `AIza[0-9A-Za-z_-]{35}` or `AQ\.[0-9A-Za-z_-]{20,}`.
     - _Requirements: 8.14_
-  - [ ] 1.7 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 1.7 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 1.9, 4.10, 8.13, 8.14_
 
-- [ ] 2. Shared types and the checker
-  - [ ] 2.1 Create `src/engine/result.ts`, `src/engine/checker/types.ts`, `src/engine/case-config.ts`, and `src/engine/test-support/ledgers.ts`
+- [x] 2. Shared types and the checker
+  - [x] 2.1 Create `src/engine/result.ts`, `src/engine/checker/types.ts`, `src/engine/case-config.ts`, and `src/engine/test-support/ledgers.ts`
     - `Result<T, E>`; `HypothesisId`, `HYPOTHESIS_IDS`, `Verdict`, `Accusation` (untrusted input), `H3Condition`, `MissingEvidenceItem`, `CheckerResult`, `CheckerInputError` (fixed `BAD_PINS` message "Pinned evidence is not available at this cursor."), `CoronerStepId`, `CoronerStep`, `CoronerReport`, `RevealError` exactly as in the design. Leave out `CoronerStep.flavor` and `ReportOptions`; task 5.6 adds them with the validator.
     - `case-config.ts` holds the `CaseConfig` type only (re-exports `Bands`).
     - `test-support/ledgers.ts` memoizes `runCase('case-1', seed).ledger` for the default seed, `1`, and `0x0BADC0DE`, and exports a helper that builds the ledger for any seed (for the 25-seed example tests). No Node APIs.
     - _Requirements: 1.1, 1.4_
-  - [ ] 2.2 Implement `src/engine/checker/case-1-rules.ts` with an example test `src/engine/checker/case-1-rules.test.ts`
+  - [x] 2.2 Implement `src/engine/checker/case-1-rules.ts` with an example test `src/engine/checker/case-1-rules.test.ts`
     - Predicates `spdLow`, `spdInBand`, `curHigh`, `tmpHigh` (samples only, trend excluded), `torqueLatch`, and `H3_ORDER_T = 370`, all reading raw values against the imported `CASE_1_BANDS` (never copied numbers).
     - Test: on the default seed and on 25 generated seeds, the only `torqueLatch` entry is `EV-STS-015620-B1`; `tmpHigh` is false for every trend entry.
     - _Requirements: 1.3, 2.1, 2.2, 2.8_
-  - [ ] 2.3 Implement `src/engine/checker/h1.ts`
+  - [x] 2.3 Implement `src/engine/checker/h1.ts`
     - `T_heat` = earliest visible `tmpHigh` sample, else +∞; earliest `spdLow`, `curHigh`, and `torqueLatch` with t < `T_heat`; non-empty → `contradicted` with those IDs, else `insufficient` with empty lists. Returns IDs and the verdict only.
     - _Requirements: 2.1, 2.2, 2.3, 2.4_
-  - [ ] 2.4 Implement `src/engine/checker/h2.ts`
+  - [x] 2.4 Implement `src/engine/checker/h2.ts`
     - Flat-trend rule (visible `EV-TRD-VIB-*` with t < 0, non-empty, all in band → lowest-raw and highest-raw, earliest on ties) and the SPD 10-second drop scan (earliest b, highest-raw a in `[b.t − 10, b.t)`, earliest on ties, `a.raw − b.raw > 400`). Union, sort, `contradicted` if non-empty, else `insufficient`.
     - _Requirements: 2.5, 2.6, 2.7_
-  - [ ] 2.5 Implement `src/engine/checker/h3.ts`
+  - [x] 2.5 Implement `src/engine/checker/h3.ts`
     - Conditions (a), (b), (c) over resolved pins as in the design's H3 table; candidates from visible evidence (earliest for a and b by `(t, id)`, latest for c). All met → `supported`; otherwise `insufficient` with one item per unmet condition in order a, b, c, `candidateIds` = `[candidate]` or `[]`. Never `contradicted`.
     - _Requirements: 2.8, 2.9, 2.10, 2.11_
-  - [ ] 2.6 Implement `check()` in `src/engine/checker/check.ts` and create the barrel `src/engine/index.ts`
+  - [x] 2.6 Implement `check()` in `src/engine/checker/check.ts` and create the barrel `src/engine/index.ts`
     - Input validation in the design's order: `BAD_CURSOR` (not an integer in [0, 900]), `BAD_HYPOTHESIS`, then deduplicated pins with unknown or future IDs → `BAD_PINS` with offenders sorted by string and one fixed message for both causes.
     - Rules read only `ledger.visibleAt(cursor)`. `pins`, `contradictingIds`, and every `candidateIds` are sorted by `(t, id)`. Pure: no I/O, clock, or randomness.
     - Task 3.1 attaches the coroner's report; until then a `supported` result has no `report`.
     - `src/engine/index.ts` exports `check` and the checker types (client-safe barrel, extended in later tasks).
     - _Requirements: 1.1, 1.2, 1.4, 1.5, 1.6, 1.7, 1.8_
-  - [ ] 2.7 Property tests P1 and P2 in `src/engine/checker/check.pbt.test.ts`
+  - [x] 2.7 Property tests P1 and P2 in `src/engine/checker/check.pbt.test.ts`
     - P1: shuffled or duplicated pins give an identical `CheckerResult` for every hypothesis and cursor.
     - P2: every ID in `contradictingIds` and in every `candidateIds` has t ≤ cursor.
     - Pin generator as in the design (visible non-sample entries, SPD/CUR/TMP samples in [360, 410] ∪ [cursor − 20, cursor], a few random visible samples).
     - _Requirements: 1.2, 1.6, 1.10, 1.11_
-  - [ ] 2.8 Property tests P3 and P4 in `src/engine/checker/check.pbt.test.ts`
+  - [x] 2.8 Property tests P3 and P4 in `src/engine/checker/check.pbt.test.ts`
     - P3: `H1-motor-thermal` and `H2-bearing` are never `supported` for any cursor in [0, 900] and visible pin set.
     - P4: `H3-jam` is `supported` iff the pins satisfy (a) ∧ (b) ∧ (c), computed by an independent oracle in the test; it is never `contradicted`.
     - _Requirements: 2.11, 2.12, 2.13_
-  - [ ] 2.9 Property tests P5 and P6 in `src/engine/checker/check.pbt.test.ts`
+  - [x] 2.9 Property tests P5 and P6 in `src/engine/checker/check.pbt.test.ts`
     - P5: adding visible pins to a supported H3 accusation keeps it `supported`.
     - P6: for a fixed cursor, the H1 and H2 results are equal (ignoring the echoed `pins` field) for every pin set.
     - _Requirements: 2.14, 2.15_
-  - [ ] 2.10 Example tests in `src/engine/checker/case-1.examples.test.ts`
+  - [x] 2.10 Example tests in `src/engine/checker/case-1.examples.test.ts`
     - On the default seed and 25 generated seeds: H1 at 370 `insufficient`; H1 at 371 `contradicted` with [`EV-SPD-015611`]; H1 at 381, 403, and 900 with [`EV-SPD-015611`, `EV-STS-015620-B1`, `EV-CUR-015621`]; H2 at 0 `contradicted`; H3 {`EV-SPD-015609`, `EV-SPD-015611`, `EV-STS-015620-B1`} at 380 `supported`; the same with `EV-SPD-015610` `supported`; {`EV-SPD-015611`, `EV-STS-015620-B1`} at 380 `insufficient` with the single item `H3-c` / [`EV-SPD-015610`].
     - Input errors: cursor −1, 901, 1.5; unknown hypothesis; an unknown pin and a future pin give the same message.
     - _Requirements: 1.4, 1.5, 1.7, 2.16_
-  - [ ] 2.11 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 2.11 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 1.8, 1.9_
 
 - [ ] 3. Coroner's report and Reveal
