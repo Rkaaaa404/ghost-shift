@@ -1,5 +1,12 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { CASE_1, CASE_1_BANDS } from '../../data/cases/case-1/scenario';
+import {
+  CASE_1,
+  CASE_1_BANDS,
+  CASE_1_DEFAULT_SEED,
+} from '../../data/cases/case-1/scenario';
+import type { SampleEntry } from '../historian/evidence';
+import { serializeLedger } from '../historian/ledger';
 import { runCase } from './run-case';
 import type { PollSnapshot } from './run-case';
 
@@ -93,5 +100,69 @@ describe('P13 band margins (zero noise)', () => {
       expect(raw).toBeGreaterThanOrEqual(prev);
       prev = raw;
     }
+  });
+});
+
+describe('default-seed golden run', () => {
+  const golden = runCase('case-1', CASE_1_DEFAULT_SEED);
+  const entries = golden.ledger.entries;
+  const count = (kind: string): number =>
+    entries.filter((e) => e.kind === kind).length;
+
+  function firstSample(
+    code: SampleEntry['code'],
+    pred: (raw: number) => boolean,
+  ): SampleEntry | undefined {
+    return entries.find(
+      (e): e is SampleEntry =>
+        e.kind === 'sample' && e.code === code && e.t >= 0 && pred(e.raw),
+    );
+  }
+
+  it('has the expected entry counts', () => {
+    expect(count('sample')).toBe(4505);
+    expect(count('trend')).toBe(960);
+    expect(count('status-change')).toBe(4);
+    expect(count('alarm')).toBe(3);
+    expect(count('note')).toBe(3);
+    expect(entries).toHaveLength(5475);
+  });
+
+  it('has the derived event timeline', () => {
+    const scanMs = (bit: number): number | undefined =>
+      golden.events.find((e) => e.type === 'bit' && e.bit === bit)?.scanMs;
+    expect(scanMs(1)).toBe(380_800);
+    expect(scanMs(2)).toBe(605_500);
+    expect(scanMs(3)).toBe(605_500);
+    expect(scanMs(0)).toBe(605_500);
+
+    const sts = entries.filter(
+      (e): e is SampleEntry => e.kind === 'sample' && e.code === 'STS',
+    );
+    const words: number[] = [];
+    for (const s of sts) {
+      if (words[words.length - 1] !== s.raw) words.push(s.raw);
+    }
+    expect(words).toEqual([1, 3, 14]);
+
+    const spd = firstSample('SPD', (raw) => raw < 1150);
+    const cur = firstSample('CUR', (raw) => raw > 140);
+    const tmp = firstSample('TMP', (raw) => raw > 670);
+    expect(spd?.t).toBe(371);
+    expect(spd?.id).toBe('EV-SPD-015611');
+    expect(cur?.t).toBe(381);
+    expect(cur?.id).toBe('EV-CUR-015621');
+    expect(tmp?.t).toBe(403);
+  });
+
+  it('serializes to the pinned SHA-256 digest', () => {
+    const digest = createHash('sha256')
+      .update(serializeLedger(golden.ledger))
+      .digest('hex');
+    // Pinned once from the reviewed default-seed run. If this changes, the cached
+    // testimony owned by investigation-engine is invalid and must be regenerated.
+    expect(digest).toBe(
+      '594a50556098afce23a5c55b6111a06a55e09bde52380b82f491f75c835a980f',
+    );
   });
 });

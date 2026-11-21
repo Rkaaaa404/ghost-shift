@@ -179,27 +179,27 @@ Conventions for every task: pure TypeScript in `src/sim/` (no React, DOM, networ
     - P12: exactly the three alarms (`TORQUE WARNING`, `MOTOR OVERTEMP TRIP`, `E-STOP`), the three notes (IDs, `t`, exact texts), and the four status changes (`EV-STS-015620-B1`, `EV-STS-020005-B2`, `EV-STS-020005-B3`, `EV-STS-020005-B0`); nothing else of those kinds.
     - _Requirements: 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8_
 
-- [ ] 9. Worker handler
-  - [ ] 9.1 Implement `src/sim/plc/worker-protocol.ts` and `src/sim/plc/worker-handler.ts` with an example test `src/sim/plc/worker-handler.test.ts`
+- [x] 9. Worker handler
+  - [x] 9.1 Implement `src/sim/plc/worker-protocol.ts` and `src/sim/plc/worker-handler.ts` with an example test `src/sim/plc/worker-handler.test.ts`
     - Message types as in the design. `createWorkerHandler()` returns `(msg: WorkerRequest) => WorkerResponse`: `load` runs `runCase` and keeps the per-second register snapshots; `fc03` serves the frame with `serveFc03` against the snapshot for `floor(t)`; `t` outside `[0, windowEndT]` returns `{ type: 'error' }`.
     - Test: `load` returns the ledger entries and wire tap; an `fc03` frame at `t=381` decodes to the same five raw values as the `EV-CUR-015621` / `EV-SPD-015621` / etc. samples at `t=381`; `t=−1` and `t=901` return errors; an `fc03` before `load` returns an error.
     - _Requirements: 3.2, 8.7_
-  - [ ] 9.2 Implement `src/sim/plc/plc.worker.ts`
+  - [x] 9.2 Implement `src/sim/plc/plc.worker.ts`
     - Begins with `/// <reference lib="webworker" />`, wires `self.onmessage` to the handler and posts the response. It is the only file that uses the WebWorker lib. Run `npm run typecheck` and `npm run lint`.
     - _Requirements: 8.7, 10.6_
 
-- [ ] 10. Physics documentation
-  - [ ] 10.1 Write `docs/physics.md`
+- [x] 10. Physics documentation
+  - [x] 10.1 Write `docs/physics.md`
     - Explain, with the numeric values from `scenario.ts`: current limit 39 A and slew; the 12.0 → 13.6 A load-drag phase (the speed encoder sits on the belt and sees the jam first; the drive pulley slips and load torque builds, so current climbs inside the band; the drive saturates only once the stall is confirmed, speed < 600 rpm for 3.8 s at 380.0, then current slews to 39 A); temperature rise and the winding-model constants (ambient 30 °C, 0.0395 K/A², τ 60 s running and 300 s stopped, 20 s dead time and why); vibration spike (18.00 mm/s at 370.5, decay to 6.50, stopped 0.30) and why; I²t pickup and trip limit (about 18 s at 6 × FLA).
     - Check every number in the document against `scenario.ts`.
     - _Requirements: 7.7_
 
-- [ ] 11. Golden scenario test and final verification
-  - [ ] 11.1 Extend `src/sim/scenario/case-1.scenario.test.ts` with the default-seed golden checks
+- [x] 11. Golden scenario test and final verification
+  - [x] 11.1 Extend `src/sim/scenario/case-1.scenario.test.ts` with the default-seed golden checks
     - Run `runCase('case-1', CASE_1_DEFAULT_SEED)` and assert counts: 4505 samples, 960 trend, 4 status changes, 3 alarms, 3 notes, 5475 entries total.
     - Assert the derived timeline: bit 1 `scanMs = 380 800`, bits 2, 3, 0 `scanMs = 605 500`, status words 1 → 3 → 14, first SPD < 1150 at `t=371` (`EV-SPD-015611`), first CUR > 140 at `t=381` (`EV-CUR-015621`), first TMP > 670 at `t=403`.
     - Snapshot the SHA-256 (via `node:crypto`) of `serializeLedger`. Generate the value once, review it, then pin it with a comment that a change invalidates the cached testimony owned by `investigation-engine`.
     - _Requirements: 4.2, 4.3, 4.4, 4.5, 5.1, 5.2, 6.1, 6.5, 10.3_
-  - [ ] 11.2 Run the full gate
+  - [x] 11.2 Run the full gate
     - `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario`, `npm run build` all pass. `npm run eval:grounding` is out of scope here: it fails until `investigation-engine` creates `scripts/eval-grounding.ts`.
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6_
