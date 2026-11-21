@@ -25,3 +25,6 @@ export type {
   Witness,
 } from './historian/evidence';
 export type { RegisterBlock } from './modbus/frames';
+export { decodeRequest, decodeResponse, toHex } from './modbus/codec';
+export type { Fc03Request, Fc03Response, Fc03Exception } from './modbus/frames';
+export type { WorkerRequest, WorkerResponse } from './plc/worker-protocol';

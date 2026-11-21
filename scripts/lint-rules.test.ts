@@ -115,3 +115,106 @@ describe('server/client split lint rules', () => {
     ).toBeGreaterThanOrEqual(1);
   });
 });
+
+describe('investigation-ui lint rules', () => {
+  it.each([
+    [
+      'react in src/ui',
+      "import { useState } from 'react';\nexport const x = useState;\n",
+      'src/ui/x.tsx',
+    ],
+    [
+      'react-dom/client in src/main.tsx',
+      "import { createRoot } from 'react-dom/client';\nexport const x = createRoot;\n",
+      'src/main.tsx',
+    ],
+    [
+      'a dynamic import of the scene',
+      "export const load = () => import('../scene/index');\n",
+      'src/ui/x.tsx',
+    ],
+    [
+      'the sim barrel',
+      "import { runCase } from '../sim';\nexport const x = runCase;\n",
+      'src/ui/x.ts',
+    ],
+    [
+      'the sim barrel by index',
+      "import { runCase } from '../sim/index';\nexport const x = runCase;\n",
+      'src/ui/x.ts',
+    ],
+    [
+      'the engine barrel',
+      "import { check } from '../engine';\nexport const x = check;\n",
+      'src/ui/x.ts',
+    ],
+    [
+      'the worker handler in a UI test',
+      "import { createWorkerHandler } from '../../sim/plc/worker-handler';\nexport const x = createWorkerHandler;\n",
+      'src/ui/data/x.test.ts',
+    ],
+    [
+      'test-support in a UI test',
+      "import '../test-support/ledgers';\n",
+      'src/ui/data/x.test.ts',
+    ],
+    [
+      'the request-body builder in a contract test',
+      "import '../../src/ui/narration/request-body';\n",
+      'tests/contract/x.ts',
+    ],
+    [
+      'api/_lib/request in a contract test',
+      "import '../../api/_lib/request';\n",
+      'tests/contract/x.ts',
+    ],
+  ])('accepts %s', async (_name, code, filePath) => {
+    expect(await errorCount(code, filePath)).toBe(0);
+  });
+
+  it.each([
+    [
+      'api/_lib/request in src/ui',
+      "import '../../api/_lib/request';\n",
+      'src/ui/x.ts',
+    ],
+    [
+      'a static scene import in src/ui',
+      "import { S } from '../scene/x';\nexport const x = S;\n",
+      'src/ui/x.tsx',
+    ],
+    [
+      'a deep sim import in src/ui',
+      "import { plc } from '../sim/plc/plc';\nexport const x = plc;\n",
+      'src/ui/x.ts',
+    ],
+    [
+      'a deep engine import in src/ui',
+      "import { c } from '../engine/checker/check';\nexport const x = c;\n",
+      'src/ui/x.ts',
+    ],
+    [
+      'the worker handler in non-test UI code',
+      "import { createWorkerHandler } from '../../sim/plc/worker-handler';\nexport const x = createWorkerHandler;\n",
+      'src/ui/data/x.ts',
+    ],
+    [
+      'test-support in non-test UI code',
+      "import '../test-support/ledgers';\n",
+      'src/ui/data/x.ts',
+    ],
+    ['react in src/engine', "import 'react';\n", 'src/engine/x.ts'],
+    [
+      'the request handler in a contract test',
+      "import '../../api/_lib/handler';\n",
+      'tests/contract/x.ts',
+    ],
+    [
+      'another UI module in a contract test',
+      "import '../../src/ui/App';\n",
+      'tests/contract/x.ts',
+    ],
+  ])('rejects %s', async (_name, code, filePath) => {
+    expect(await errorCount(code, filePath)).toBeGreaterThanOrEqual(1);
+  });
+});

@@ -1,4 +1,4 @@
-﻿import { builtinModules } from 'node:module';
+import { builtinModules } from 'node:module';
 import eslint from '@eslint/js';
 import prettier from 'eslint-config-prettier';
 import tseslint from 'typescript-eslint';
@@ -38,6 +38,19 @@ const serverImportPatterns = [
   '**/planning/**',
   'react/*',
   'react-dom/*',
+];
+
+// UI blocks: react and react-dom are allowed; the Gemini SDK, api/, scripts/, planning/,
+// scene (static), tests/ and deep sim/engine imports are not.
+const uiImportPaths = ['@google/genai'];
+const uiImportGroups = [
+  '**/api/**',
+  '**/scripts/**',
+  '**/planning/**',
+  '**/scene/**',
+  '**/tests/**',
+  '@google/genai/*',
+  'react/*',
 ];
 
 const nodeBuiltinNames = builtinModules.filter((name) => !name.startsWith('_'));
@@ -134,6 +147,75 @@ export default tseslint.config(
         {
           paths: serverImportPaths,
           patterns: [...serverImportPatterns, '**/scripts/**'],
+        },
+      ],
+    },
+  },
+  {
+    // UI app code: barrels only from sim/engine, no api/scripts/scene/tests/test-support.
+    // Dynamic import() is not covered, which is how SceneSlot reaches src/scene.
+    files: ['src/ui/**/*.ts', 'src/ui/**/*.tsx', 'src/main.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: uiImportPaths,
+          patterns: [
+            { group: uiImportGroups },
+            { regex: '(^|/)sim/(?!index$).+' },
+            { regex: '(^|/)engine/(?!index$).+' },
+            { regex: '(^|/)test-support(/|$)' },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // UI test files and test-support helpers: may use test-support and the worker handler.
+    files: [
+      'src/ui/**/*.test.ts',
+      'src/ui/**/*.test.tsx',
+      'src/ui/test-support/**/*.ts',
+      'src/ui/test-support/**/*.tsx',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: uiImportPaths,
+          patterns: [
+            { group: uiImportGroups },
+            { regex: '(^|/)sim/(?!index$|plc/worker-handler$).+' },
+            { regex: '(^|/)engine/(?!index$).+' },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Contract tests: src/sim, src/engine, the request-body builder, test-support and api/_lib/request only.
+    files: ['tests/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: uiImportPaths,
+          patterns: [
+            {
+              regex:
+                '(^|/)ui/(?!narration/request-body$|test-support/[^/]+$).+',
+            },
+            { regex: '(^|/)api/(?!_lib/request$).+' },
+            {
+              group: [
+                '**/scripts/**',
+                '**/planning/**',
+                '**/scene/**',
+                '@google/genai/*',
+                'react/*',
+              ],
+            },
+          ],
         },
       ],
     },

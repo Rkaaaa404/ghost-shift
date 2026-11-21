@@ -46,3 +46,8 @@ export type {
   QuestionIntent,
   VerdictContext,
 } from './narrator/types';
+export { CASE_1_ENGINE } from './case-1';
+export { WITNESSES, WITNESS_NAMES, SIGNALS_BY_WITNESS } from './witnesses';
+export { QUESTION_INTENTS } from './narrator/intents';
+export { formatValue, wallClock } from './format';
+export { effectiveVerdict } from './narrator/types';

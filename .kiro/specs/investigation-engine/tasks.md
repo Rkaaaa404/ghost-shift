@@ -327,6 +327,9 @@ Conventions for every task: `src/engine/**` is pure TypeScript (no React, DOM, n
     - Confirm each requirement and property in the tables below has a passing test, then mark the spec complete.
     - _Requirements: 1.9, 8.13, 10.7_
 
+- [x] 12. Barrel exports for `investigation-ui` (investigation-ui requirements D2)
+  - [x] 12.1 Append the export-only lines to `src/engine/index.ts`: `CASE_1_ENGINE`, `WITNESSES`, `WITNESS_NAMES`, `SIGNALS_BY_WITNESS`, `QUESTION_INTENTS`, `formatValue`, `wallClock`, `effectiveVerdict`. No behaviour, type or test expectation changes.
+
 ## Correctness property coverage
 
 | Property | Task |

@@ -203,3 +203,6 @@ Conventions for every task: pure TypeScript in `src/sim/` (no React, DOM, networ
   - [x] 11.2 Run the full gate
     - `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario`, `npm run build` all pass. `npm run eval:grounding` is out of scope here: it fails until `investigation-engine` creates `scripts/eval-grounding.ts`.
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6_
+
+- [x] 12. Barrel exports for `investigation-ui` (investigation-ui requirements D2)
+  - [x] 12.1 Append the export-only lines to `src/sim/index.ts`: `decodeRequest`, `decodeResponse`, `toHex`, the `Fc03Request`, `Fc03Response`, `Fc03Exception` types, and the `WorkerRequest`, `WorkerResponse` types. No behaviour, type or test expectation changes.
