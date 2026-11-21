@@ -6,6 +6,8 @@ export interface RadioOption<T extends string> {
   label: string;
   /** Secondary text, exposed as the accessible description. */
   description?: string;
+  /** Extra data-* attributes for the button, for example to find it from outside. */
+  data?: Readonly<Record<`data-${string}`, string>>;
 }
 
 interface RadioGroupProps<T extends string> {
@@ -86,6 +88,7 @@ export function RadioGroup<T extends string>({
             tabIndex={index === tabbable ? 0 : -1}
             onClick={() => onChange(option.value)}
             onKeyDown={(e) => onKeyDown(e, index)}
+            {...option.data}
           >
             <span id={labelId}>{option.label}</span>
             {option.description === undefined ? null : (

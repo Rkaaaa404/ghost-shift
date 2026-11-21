@@ -48,6 +48,33 @@ describe('LiveRegions', () => {
     expect(frames).toHaveLength(0);
   });
 
+  it('wraps a time the player chose in <time data-player-time> without changing the text', () => {
+    const { container } = render(
+      <LiveRegions
+        polite={{
+          seq: 1,
+          text: '1 pin(s) hidden: later than 01:56:10',
+          playerTime: '01:56:10',
+        }}
+        verdict={null}
+      />,
+    );
+    expect(polite(container)).toHaveTextContent(
+      '1 pin(s) hidden: later than 01:56:10',
+    );
+    expect(
+      polite(container).querySelector('time[data-player-time]'),
+    ).toHaveTextContent('01:56:10');
+  });
+  it('removes the text when the announcement is cleared', () => {
+    const { container, rerender } = render(
+      <LiveRegions polite={{ seq: 1, text: 'Old' }} verdict={null} />,
+    );
+    expect(polite(container)).toHaveTextContent('Old');
+    rerender(<LiveRegions polite={null} verdict={null} />);
+    expect(polite(container)).toHaveTextContent('');
+    expect(polite(container).textContent).toBe('');
+  });
   it('announces identical text again for a new event, after clearing the region for one frame', () => {
     const { container, rerender } = render(
       <LiveRegions polite={{ seq: 1, text: 'Same' }} verdict={null} />,

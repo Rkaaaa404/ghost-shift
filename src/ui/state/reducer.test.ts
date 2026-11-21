@@ -248,6 +248,23 @@ describe('questions and testimony', () => {
     expect(s.announce.polite).toBeNull();
   });
 
+  it('clears live-region messages made at a later time when the cursor moves before them (20.1)', () => {
+    const asked = at(
+      660,
+      { type: 'questionSent', seq: 1, witness: 'belt', cursor: 660 },
+      { type: 'narrationReceived', seq: 1, body: belt(660), live: 'skipped' },
+      { type: 'hypothesisSelected', hypothesis: 'H3-jam' },
+      { type: 'accused' },
+    );
+    expect(asked.announce.polite).not.toBeNull();
+    expect(asked.announce.verdict).not.toBeNull();
+    const sameTime = applyActions(asked, { type: 'cursorSet', t: 661 });
+    expect(sameTime.announce.polite).not.toBeNull();
+    const earlier = applyActions(asked, { type: 'cursorSet', t: 370 });
+    expect(earlier.announce.polite).toBeNull();
+    expect(earlier.announce.verdict).toBeNull();
+  });
+
   it('keeps the newest three records per witness, newest first', () => {
     let s = at(660);
     for (let seq = 1; seq <= 4; seq += 1) {

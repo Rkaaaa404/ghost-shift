@@ -23,6 +23,14 @@ export interface TestimonyRecord {
 export interface Announcement {
   seq: number;
   text: string;
+  /**
+   * The cursor of the evidence the message reports. Moving the cursor before
+   * it clears the message, because its text would otherwise keep later
+   * evidence in the DOM (20.1). 0 for a message that reports none.
+   */
+  cursor: number;
+  /** A time the player chose that appears in 	ext; the live region marks it as such (20.4). */
+  playerTime?: string;
 }
 
 export type LoadState =

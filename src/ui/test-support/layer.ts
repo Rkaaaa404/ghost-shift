@@ -9,11 +9,18 @@ export type LayerUser = ReturnType<typeof renderApp>['user'];
 
 /** Renders the app with Séance offline on (by default) and opens the investigation layer. */
 export async function openLayer(
-  options: { offline?: boolean; fetch?: FakeFetch } = {},
+  options: {
+    offline?: boolean;
+    fetch?: FakeFetch;
+    sceneLoader?: () => Promise<unknown>;
+  } = {},
 ) {
   const utils = renderApp({
     preferences: memoryPreferences(options.offline ?? true),
     fetch: options.fetch ?? createFakeFetch({ kind: 'throw' }),
+    ...(options.sceneLoader === undefined
+      ? {}
+      : { sceneLoader: options.sceneLoader }),
   });
   await utils.user.keyboard('{Enter}');
   await screen.findByRole('slider', { name: copy.scrub.label });

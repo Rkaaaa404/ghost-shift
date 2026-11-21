@@ -10,19 +10,29 @@ import { copy } from '../copy';
 import type { CaseData } from '../data/load-case';
 import type { Action } from './actions';
 import { hiddenPinCountAt, visiblePinsAt } from './selectors';
-import type { TestimonyBody, TestimonyRecord, UiState } from './state';
+import type {
+  Announcement,
+  TestimonyBody,
+  TestimonyRecord,
+  UiState,
+} from './state';
 
 function clampCursor(t: number): number {
   if (!Number.isFinite(t)) return Number.NaN;
   return Math.min(WINDOW_END_T, Math.max(0, Math.round(t)));
 }
 
-function withPolite(state: UiState, text: string): UiState {
+function withPolite(
+  state: UiState,
+  text: string,
+  extra: Pick<Announcement, 'cursor'> &
+    Partial<Pick<Announcement, 'playerTime'>>,
+): UiState {
   const seq = state.seq + 1;
   return {
     ...state,
     seq,
-    announce: { ...state.announce, polite: { seq, text } },
+    announce: { ...state.announce, polite: { seq, text, ...extra } },
   };
 }
 
@@ -45,8 +55,24 @@ function moveCursor(
   if (state.detail !== null && !data.index.isVisible(state.detail.id, t)) {
     next = { ...next, detail: null };
   }
+  // A live-region message made at a later time would still carry that time's
+  // evidence in the DOM, so it goes when the cursor moves before it (20.1).
+  const { polite, verdict } = next.announce;
+  if ((polite?.cursor ?? 0) > t || (verdict?.cursor ?? 0) > t) {
+    next = {
+      ...next,
+      announce: {
+        polite: polite !== null && polite.cursor > t ? null : polite,
+        verdict: verdict !== null && verdict.cursor > t ? null : verdict,
+      },
+    };
+  }
   if (after !== before && after > 0) {
-    next = withPolite(next, copy.hiddenPins(after, wallClock(t)));
+    const time = wallClock(t);
+    next = withPolite(next, copy.hiddenPins(after, time), {
+      cursor: 0,
+      playerTime: time,
+    });
   }
   return next;
 }
@@ -70,7 +96,7 @@ function announceTestimony(state: UiState, record: TestimonyRecord): UiState {
   } else {
     text = copy.noAnswer;
   }
-  return withPolite(state, text);
+  return withPolite(state, text, { cursor: record.cursor });
 }
 
 /** Keeps the newest TESTIMONY_PER_WITNESS records of each witness, newest first. */
@@ -245,6 +271,7 @@ export function reducer(state: UiState, action: Action): UiState {
           ...state.announce,
           verdict: {
             seq,
+            cursor: state.cursor,
             text: copy.verdictAnnouncement(
               copy.verdict.word[r.verdict],
               copy.hyp[r.hypothesis],
