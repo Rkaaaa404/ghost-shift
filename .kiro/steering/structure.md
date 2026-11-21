@@ -35,6 +35,8 @@ inclusion: always
 │  ├─ build-testimony-cache.ts  offline testimony cache builder
 │  ├─ check-bundle.ts      build check: no Gemini key or SDK in the client bundle
 │  └─ lib/                 shared code for the scripts above
+├─ tests/
+│  └─ contract/            cross-spec contract tests (UI request body vs api/_lib/request.ts)
 ├─ docs/
 │  ├─ kiro-log.md          dated Kiro evidence log
 │  └─ physics.md           why the simulated values are plausible
@@ -60,6 +62,7 @@ inclusion: always
 | `incident-sim` | `src/sim/**`, `src/data/cases/**` (except cached testimony and eval fixtures), `docs/physics.md` |
 | `investigation-engine` | `src/engine/**`, `api/**`, `scripts/eval-grounding.ts`, `scripts/build-testimony-cache.ts`, `scripts/check-bundle.ts`, `scripts/lib/**`, cached testimony files, eval fixtures |
 | `investigation-ui` | `src/ui/**`, `src/main.tsx`, the UI-specific blocks of `eslint.config.js` and `vite.config.ts`, and UI cases added to `scripts/lint-rules.test.ts` |
+| `investigation-ui` (contract tests) | `tests/contract/**` |
 | `investigation-scene` | `src/scene/**`, CC0 asset files under `public/assets/scene/` |
 
 A task in one spec must not rewrite another spec's files except to consume a published type. If a change is needed across specs, update the owning spec first.
