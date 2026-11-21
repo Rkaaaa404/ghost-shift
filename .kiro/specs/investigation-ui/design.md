@@ -48,7 +48,7 @@ Default-seed value ranges used to choose the fixed chart axes (checked by a unit
 | U3 | Charts draw a `<polyline>` built by joining precomputed `"x,y"` strings for t ≤ c. Out-of-band markers are one `<path>` per direction per chart, built the same way. | Clipping a full path would put future coordinates in the DOM (20.1). One SVG node per marker would mean ~500 nodes per chart. |
 | U4 | Worker timeout 10 000 ms; probe timeout 3000 ms; live request timeout 9000 ms. | Worker: about 30× the measured 0.3 s, so it only fires when the worker is stuck. Live: the server makes at most two 4 s model attempts, so 9 s covers a slow but valid answer and stays within the 10 s cap of 11.6. |
 | U5 | The endpoint probe runs once per session: at startup if Séance_Offline is off, otherwise the first time the player turns it off. | Reconciles 11.3 with 22.3 (the keyboard solve runs with Séance offline on and a `fetch` that fails the test if called). A player who stays offline never touches the network. |
-| U6 | The scene attaches with no `src/ui` edit: `SceneSlot` uses `import.meta.glob('../scene/index.tsx')` (lazy, compiled to a dynamic `import()`), which yields nothing until `src/scene/index.tsx` exists. Tests pass a `loader` prop. | A loader constant in a UI file would make the scene spec edit a UI-owned file. |
+| U6 | The scene attaches with no `src/ui` edit: `SceneSlot` discovers `src/scene/index.tsx` with `import.meta.glob('../scene/index.tsx')` (lazy, compiled to a dynamic `import()`), which yields nothing until that file exists. The module exports a named component `Scene: (props: SceneProps) => JSX.Element`, and `SceneSlot` wraps the module's named `Scene` export with `React.lazy`. No UI file passes a loader in production code. Tests pass a `loader` prop. | A loader constant in a UI file would make the scene spec edit a UI-owned file. `tech.md` allows default exports only for route or page components, so the export is named. |
 | U7 | The request-shape property (11.11) lives in a new root folder, `tests/contract/narrate-body.pbt.test.ts`. A dedicated lint block lets that folder import `src/ui/narration/request-body.ts` and `api/_lib/request.ts` and nothing else outside `src/sim`, `src/engine` and `src/ui/test-support`. | `src/ui` may not import `api/` (19.1); `api/` and `scripts/` may not import UI code and are owned by `investigation-engine`. Needs a `structure.md` entry (Prerequisites). |
 | U8 | Custom roving-tabindex `RadioGroup` (witnesses, hypotheses) and a custom focus-trapped `Dialog`. | Native radio arrow keys and `<dialog>.showModal()` are not reliably simulated in jsdom, and the keyboard-only solve must run there. |
 | U9 | No font files. Data uses a system monospace stack; notes use a system handwritten stack with a sans-serif fallback. | A7 allows system fonts; adds no asset or license notice. |
@@ -142,6 +142,7 @@ flowchart TB
 ```
 App
 ├─ ColdOpen                          (phase cold-open)
+│  └─ SceneSlot                      (phase cold-open, Should; only when the ledger is already loaded)
 ├─ LoadingScreen                     (phase loading | load-error; Retry)
 └─ InvestigationLayer                (phase investigation)
    ├─ header: title · SimulatedLabel · SeanceSwitch (+ unreachable text)
@@ -298,6 +299,7 @@ All are pure functions of `(state, index)`; components call them through `useMem
 - Dismiss: the button (Enter or Space on it), plus a `keydown` listener on `document` for Escape, Enter and Space while the cold open is mounted. No minimum time.
 - Beacon: a CSS rotation of a gradient wedge with a 2 s period, which passes the viewer once per 2 s, below the three-flashes-per-second limit (3.7). Under Reduced_Motion the beacon is static (3.5).
 - After dismissal: `ready` → Investigation_Layer with cursor 660 and focus moved to the Scrubber in an effect; `loading` → LoadingScreen, then the same (3.3, 3.4). Nothing on the cold open reads the ledger (3.6).
+- Scene (Should): `SceneSlot` renders on this screen with phase `cold-open` only when `load.status === 'ready'` the first time the screen renders (latched, so a late load does not make the scene appear). Otherwise the cold open stays 2D. `ColdOpen` itself still reads no ledger; only the scene model derivation does, at `INITIAL_CURSOR`. The scene offers no selectable part in this phase, so its `onSelectWitness` is a no-op here. See Scene model and SceneSlot.
 
 ### Loading screen (Requirement 2)
 
@@ -473,13 +475,15 @@ export function deriveSceneViewModel(ledger: EvidenceLedger, cursor: number, fla
 
 `deriveSceneViewModel` reads only `ledger.visibleAt(cursor)`: it walks back from the end of the slice to the samples with `t === cursor`, and computes `silent` as "no visible entry with that witness". It returns no IDs or summaries (16.4) and imports only types from `src/sim` and values from the engine barrel (`WITNESSES`, `WITNESS_NAMES`, `wallClock`).
 
-`SceneSlot({ model?, onSelectWitness, loader? })`: `loader` defaults to the lazy glob entry for `../scene/index.tsx` (U6). It renders null unless a loader exists and WebGL is available (`canvas.getContext('webgl2') ?? getContext('webgl')`, checked once), and the scene component is wrapped in `React.lazy`, `Suspense` (fallback null) and an error boundary that renders null (16.8). `InvestigationLayer` computes the model only when a loader exists. This spec renders no scene (16.7).
+`SceneSlot({ model?, onSelectWitness, loader? })`: production code passes no `loader`; it defaults to the lazy glob entry for `../scene/index.tsx` (U6), and tests pass their own. The scene component is the module's named `Scene` export wrapped with `React.lazy(() => loader().then((m) => ({ default: m.Scene })))`, inside `Suspense` (fallback null) and an error boundary that renders null (16.8). `SceneSlot` renders null unless a loader exists and a WebGL 2 context is available. The check is `canvas.getContext('webgl2')` only, made once, because three requires WebGL 2 since r163; a WebGL 1 context does not count. `InvestigationLayer` computes the model only when a loader exists. This spec renders no scene (16.7).
+
+**Scene callback handling.** `onSelectWitness(w)` is the same handler for a click on a part and for a Witness_List button. It dispatches `witnessSelected { witness: w }`, then calls `ask` with the default intent (observe, "What do you see now?") at the current cursor. `ask` takes an optional witness argument for this call, so the question does not wait for the reducer to apply the selection. The usual Visible_Pins, verdict context and Séance offline rules apply, and a newer question aborts the pending one (question flow, step 1). The handler calls no focus API, so focus stays on the scene control that was activated, and the testimony reaches screen readers through the polite live region (18.4). On the Cold_Open screen the handler does nothing.
 
 ### Live regions and focus (Requirement 18)
 
 - `LiveRegions` renders two visually hidden `div`s: polite (`aria-live="polite"`) and verdict (`role="status"`). Each shows `announce.*.text` and re-renders only when `seq` changes. A repeated identical event gets a new `seq`, and the component clears the region for one frame before writing, so it is announced once per event and never twice per event.
 - What is announced: new testimony (`copy.testimonyAnnouncement`), silent replies, the no-answer text, hidden-pin count changes to non-zero, verdicts. Cursor changes are not announced; the slider's `aria-valuetext` covers them (18.3).
-- Focus moves: cold open → Scrubber; Accuse → Verdict heading; Reveal → Coroner heading; Evidence_Detail open → dialog, close → opener; pin deleted on the board → next item or board heading; Ask → stays (18.4).
+- Focus moves: cold open → Scrubber; Accuse → Verdict heading; Reveal → Coroner heading; Evidence_Detail open → dialog, close → opener; pin deleted on the board → next item or board heading; Ask → stays; scene part or Witness_List button activated → stays in the Scene (18.4).
 - Every control is a native `button`, `textarea`, or an element with an explicit role and keyboard handler. Targets have `min-width`/`min-height: 24px` (18.6). A visible focus ring uses the `focus` token, 2 px solid with a 2 px offset.
 
 ## Theme (Requirement 17)
@@ -582,7 +586,7 @@ New blocks appended after the existing ones (later blocks override `no-restricte
 
 1. **UI app code** `src/ui/**/*.{ts,tsx}`, `src/main.tsx`: `no-restricted-imports` with `paths: ['@google/genai']` and patterns: group `['**/api/**', '**/scripts/**', '**/planning/**', '**/scene/**', '**/tests/**', '@google/genai/*', 'react/*']`; regex `(^|/)sim/(?!index$).+` and `(^|/)engine/(?!index$).+` (barrels only); regex `(^|/)test-support(/|$)` for non-test files. `react`, `react-dom` and `react-dom/client` are allowed. Dynamic `import()` is not covered by the rule, which is how `SceneSlot` reaches `src/scene` (19.1, 19.2).
 2. **UI test files** `src/ui/**/*.test.{ts,tsx}`: the same, except the sim regex also allows `plc/worker-handler` (needed by the worker-equivalence test, 2.9) and `test-support` is allowed.
-3. **Scene** `src/scene/**/*.{ts,tsx}`: core `no-restricted-imports` off; `@typescript-eslint/no-restricted-imports` with patterns: group `['**/ui/**', '!**/ui/scene-model']`; group `['**/ui/scene-model']` with `allowTypeImports: true`; group `['**/engine/**', '**/api/**', '**/scripts/**', '**/planning/**']`; paths `['@google/genai']`. The `investigation-scene` spec adds `three` and friends later.
+3. **Scene** `src/scene/**`: not written here. The `investigation-scene` spec owns that ESLint block and its `lint-rules.test.ts` cases (scene D8); this spec only makes sure its UI blocks do not match `src/scene/**`.
 4. **Contract tests** `tests/**/*.ts`: may import `src/sim`, `src/engine`, `src/ui/narration/request-body`, `src/ui/test-support/*` and `api/_lib/request`; any other `src/ui` or `api` path is banned (U7).
 
 New cases in `scripts/lint-rules.test.ts`:

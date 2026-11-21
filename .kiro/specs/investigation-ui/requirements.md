@@ -388,7 +388,7 @@ Rulings on the decisions raised during drafting (the requirements are written ag
 5. FOR ALL seeds drawn by fast-check and all Cursors c in [0, 900], `deriveSceneViewModel(ledger, c, flags)` SHALL deep-equal `deriveSceneViewModel(Truncated_Ledger(c), c, flags)` (scene no-future property, failing seed printed).
 6. Example (default seed): `beaconOn` is false at 379 and true at 380; `lightsOn` is true at 604 and false at 605; the SPD value is < 1150 at 371; The Night Watch is silent at 339 and not at 340.
 7. THE UI SHALL render no 3D scene in this spec, and the full case SHALL be solvable without one.
-8. THE UI SHALL provide a top-region `SceneSlot` that renders nothing unless a lazy scene loader is supplied and WebGL is available, and that renders nothing if the loader fails, so the `investigation-scene` spec can attach its scene without editing other `src/ui` files.
+8. THE UI SHALL provide a top-region `SceneSlot` that discovers `src/scene/index.tsx` lazily (its named `Scene` export), renders nothing unless that module exists and a WebGL 2 context is available, and renders nothing if loading fails, so the `investigation-scene` spec can attach its scene without editing any `src/ui` file. On the Cold_Open it renders with phase `cold-open` only when the Ledger is already loaded (scene D12); the Cold_Open component itself reads no Ledger data.
 
 ### Requirement 17: Theme (Art direction, 2D layer)
 
