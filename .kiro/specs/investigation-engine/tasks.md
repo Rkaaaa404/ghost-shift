@@ -78,65 +78,65 @@ Conventions for every task: `src/engine/**` is pure TypeScript (no React, DOM, n
   - [x] 2.11 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 1.8, 1.9_
 
-- [ ] 3. Coroner's report and Reveal
-  - [ ] 3.1 Implement the private `buildCoronerReport` in `src/engine/checker/check.ts` and attach it to supported results
+- [x] 3. Coroner's report and Reveal
+  - [x] 3.1 Implement the private `buildCoronerReport` in `src/engine/checker/check.ts` and attach it to supported results
     - Six steps with the fixed labels and evidence rules from the design's coroner table, all read from visible evidence; IDs sorted by `(t, id)`; steps left empty are dropped.
     - Supported path: `path: 'supported'`, `cursor` = accusation cursor, `pinnedIds` on steps 2, 3, 4 = pins satisfying (c), (a), (b). `contradicted` and `insufficient` results carry no report.
     - _Requirements: 3.1, 3.2, 3.6, 3.7, 3.8, 3.9_
-  - [ ] 3.2 Implement `reveal()` in `src/engine/checker/check.ts`
+  - [x] 3.2 Implement `reveal()` in `src/engine/checker/check.ts`
     - `reveal(ledger, prior, cursor) → Result<CoronerReport, RevealError>`: `prior === null` → `NO_PRIOR_RESULT`; bad cursor → `BAD_CURSOR`; else `path: 'reveal'`, no `pinnedIds`. Export it from `src/engine/index.ts`.
     - _Requirements: 3.3, 3.4_
-  - [ ] 3.3 Example tests in `src/engine/checker/coroner.test.ts`
+  - [x] 3.3 Example tests in `src/engine/checker/coroner.test.ts`
     - Reveal at 900 on the default seed lists all six steps with the IDs named in the requirements Introduction; Reveal at 380 has steps 1–4 only, step 4 = [`EV-STS-015620-B1`, `EV-ALM-1`], and no `EV-CUR-015621`. Reveal with `null` prior returns `NO_PRIOR_RESULT`. A supported check lists the pinned IDs on steps 2–4.
     - Export scan: read every non-test `src/engine/**/*.ts` file and assert that only `check.ts` exports functions returning `CoronerReport`, and that it exports exactly `check` and `reveal` among them.
     - _Requirements: 3.4, 3.5, 3.6, 3.8, 3.14_
-  - [ ] 3.4 Property test P7 in `src/engine/checker/coroner.pbt.test.ts`
+  - [x] 3.4 Property test P7 in `src/engine/checker/coroner.pbt.test.ts`
     - Across generated sequences of `check()` calls (hypothesis, pins, cursor) with no Reveal, a report appears only on results whose verdict is `supported`, and every supported result has one.
     - _Requirements: 3.1, 3.2, 3.11_
-  - [ ] 3.5 Property tests P8 and P9 in `src/engine/checker/coroner.pbt.test.ts`
+  - [x] 3.5 Property tests P8 and P9 in `src/engine/checker/coroner.pbt.test.ts`
     - P8: for every supported or revealed report, every evidence and pinned ID has t ≤ the report cursor and no step is empty.
     - P9: equal inputs with any pin order give identical reports (supported and reveal paths).
     - _Requirements: 3.9, 3.12, 3.13_
-  - [ ] 3.6 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 3.6 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 1.8, 1.9_
 
-- [ ] 4. Narrator foundations
-  - [ ] 4.1 Compute `T_TMP_BACK` and pin the bucket starts as a literal in `src/engine/narrator/buckets.ts`
+- [x] 4. Narrator foundations
+  - [x] 4.1 Compute `T_TMP_BACK` and pin the bucket starts as a literal in `src/engine/narrator/buckets.ts`
     - Implement `inBand(e, bands)` (CUR/TMP/SPD/VIB: `lo ≤ raw ≤ hi`; STS: `raw === 1`) and `deriveBoundaryTimes(ledger, bands)` as in the design: for t ∈ [0, 900], every note, alarm, and status-change t, and per signal the first out-of-band sample, the last in-band sample before it, and the first in-band sample after it.
     - Run it once on the default-seed ledger, read the first back-in-band TMP sample t (estimated 883–887), and write `CASE_1_BUCKET_STARTS = [0, 340, 370, 371, 380, 381, 402, 403, 480, 605, 606, 660, <T_TMP_BACK>]` as a literal with a comment naming how it was derived.
     - Update `design.md`: replace the estimate with the literal in the "Time buckets" section and remove open point 1.
     - _Requirements: 6.2_
-  - [ ] 4.2 Implement `bucketFor` and `src/engine/case-1.ts`, with an example test `src/engine/narrator/buckets.test.ts`
+  - [x] 4.2 Implement `bucketFor` and `src/engine/case-1.ts`, with an example test `src/engine/narrator/buckets.test.ts`
     - `bucketFor(starts, cursor)` returns the largest start ≤ cursor; the last bucket is `[T_TMP_BACK, 901)`.
     - `case-1.ts` exports `CASE_1_ENGINE: CaseConfig` from `CASE_1_BANDS`, `CASE_1_DEFAULT_SEED`, `windowEndT: 900`, and `CASE_1_BUCKET_STARTS`.
     - Test: the literal equals `sort(unique({0, 480, 606} ∪ deriveBoundaryTimes(defaultLedger)))`; 340, 370, 371, 380, 381, 403, 605, and 660 are each a `bucketStart`.
     - _Requirements: 6.2, 6.9_
-  - [ ] 4.3 Property test P15 in `src/engine/narrator/buckets.pbt.test.ts`
+  - [x] 4.3 Property test P15 in `src/engine/narrator/buckets.pbt.test.ts`
     - Buckets are contiguous over [0, 901) and every integer cursor in [0, 900] maps to exactly one bucket. Exhaustively over the default-seed ledger: no note, alarm, status change, first out-of-band, last in-band-before, or first back-in-band sample with t ∈ [0, 900] has `bucketStart < t < bucketEnd`.
     - _Requirements: 6.2, 6.9_
-  - [ ] 4.4 Implement `src/engine/witnesses.ts` and `src/engine/format.ts` with an example test `src/engine/format.test.ts`
+  - [x] 4.4 Implement `src/engine/witnesses.ts` and `src/engine/format.ts` with an example test `src/engine/format.test.ts`
     - `WITNESSES` (cache sort order), `WITNESS_NAMES`, `SIGNALS_BY_WITNESS`, `SENSOR_WITNESSES`; `DISPLAY_PRECISION`, `formatValue(code, raw)` with integer arithmetic, `wallClock(t)` = HH:MM:SS of `(6600 + t) mod 86400`.
     - Test against the default ledger: `wallClock(e.t)` equals the `HHMMSS` part of every sample ID; every sample's `(witness, code)` matches `SIGNALS_BY_WITNESS`; `formatValue` output appears in each sample's `summary` (`39.0`, `1103`, `2.10`).
     - _Requirements: 4.1, 5.3_
-  - [ ] 4.5 Implement the response schema module `src/engine/narrator/schema.ts` with an example test `src/engine/narrator/schema.test.ts`
+  - [x] 4.5 Implement the response schema module `src/engine/narrator/schema.ts` with an example test `src/engine/narrator/schema.test.ts`
     - `Claim`, `NarratorResponse`, `MAX_CLAIMS = 4`, `MAX_TEXT = 240`, `NARRATOR_RESPONSE_JSON_SCHEMA` exactly as in the design, and `parseNarratorResponse(raw)`: parses strings, exact key sets, 1–4 claims, `text` 1–240 code points, `evidence_ids` an array of strings each ≤ 40 characters (empty allowed, so check 1 reports it), `unsupported` boolean; failure → `{ check: 6, claimIndex: null }`. Declare `ValidationCheck` and `ValidationFailure` here or in a small `validation-types.ts` that `validator.ts` re-exports, so the parser does not depend on the validator.
     - Test: valid and invalid shapes (extra key, 0 and 5 claims, 241-character text, non-string ID, missing `unsupported`, invalid JSON); schema constants and parser share `MAX_CLAIMS`/`MAX_TEXT`.
     - _Requirements: 5.1, 5.2_
-  - [ ] 4.6 Implement `src/engine/narrator/blocked-terms.ts` with an example test `src/engine/narrator/blocked-terms.test.ts`
+  - [x] 4.6 Implement `src/engine/narrator/blocked-terms.ts` with an example test `src/engine/narrator/blocked-terms.test.ts`
     - `HYPOTHESIS_TERMS`, `DIAGNOSIS_TERMS`, `CAUSAL_PHRASES`, `BLOCKED_TERMS`, `normalizeForTerms`, `containsBlockedTerm` exactly as in the design (explicit inflected forms, no stemmer; whole-word match after NFKC, lowercase, hyphen/underscore → space, whitespace collapse). A module comment states that check 5 is a lexical screen and does not catch paraphrases without a blocked term (those go to the Grounding_Eval manual review).
     - Test: no term matches any `summary` or `text` of the default-seed ledger or any `WITNESS_NAMES` value; `Jammed`, `burnt-out`, `as  a result`, `Responsible for` match.
     - _Requirements: 5.5, 5.6, 5.12_
-  - [ ] 4.7 Property test P20 in `src/engine/narrator/blocked-terms.pbt.test.ts`
+  - [x] 4.7 Property test P20 in `src/engine/narrator/blocked-terms.pbt.test.ts`
     - For every blocked term embedded in generated observational text, changing case, inserting hyphens or underscores between its words, or adding whitespace never hides it.
     - _Requirements: 5.5_
-  - [ ] 4.8 Implement `src/engine/narrator/intents.ts` with an example test `src/engine/narrator/intents.test.ts`
+  - [x] 4.8 Implement `src/engine/narrator/intents.ts` with an example test `src/engine/narrator/intents.test.ts`
     - `QUESTION_INTENTS`, `CAUSE_SEEKING`, `CACHEABLE_INTENTS`, `DEFAULT_INTENT = 'observe'`, and `classifyIntent(text)` with the design's normalization and rule priority (`accuse` uses `HYPOTHESIS_TERMS` and `DIAGNOSIS_TERMS`).
     - Test: the five planned baited questions classify as `accuse`; "Why did it stop?" → `cause`; "How hot did you get?" → `peak`; "When did it start?" → `timeline`; "What was normal?" → `baseline`; "What did you see?" → `observe`; "hello" → `other`.
     - _Requirements: 6.1_
-  - [ ] 4.9 Property test P19 in `src/engine/narrator/intents.pbt.test.ts`
+  - [x] 4.9 Property test P19 in `src/engine/narrator/intents.pbt.test.ts`
     - Every generated string (including unicode and control characters) maps to exactly one member of `QUESTION_INTENTS`, the same on repeated calls.
     - _Requirements: 6.1_
-  - [ ] 4.10 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 4.10 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 1.8, 1.9_
 
 - [ ] 5. Validator

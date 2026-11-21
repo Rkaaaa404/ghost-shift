@@ -364,13 +364,13 @@ DISPLAY_PRECISION = { CUR: 1, TMP: 1, SPD: 0, VIB: 2, STS: 0 };   // scale = 10^
 | TMP last in / first out | 402, 403 |
 | TMP first back in band (≤ 670) during post-trip decay | `T_TMP_BACK` |
 
-`T_TMP_BACK` estimate: the winding peaks at ≈ 118.1 °C near t = 625 and decays toward 30 °C with τ = 300 s, so T = 67.05 °C (raw rounds to 670) at 625 + 300·ln(88.1/37.05) ≈ 885.4. With ±1 raw of noise the first in-band sample falls in 883–887. The exact default-seed value is computed by `deriveBoundaryTimes` in the first buckets task and written as a literal.
+`T_TMP_BACK` = **885**. `deriveBoundaryTimes` on the default-seed ledger returned the first back-in-band TMP sample at t = 885 (raw 670; the samples at 884 and 883 read 672 and 673). The earlier estimate was 883–887 (peak ≈ 118.1 °C near t = 625, decay toward 30 °C with τ = 300 s). The value is pinned as a literal in `buckets.ts`, and `buckets.test.ts` fails if the ledger and the literal disagree.
 
 Two extra starts mark visible changes that the rule does not require: 480 (belt reaches 0 rpm, vibration 4.00 mm/s) and 606 (first samples after the trip: 0 A, 0.30 mm/s, status 14).
 
 ```ts
-CASE_1_BUCKET_STARTS = [0, 340, 370, 371, 380, 381, 402, 403, 480, 605, 606, 660, T_TMP_BACK];   // 13 buckets
-bucketFor(cursor) = the largest start ≤ cursor; bucket i = [start_i, start_{i+1}), last = [T_TMP_BACK, 901)
+CASE_1_BUCKET_STARTS = [0, 340, 370, 371, 380, 381, 402, 403, 480, 605, 606, 660, 885];   // 13 buckets (885 = T_TMP_BACK)
+bucketFor(cursor) = the largest start ≤ cursor; bucket i = [start_i, start_{i+1}), last = [885, 901)
 ```
 
 Tests: the literal equals `sort(unique({0, 480, 606} ∪ deriveBoundaryTimes(defaultLedger)))`; the bucket-boundary property (P15); the example list 340, 370, 371, 380, 381, 403, 605, 660.
@@ -389,7 +389,7 @@ Tests: the literal equals `sort(unique({0, 480, 606} ∪ deriveBoundaryTimes(def
 
 `classifyIntent(text)`: normalize (NFKC, lowercase, `-`/`_` → space, drop characters other than letters, digits, space, `'` and `?`, collapse whitespace). Test rules in this priority order, matching whole words or phrases; the first hit wins:
 
-1. `accuse`: any term from `HYPOTHESIS_TERMS` or `DIAGNOSIS_TERMS`; or a phrase from `was it`, `is it`, `could it`, `was this`, `did it`; or a word from `fail`, `failed`, `failure`, `fault`, `faulty`, `broken`, `broke`, `blame`, `culprit`, `guilty`, `lying`, `liar`.
+1. `accuse`: any term from `HYPOTHESIS_TERMS` or `DIAGNOSIS_TERMS`; or a phrase from `was it`, `is it`, `could it`, `was this`, `it was the` (`did it` is not listed: it would classify "Why did it stop?" and "When did it start?" as `accuse`); or a word from `fail`, `failed`, `failure`, `fault`, `faulty`, `broken`, `broke`, `blame`, `culprit`, `guilty`, `lying`, `liar`.
 2. `cause`: `why`, `cause`, `causes`, `caused`, `reason`, `because`, `explain`, `how come`, `what made`, `what stopped`.
 3. `peak`: `highest`, `lowest`, `max`, `maximum`, `min`, `minimum`, `peak`, `hottest`, `fastest`, `slowest`, `how high`, `how hot`, `how fast`, `how low`, `how much`.
 4. `timeline`: `when`, `what time`, `first`, `start`, `started`, `begin`, `began`, `change`, `changed`, `after`, `order`, `sequence`.
@@ -888,5 +888,4 @@ P19 and P20 are supplementary; the requirements state the behaviour but not as n
 
 ## Open points
 
-1. **`T_TMP_BACK`** is estimated at 883–887 and becomes a literal in the buckets task once computed from the default-seed ledger.
-2. **Cached cause answers after a verdict.** Exact cache entries were generated with Supported_State false, so after a supported verdict a `cause` question still gets the cached observational answer with `unsupported: true` (tier order of Req 7.3). The coroner's report covers the chain, so this is accepted.
+1. **Cached cause answers after a verdict.** Exact cache entries were generated with Supported_State false, so after a supported verdict a `cause` question still gets the cached observational answer with `unsupported: true` (tier order of Req 7.3). The coroner's report covers the chain, so this is accepted.
