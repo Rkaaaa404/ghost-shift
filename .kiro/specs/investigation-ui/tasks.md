@@ -422,6 +422,7 @@ Conventions for every task: this spec owns `src/ui/**`, `src/main.tsx`, `index.h
     - `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario`, and `npm run build` (including `check-bundle`) all pass with the dev route present in `vite.config.ts`. Delete `dist/` afterwards.
     - _Requirements: 11.13, 19.4_
   - [ ] 14.2 Manual `npm run dev` smoke check (steps for the user to run and report)
+    - Status (2026-11-22, Chrome via browser automation, production preview at 1280 wide): steps 1-9 pass. Cold open text and focus correct; layer opens at 02:01:00 with focus on the Scrubber and no horizontal scroll; only same-origin requests plus one `GET /api/narrate` probe (HTML reply, "Séance unreachable"); Séance offline persists across reload with no `/api/` request; "Motor overheated" is CONTRADICTED listing `EV-SPD-015611`, `EV-STS-015620-B1`, `EV-CUR-015621`; keyboard scrub and pins work and only evidence at or before the cursor is offered; The Belt testimony cites only earlier IDs (source casebook); scrubbing back hides 2 pins, the verdict and the testimony; "Conveyor jammed" at 01:56:20 is SUPPORTED with "your pin" marks and the report stops at 01:56:20. No console errors. OPEN: step 10 (Performance trace) and step 11 (dev route) not run.
     1. Run `npm run dev` with no `NARRATE_DEV_ROUTE` set and open the printed local URL in Chrome at 1280×720.
     2. Cold open: "ALARM", "Line 3 stopped 02:00:05", "The 2:00 AM Line Stop" and "Simulated incident" are visible, and "Open the case file" has focus. Press Enter.
     3. The layer opens at 02:01:00 with focus on the Scrubber, every panel visible, and no horizontal scrollbar.
@@ -429,7 +430,7 @@ Conventions for every task: this spec owns `src/ui/**`, `src/main.tsx`, `index.h
     5. Turn "Séance offline" on, reload, and confirm the switch stays on and no `/api/narrate` request is made.
     6. Accuse "Motor overheated" with no pins: "CONTRADICTED" lists `EV-SPD-015611`, `EV-STS-015620-B1`, `EV-CUR-015621`.
     7. Using only the keyboard, scrub to 01:56:10, pin `EV-SPD-015610`; step to 01:56:11, pin `EV-SPD-015611`; step to 01:56:20, pin `EV-STS-015620-B1` from the Alarm log; ask The Belt "What do you see now?" and read the testimony with its evidence links.
-    8. Scrub back to 01:56:10: the board says "1 pin(s) hidden: later than 01:56:10" (with no ID), and the verdict shows "Verdict recorded at 02:01:00…". Scrub forward again and the pins return.
+    8. Scrub back to 01:56:10: the board says "2 pin(s) hidden: later than 01:56:10" (with no ID; the 01:56:11 and 01:56:20 pins are both later), and the verdict shows "Verdict recorded at 02:01:00…". Scrub forward again and the pins return.
     9. At 01:56:20 accuse "Conveyor jammed": "SUPPORTED" and the coroner's report appear with "your pin" marks.
     10. In the Performance panel, record the page load (worker path) and confirm no main-thread task over 200 ms (2.8); record the longest task in `docs/kiro-log.md`.
     11. Optional, no model cost: stop the server, run with `NARRATE_DEV_ROUTE=on` and `NARRATE_LIVE` unset (off), turn Séance offline off, reload, and confirm the unreachable text is gone and testimony shows source "casebook" or "template" from the server. Do not set `NARRATE_LIVE=on` for this check.
