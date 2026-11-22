@@ -410,7 +410,7 @@ describe('guide: one announcement per step, and a note that is not evidence (16.
     const rule =
       /\.gs-room > \.gs-guide-row\s*\{([^}]*)\}/.exec(CSS)?.[1] ?? '';
     expect(rule).toMatch(/grid-area:\s*guide/);
-    expect(rule).toMatch(/max-height:\s*96px/);
+    expect(rule).not.toMatch(/max-height|overflow/);
     expect(note().parentElement).toHaveClass('gs-room');
     expect(
       note().compareDocumentPosition(

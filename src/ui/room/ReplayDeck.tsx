@@ -100,7 +100,8 @@ export const ReplayDeck = memo(function ReplayDeck({
           {...rewindGuide}
           onClick={() => dispatch({ type: 'cursorSet', t: 0 })}
         >
-          <span aria-hidden="true">⏮</span> {copy.deck.rewind}
+          <span aria-hidden="true">⏮</span>{' '}
+          <span className="gs-deck-label">{copy.deck.rewind}</span>
         </button>
         <button
           type="button"
@@ -108,7 +109,8 @@ export const ReplayDeck = memo(function ReplayDeck({
           {...backGuide}
           onClick={() => dispatch({ type: 'cursorStepped', delta: -1 })}
         >
-          <span aria-hidden="true">◀</span> {copy.deck.back}
+          <span aria-hidden="true">◀</span>{' '}
+          <span className="gs-deck-label">{copy.deck.back}</span>
         </button>
         <GuideTag target="step-back" />
         <button
@@ -127,7 +129,8 @@ export const ReplayDeck = memo(function ReplayDeck({
           aria-label={copy.deck.forwardName}
           onClick={() => dispatch({ type: 'cursorStepped', delta: 1 })}
         >
-          {copy.deck.forward} <span aria-hidden="true">▶</span>
+          <span className="gs-deck-label">{copy.deck.forward}</span>{' '}
+          <span aria-hidden="true">▶</span>
         </button>
         <button
           type="button"
@@ -158,10 +161,12 @@ export const ReplayDeck = memo(function ReplayDeck({
         />
         <button
           type="button"
+          aria-label={copy.deck.previousEvent}
           disabled={index.previousEventT(cursor) === null}
           onClick={() => dispatch({ type: 'previousEvent' })}
         >
-          <span aria-hidden="true">[</span> {copy.deck.previousEvent}
+          <span aria-hidden="true">[</span>{' '}
+          <span className="gs-deck-label">{copy.deck.previousEvent}</span>
         </button>
         <button
           type="button"

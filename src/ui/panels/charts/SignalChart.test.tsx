@@ -175,6 +175,13 @@ describe('SignalChart sparkline (9.4)', () => {
     expect(screen.queryByRole('button', { name: /^Pin / })).toBeNull();
   });
 
+  it('stretches to fill its box width, while the full chart keeps its aspect ratio', () => {
+    const { container } = spark('SPD', 605, 'card-title');
+    expect(svg(container).getAttribute('preserveAspectRatio')).toBe('none');
+    expect(svg(container).getAttribute('viewBox')).toBe('0 0 920 160');
+    const full = chart('SPD', 605);
+    expect(svg(full.container).hasAttribute('preserveAspectRatio')).toBe(false);
+  });
   it('keeps the band edges, markers, alarm lines and the cursor line', () => {
     const { container } = spark('SPD', 605, 'card-title');
     const root = svg(container);

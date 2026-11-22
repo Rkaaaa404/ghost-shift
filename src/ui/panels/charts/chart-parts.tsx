@@ -66,14 +66,21 @@ export function TickLayer({ axis }: { axis: AxisSpec }): React.JSX.Element {
   );
 }
 
-/** Shared SVG frame: fixed viewBox, uniform scaling. */
+/**
+ * Shared SVG frame with a fixed viewBox. Full charts scale uniformly. A
+ * stretched frame fills its box horizontally whatever height the CSS gives it,
+ * so the time mapping (x = 10 + t of 920) holds across the whole box width.
+ */
 export function ChartSvg({
   labelledBy,
   children,
   pointer,
+  stretch = false,
 }: {
   labelledBy: string;
   children: React.ReactNode;
+  /** Fill the box width and height (preserveAspectRatio none), for Sparklines. */
+  stretch?: boolean;
   /** Mouse handlers for the hover and click shortcuts (Should 24.1). */
   pointer?: Pick<
     React.SVGProps<SVGSVGElement>,
@@ -84,6 +91,7 @@ export function ChartSvg({
     <svg
       className="gs-chart-svg"
       viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
+      preserveAspectRatio={stretch ? 'none' : undefined}
       role="img"
       aria-labelledby={labelledBy}
       {...pointer}

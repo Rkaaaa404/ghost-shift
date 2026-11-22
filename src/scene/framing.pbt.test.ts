@@ -23,6 +23,10 @@ const EXAMPLE_ASPECTS: readonly number[] = [
   16 / 9,
   1024 / 600,
   1280 / 552,
+  // The canvas sizes once the Witness_List row (34 px) sits under it.
+  640 / 453,
+  640 / 372,
+  1280 / 518,
   21 / 9,
 ];
 

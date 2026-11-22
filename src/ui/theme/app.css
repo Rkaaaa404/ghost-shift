@@ -841,8 +841,19 @@ html[data-effects='reduced'] *::after {
   margin: 0;
 }
 
+/*
+ * The Sparkline stretches to its box (preserveAspectRatio none), so it is as
+ * wide as the card whatever height it has. Strokes keep their width.
+ */
 .gs-sparkline .gs-chart-svg {
-  max-height: 5rem;
+  height: 5rem;
+}
+
+.gs-sparkline .gs-band-edge,
+.gs-sparkline .gs-alarm-line,
+.gs-sparkline .gs-hover-line,
+.gs-sparkline .gs-cursor-line {
+  vector-effect: non-scaling-stroke;
 }
 
 /* Conversation log and evidence chips (investigation-room 7.2, 7.3). */
@@ -1132,17 +1143,17 @@ html[data-effects='reduced'] *::after {
   height: 100%;
 }
 
+/* Sized by its content: nothing in the deck scrolls or clips (24.1). Positioned, so
+   its visually hidden text stays inside it and adds no scroll height to the room. */
 .gs-room > .gs-deck-slot {
   grid-area: deck;
+  position: relative;
   min-width: 0;
-  max-height: 120px;
-  overflow-y: auto;
 }
 
+/* Sized by its text and buttons, with no inner scroll box (16.9). */
 .gs-room > .gs-guide-row {
   grid-area: guide;
-  max-height: 96px;
-  overflow-y: auto;
 }
 
 /* Below 1280 px the Notebook covers the room, on a higher layer. */
@@ -1252,6 +1263,28 @@ html[data-effects='reduced'] *::after {
   min-width: 6rem;
 }
 
+/* Below 1280 px the transport labels give way to their glyphs; the accessible names stay. */
+@media (max-width: 1279px) {
+  .gs-deck-row > button {
+    position: relative;
+  }
+
+  .gs-deck-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .gs-deck-row {
+    column-gap: 0.4rem;
+  }
+}
+
 /*
  * Guide highlight (investigation-room 16.4, 16.11, D14). A static 3 px dashed
  * frame in the guide token, drawn over the target. It has no animation and no
@@ -1287,7 +1320,8 @@ button[data-guide-active] {
 
 .gs-room-view[data-guide-target='room-witness'] .gs-scene-witnesses {
   outline: 3px dashed var(--gs-guide);
-  outline-offset: 3px;
+  /* Inside the row: it sits on the Room_View edge, which clips an outer frame. */
+  outline-offset: -3px;
 }
 
 .gs-guide-tag {

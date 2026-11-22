@@ -319,16 +319,27 @@ describe('layout (2.5, 24.2, 24.3, D7)', () => {
     expect(CSS).toMatch(/animation:\s*gs-notebook-in\s+160ms/);
   });
 
-  it('limits the top bar to 48 px, the deck to 120 px, the guide row to 96 px, and scrolls only Notebook pages', () => {
-    expect(CSS).toMatch(/grid-template-rows:\s*minmax\(48px,\s*auto\)/);
+  it('sizes the deck and guide rows by their content, and scrolls only Notebook pages', () => {
     expect(CSS).toMatch(
-      /\.gs-room\s*>\s*\.gs-deck-slot\s*\{[^}]*max-height:\s*120px/,
+      /grid-template-rows:\s*minmax\(48px,\s*auto\)\s+minmax\(0,\s*1fr\)\s+auto\s+auto/,
     );
-    expect(CSS).toMatch(
-      /\.gs-room\s*>\s*\.gs-guide-row\s*\{[^}]*max-height:\s*96px/,
-    );
+    const slot =
+      /\.gs-room\s*>\s*\.gs-deck-slot\s*\{([^}]*)\}/.exec(CSS)?.[1] ?? '';
+    const guide =
+      /\.gs-room\s*>\s*\.gs-guide-row\s*\{([^}]*)\}/.exec(CSS)?.[1] ?? '';
+    // A capped, scrolling row clipped the deck and let its hidden text grow the room's scroll height.
+    expect(slot).not.toMatch(/max-height|overflow/);
+    expect(slot).toMatch(/position:\s*relative/);
+    expect(guide).not.toMatch(/max-height|overflow/);
     expect(CSS).toMatch(/\.gs-room\s*\{[^}]*overflow:\s*hidden/);
     expect(CSS).toMatch(/\.gs-notebook-page\s*\{[^}]*overflow-y:\s*auto/);
+  });
+
+  it('hides the deck transport labels below 1280 px with a clipped, not removed, style', () => {
+    const media =
+      /@media \(max-width: 1279px\)\s*\{([\s\S]*?)\n\}/.exec(CSS)?.[1] ?? '';
+    expect(media).toMatch(/\.gs-deck-label\s*\{[^}]*clip-path/);
+    expect(media).not.toMatch(/\.gs-deck-label\s*\{[^}]*display:\s*none/);
   });
 });
 

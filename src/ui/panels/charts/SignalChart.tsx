@@ -84,6 +84,7 @@ export const SignalChart = memo(function SignalChart({
       )}
       <ChartSvg
         labelledBy={plotName}
+        stretch={sparkline}
         pointer={{
           onMouseMove: (e) =>
             setPointerT(

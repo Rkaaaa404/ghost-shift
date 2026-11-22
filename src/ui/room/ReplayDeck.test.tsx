@@ -62,7 +62,7 @@ describe('ReplayDeck controls (5.1 to 5.11)', () => {
       '1x',
       '4x',
       '16x',
-      '[ Previous event',
+      'Previous event',
       // The optional Should 30.1 switch comes after the required controls (5.2).
       'Stop at alarms',
     ]);
@@ -74,6 +74,20 @@ describe('ReplayDeck controls (5.1 to 5.11)', () => {
     ).toBeTruthy();
   });
 
+  it('keeps the transport words in label spans, so a narrow deck can shorten them and the names stay', () => {
+    setup(380);
+    const deck = screen.getByRole('region', { name: copy.deck.heading });
+    for (const name of [
+      'Rewind to start',
+      'Back one second',
+      'Forward one second',
+      'Previous event',
+    ]) {
+      const button = within(deck).getByRole('button', { name });
+      expect(button.getAttribute('aria-label')).toBe(name);
+      expect(button.querySelector('.gs-deck-label')).not.toBeNull();
+    }
+  });
   it('Start, step back and step forward move the cursor', async () => {
     const { user, read } = setup(380);
     await user.click(screen.getByRole('button', { name: 'Back one second' }));
