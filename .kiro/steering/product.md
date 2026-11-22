@@ -17,11 +17,11 @@ A simulated PLC runs a conveyor through a scripted fault and publishes its state
 
 ## Core loop
 
-1. Cold open: alarm sounds, the line has stopped, and the case file opens.
-2. Replay: a timeline scrubber drives synchronized signal charts, a Modbus wire tap (raw register bytes), and the alarm log.
-3. Question a witness at the current scrub time. Testimony cites evidence IDs.
-4. Pin evidence to the board.
-5. Accuse: choose a hypothesis and attach pinned evidence.
+1. Cold open: alarm sounds, the line has stopped, and the case file opens. A first-time player is coached by the night foreman through the steps below.
+2. **Watch the replay:** the replay deck plays the night forward and backward (rewind, step, play at 1x/4x/16x). The notebook's machine readings, the Modbus wire tap and the alarm log follow the same cursor.
+3. **Ask machines:** question a witness at the current time, by clicking it in the room or choosing it in the notebook. Testimony cites evidence IDs.
+4. **Collect clues:** pin evidence to the notebook's clue board.
+5. **Accuse:** file an incident report naming a hypothesis, with pinned evidence attached.
 6. Verdict: **supported**, **contradicted**, or **insufficient**, showing the evidence the player missed.
 7. Coroner's report: the causal chain with citations.
 
@@ -35,18 +35,20 @@ A simulated PLC runs a conveyor through a scripted fault and publishes its state
 - **Simulated, and labeled as such.** Every incident view shows a "Simulated incident" label. This is a training and incident-review tool, not industrial control, not a safety system, not a diagnostic product. Never generate safety advice.
 - **Spooky theme serves function.** Atmosphere (alarm states, graveyard-shift tone, witness voices) must never hide information or slow the investigation.
 - **Accessible.** Keyboard-operable scrubbing and pinning; alarm states never conveyed by color alone; readable contrast in the dark theme; respect `prefers-reduced-motion`.
-- **The 3D scene is never required.** The full case must be solvable from the 2D investigation panels alone (keyboard, reduced motion, no WebGL). The scene mirrors the same evidence; it never shows anything the panels cannot.
+- **First-time players are coached.** A guided first case, spoken by a night foreman in shift notes (never a visible person and never evidence), waits for each real action and can be skipped or replayed. A plain-language glossary and a three-tier hint button are always available. Coaching never reveals evidence later than the cursor and never decides a verdict.
+- **The 3D scene is never required.** The full case must be solvable without it: from the 2D backdrop, the notebook and the replay deck alone (keyboard, reduced motion, no WebGL). The scene mirrors the same evidence; it never shows anything the notebook cannot.
 
 ## Art direction
 
-**Low-poly PSX-style 3D over a 2D investigation layer**, in the spirit of indie horror games: one consistent retro look, no hand-drawn sprites.
+**The room is the main screen.** The player stands in the shed at Line 3: the low-poly PSX-style 3D scene fills the screen, or a static 2D illustrated backdrop of the same shed when WebGL is unavailable or the scene fails. The notebook and the replay deck are the interface over it. One consistent retro look, in the spirit of indie horror games, no hand-drawn sprites.
 
-- **Scene (top):** Line 3 at 2 AM, in a dim factory with a control booth. Rendered at low resolution (about 320×240) and upscaled with hard pixels, with slight vertex snapping, ordered dithering, flicker and fog, so the 3D reads as pixel art.
-- **The scene replays the evidence.** It is driven by the scrub cursor and shows only evidence visible at the cursor: belt motion follows The Belt's speed, motor glow follows The Stator's temperature, vibration shakes the frame, the alarm beacon turns when the torque warning latches, and lights die at the trip.
-- **Machines are the witnesses.** Clicking (or keyboard-selecting) a machine part questions that witness; the scene doubles as the witness menu.
+- **The shed (full screen):** Line 3 at 2 AM, in a dim factory with a control booth, framed so the whole line is centred and every witness part is readable, including with the lights out. Rendered at low resolution (about 320×240) and upscaled with hard pixels, with slight vertex snapping, ordered dithering, flicker and fog, so the 3D reads as pixel art. The 2D backdrop has keyboard-reachable machine hotspots.
+- **The scene replays the evidence.** It is driven by the replay cursor and shows only evidence visible at the cursor: belt motion follows The Belt's speed, motor glow follows The Stator's temperature, vibration shakes the frame, the alarm beacon turns when the torque warning latches, and lights die at the trip.
+- **Machines are the witnesses.** Clicking (or keyboard-selecting) a machine part questions that witness; the room doubles as the witness menu.
 - **Cold open:** dark factory, klaxon, beacon, "Line 3 stopped 02:00:05".
-- **2D layer (bottom):** CRT-terminal styling for the scrubber, charts, Modbus wire tap, Logbook, witness testimony, evidence board, and verdicts. This is the actual investigation tool.
-- **No human characters on screen.** The Day Shift and The Night Watch appear only as handwritten-style notes.
+- **Replay deck (bottom bar):** a tape-deck control (rewind, step, play/pause, speeds, big clock, alarm ticks up to the cursor) in CRT-terminal styling.
+- **Notebook (opens over the room):** pages for Machines (plain-language readings, with the raw Modbus wire tap under the hood), Witnesses (conversations), Clues (pinned evidence, alarm log and shift notes as printouts) and Accuse (incident report, verdict, coroner's report). This is the actual investigation tool.
+- **No human characters on screen.** The Day Shift and The Night Watch appear only as handwritten-style notes, and the night foreman only as guide notes.
 
 ## Witnesses
 
