@@ -1,0 +1,18 @@
+{
+  "enabled": true,
+  "name": "Grounding guard",
+  "description": "Runs the baited-question grounding suite with the fake provider when narrator, prompt, blocked-terms, or validator code changes. Never calls live Gemini.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "src/engine/narrator/**/*.ts",
+      "api/_lib/gemini-provider.ts",
+      "api/_lib/handler.ts"
+    ]
+  },
+  "then": {
+    "type": "runCommand",
+    "command": "npm run eval:grounding -- --provider=fake"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "enabled": true,
+  "name": "Scene safety",
+  "description": "Runs the 3D scene tests (import rules, cursor-truncation, mapping, fallbacks) when scene code changes.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "src/scene/**/*.ts",
+      "src/scene/**/*.tsx"
+    ]
+  },
+  "then": {
+    "type": "runCommand",
+    "command": "npx vitest run src/scene"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "enabled": true,
+  "name": "Scenario regression",
+  "description": "Replays each case and checks the evidence ledger and verdicts whenever the simulation, case data, or checker rules change.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "src/sim/**/*.ts",
+      "src/data/cases/**",
+      "src/engine/checker/**/*.ts",
+      "src/engine/case-*.ts"
+    ]
+  },
+  "then": {
+    "type": "runCommand",
+    "command": "npm run test:scenario"
+  }
+}

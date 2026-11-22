@@ -1,0 +1,16 @@
+{
+  "enabled": true,
+  "name": "Kiro log reminder",
+  "description": "When a spec task is newly marked done, asks the agent to append one row to docs/kiro-log.md.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      ".kiro/specs/**/tasks.md"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "A spec tasks.md file was just edited. If a task checkbox was newly marked done ([ ] changed to [x]), append exactly one row to docs/kiro-log.md describing what was done, in the table format date | task | Kiro action | artifact | effect. Put it directly after the last existing row: no blank line before it, no empty cells and no '||'. Get the date from the system clock (for example Get-Date -Format yyyy-MM-dd); never guess it. If no checkbox was newly marked done, do nothing. Do not edit any other file."
+  }
+}

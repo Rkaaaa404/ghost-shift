@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "name": "Pre-submit gate",
+  "description": "Manual gate before submission: typecheck, lint, all tests, scenario regression, and production build (which includes the bundle secret check).",
+  "version": "1",
+  "when": {
+    "type": "userTriggered"
+  },
+  "then": {
+    "type": "runCommand",
+    "command": "npm run typecheck && npm run lint && npm test && npm run test:scenario && npm run build"
+  }
+}

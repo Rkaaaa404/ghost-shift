@@ -82,6 +82,18 @@ A task in one spec must not rewrite another spec's files except to consume a pub
 - Hypotheses: `H1-motor-thermal`, `H2-bearing`, `H3-jam` (Case 1).
 - Files: `kebab-case.ts`; React components `PascalCase.tsx`; tests `*.test.ts`, property-based tests `*.pbt.test.ts`.
 
+## Hooks
+
+Agent hooks live in `.kiro/hooks/`, one `<name>.kiro.hook` JSON file each:
+
+- `scenario-regression.kiro.hook`: on edit of `src/sim/**/*.ts`, `src/data/cases/**`, `src/engine/checker/**/*.ts` or `src/engine/case-*.ts`, runs `npm run test:scenario`.
+- `grounding-guard.kiro.hook`: on edit of `src/engine/narrator/**/*.ts`, `api/_lib/gemini-provider.ts` or `api/_lib/handler.ts`, runs `npm run eval:grounding -- --provider=fake` (never live Gemini).
+- `scene-safety.kiro.hook`: on edit of `src/scene/**/*.ts(x)`, runs `npx vitest run src/scene`.
+- `no-future-knowledge-review.kiro.hook`: on edit of `src/ui/**/*.tsx`, asks the agent to review the file for cursor leaks, without editing.
+- `pre-submit-gate.kiro.hook`: manual trigger, runs typecheck, lint, `npm test`, `test:scenario` and `build`.
+- `secret-guard.kiro.hook`: on edit of any `.ts`, `.tsx`, `.json` or `.md` file, asks the agent to warn about key-like strings without echoing them or reading `.env.local`.
+- `kiro-log-reminder.kiro.hook`: on edit of `.kiro/specs/**/tasks.md`, asks the agent to append a `docs/kiro-log.md` row when a task is newly marked done.
+
 ## Kiro artifacts
 
 - `/.kiro` is committed and **never** listed in `.gitignore`.
