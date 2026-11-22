@@ -256,7 +256,7 @@ A task is done when its own tests pass and `npm run typecheck` and `npm run lint
   - [x] 8.8 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 12.4_
 
-- [ ] 9. Scene entry and integration with `SceneSlot`
+- [x] 9. Scene entry and integration with `SceneSlot`
   - [x] 9.1 Switch `src/scene/model.ts` to the published `src/ui/scene-model.ts`
     - Precondition: `src/ui/scene-model.ts` exists and exports `SceneFlags`, `SceneViewModel`, `SceneProps` and `deriveSceneViewModel` (`investigation-ui` task 11.1). If it does not, stop here, keep the local double, and report to the user.
     - Replace the double with `export type { SceneFlags, SceneViewModel, SceneProps } from '../ui/scene-model';`. If a published field name or type differs from the double, follow the published file (A2): update `mapping.ts`, `test-support/arbitraries.ts` and the affected tests, and update the design's "Consumed interface" block to match. Never edit `src/ui`.
@@ -264,7 +264,7 @@ A task is done when its own tests pass and `npm run typecheck` and `npm run lint
   - [x] 9.2 Create `src/scene/index.tsx`
     - `export { Scene } from './Scene';` only, with `Scene` typed `(props: SceneProps) => JSX.Element`. No default export.
     - _Requirements: 1.1_
-  - [ ] 9.3 Check the integration with `SceneSlot` (no `src/ui` edits)
+  - [x] 9.3 Check the integration with `SceneSlot` (no `src/ui` edits)
     - Confirm `src/ui/panels/SceneSlot.tsx` discovers `../scene/index.tsx` with `import.meta.glob`, wraps the named `Scene` with `React.lazy`, and renders only after its own WebGL 2 check (D10, D11). If it does not, stop and report to the user.
     - Run `investigation-ui`'s `SceneSlot` tests and the full suite; P11 still passes with the real glob. The 2D Witness_Panel stays complete.
     - Check that the UI's 2D witness radios carry `data-gs-witness="<witness>"` (interpretation 4). If they do not, report it to the user as an open `investigation-ui` item; until it lands, the fallback leaves focus to the browser, which 11.5 allows only as a stopgap.
@@ -272,37 +272,43 @@ A task is done when its own tests pass and `npm run typecheck` and `npm run lint
   - [x] 9.4 Contract example test `src/scene/model-contract.test.ts`
     - Uses the D16 test allowance: the default-seed ledger from `runCase('case-1', CASE_1_DEFAULT_SEED)` built once at file scope and the real `deriveSceneViewModel`. Through `toVisualParams`: beacon dark at 379 and lit at 380; lights on at 604 and off at 605; belt rate at 371 lower than at 370; clipboard blank at 339 and written at 340; phase `cold-open` → not selectable.
     - _Requirements: 2.1, 5.10_
-  - [ ] 9.5 Build with the real scene chunk and inspect the chunk list
+  - [x] 9.5 Build with the real scene chunk and inspect the chunk list
     - `npm run build` passes, including `check-bundle` on the real `three` and fiber chunk. If check-bundle flags `AQ. key pattern` there, stop and report as in task 1.7.
     - Manual chunk check (12.2, D15): find the entry chunk from `dist/index.html` and its static imports (`<link rel="modulepreload">` and the entry's top-level `import` statements); none contains `WebGLRenderer`, `@react-three` or code from `src/scene`. List the lazy chunks that do. Give the chunk list and gzip sizes to the user for `docs/kiro-log.md`. Delete `dist/`.
     - _Requirements: 1.2, 12.2, 12.4, 12.7_
-  - [ ] 9.6 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 9.6 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 12.4_
 
 - [ ] 10. Should items (optional)
   - Every sub-task in this group is optional (`*`) and Should priority. The requirements' cut order is 4 → 15.3 → 15.2 → 17 → 16 → 15.1 → 6; the tasks below are listed in that order, so if time is short, implement from the bottom upward. Requirement 4 is not built (S7) and 15.5 is not built (S8). Every optional task keeps every Must test and property green.
   - [ ]* 10.1 Cold-open drift checks (optional, Should 15.3)
+    - Status: automated part done (`animation.test.ts`, "cold-open drift"). OPEN, needs eyes on a GPU: tune `DRIFT_M` by eye. Steps: run `npm run build; npx vite preview`, open the case with the cold open rendering the scene (case already loaded), watch 30 s: the wide view should sway slowly and never feel like shake. If it reads as too strong or too weak, change `DRIFT_M` (at most 0.25; the test caps drift at 0.5 m per 10 s) and re-run `npm test`. Left unchecked until you report.
     - Add to `src/scene/animation.test.ts`: over any 10 s window, the drift displacement is at most 0.5 m, drift is zero under Reduced_Motion and outside the cold-open preset, and drift adds no shake. Tune `DRIFT_M` by eye during the manual check. Cut: `FEATURES.drift = false`.
     - _Requirements: 15.3_
   - [ ]* 10.2 Flicker tuning (optional, Should 15.2)
+    - Status: automated part done (P6 runs with `FEATURES.flicker` true; `mapping.test.ts` "flicker (15.2)"). OPEN, needs eyes: in the preview at 01:50:00 watch the overhead light for 15 s; two brief dips (120 ms each, per 7 s) are expected and should read as a flicker, not a flash. Left unchecked until you report.
     - Confirm P6 runs with `FEATURES.flicker` true and add a `mapping.test.ts` case that `flickerDepth` is 0 while `lightsOn` is false or under Reduced_Motion. Look at the flicker in the manual check. Cut: `FEATURES.flicker = false`.
     - _Requirements: 15.2_
-  - [ ]* 10.3 Threshold cross-check `src/scene/thresholds.test.ts` (optional, Should 17.1)
+  - [x]* 10.3 Threshold cross-check `src/scene/thresholds.test.ts` (optional, Should 17.1)
     - `TMP_IN_BAND_MAX === CASE_1_BANDS.TMP[1]` and `VIB_IN_BAND_MAX === CASE_1_BANDS.VIB[1]`, importing `CASE_1_BANDS` from `src/data/cases/case-1/scenario` under D16.
     - _Requirements: 17.1_
-  - [ ]* 10.4 Property test P13 in `src/scene/truncation.pbt.test.ts` (optional, Should 17.2)
+  - [x]* 10.4 Property test P13 in `src/scene/truncation.pbt.test.ts` (optional, Should 17.2)
     - For c in [0, 900] (`numRuns` 50), `toVisualParams(deriveSceneViewModel(L, c, f))` deep-equals the same on `ledgerFromEntries(L.visibleAt(c), L.wireTapAt(c))`, with L built once per file by `runCase('case-1', CASE_1_DEFAULT_SEED)`. Needs task 9.1.
     - _Requirements: 2.6, 17.2_
   - [ ]* 10.5 Quality budgets (optional, Should 16)
+    - Status: measured on the build of task 9.5. Scene chunk 946.59 kB / 252.86 kB gzip (+ 0.37 kB gzip CSS) = 253.2 kB gzip, within 300 KB. `public/assets/scene/` is empty. Entry chunk 105.54 kB gzip with `src/scene/index.tsx`, 105.04 kB gzip without it (growth 0.50 kB, within 1 KB). OPEN, needs Chrome on the reference laptop: hold ArrowRight on the Scrubber with the scene visible, record a Performance trace (DevTools, Performance, Record, 5 s), and check that at least 95% of frames are 16.7 ms or less (Frames lane summary). Left unchecked until you report.
     - From the build of task 9.5 or 11.1: scene lazy chunks together ≤ 300 KB gzip; `public/assets/scene/` empty or ≤ 500 KB; entry chunk growth ≤ 1 KB gzip against a build with `src/scene/index.tsx` absent (build once on a scratch branch or with the file moved out temporarily, then restore it). Chrome performance trace while holding an arrow key on the Scrubber with the scene visible: ≥ 95% of frames ≤ 16.7 ms. Give the numbers to the user for `docs/kiro-log.md`.
     - _Requirements: 16.1, 16.2, 16.3, 16.4_
   - [ ]* 10.6 Hover polish (optional, Should 15.4)
+    - Status: automated coverage exists (`WitnessList.test.ts` data-hover; `scene.css` pointer cursor and `[data-hover]` style). OPEN, needs eyes: in the preview, move the pointer over each of the seven parts; the cursor becomes a pointer and the matching Witness_List button shows the hover style. Left unchecked until you report.
     - Built in task 7.2. Confirm in the manual check that the cursor becomes a pointer over each part and the matching Witness_List button shows `data-hover`. Cut: drop the cursor style and `data-hover` lines.
     - _Requirements: 15.4_
   - [ ]* 10.7 Vertex snapping tuning (optional, Should 15.1)
+    - Status: automated coverage exists (task 4.3, both `FEATURES.snap` values). OPEN, needs a GPU and eyes: in the preview, scrub across 01:56:11 to 01:56:40 and confirm the wobble appears only while the belt or camera moves. Then enable "Emulate CSS prefers-reduced-motion" in DevTools, Rendering, and confirm the still scene does not shimmer. Left unchecked until you report.
     - Confirm by eye that snapping gives the wobble only while something moves, and that the still scene under Reduced_Motion does not shimmer. Cut: `FEATURES.snap = false` (task 4.3 covers both values of the cache key and define).
     - _Requirements: 15.1_
   - [ ]* 10.8 Cold-open preset (optional, Should 6)
+    - Status: automated part done (`mapping.test.ts` "cold-open preset", `animator.test.ts` "cold-open to investigation"). OPEN, needs eyes: confirm the cold open is a wide dark view with the beacon, appears only when the case was already loaded when `SceneSlot` first rendered, and that dismissing the UI Cold_Open is not delayed. Left unchecked until you report.
     - Add to `src/scene/mapping.test.ts` and `src/scene/animator.test.ts`: phase `cold-open` selects the cold-open preset with no selectable part (6.2); a phase change to `investigation` moves over 800 ms (≤ 1 s) or cuts under Reduced_Motion (6.3); the cold-open state adds no text (6.4). In the manual check, confirm the cold open is a wide dark view with the beacon, appears only when `SceneSlot` renders it (D12), and that dismissing the UI's Cold_Open is not delayed (6.5, 6.6). Cut: `FEATURES.coldOpenPreset = false` and `FEATURES.drift = false`; the scene then uses the investigation preset in both phases (5.11).
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6_
   - [ ] 10.9 Checkpoint (only if any task in this group was done): run `npm run typecheck`, `npm run lint`, and `npm test`; all pass

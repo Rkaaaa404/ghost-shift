@@ -130,3 +130,61 @@ describe('sampleFrame', () => {
     expect(f.beltPhase).toBe(0.3);
   });
 });
+
+describe('cold-open drift (15.3)', () => {
+  const coldParams = toVisualParams(makeModel({ phase: 'cold-open' }));
+  const x = (a: number, driftM: number) =>
+    cameraPose('cold-open', a, driftM, null).position[0];
+
+  it('moves the camera at most 0.5 m over any 10 s window', () => {
+    expect(coldParams.driftM).toBe(DRIFT_M);
+    for (let start = 0; start < 60_000; start += 137) {
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (let dt = 0; dt <= 10_000; dt += 50) {
+        const v = x(start + dt, coldParams.driftM);
+        lo = Math.min(lo, v);
+        hi = Math.max(hi, v);
+      }
+      expect(hi - lo, `start=${start}`).toBeLessThanOrEqual(0.5 + 1e-9);
+    }
+  });
+
+  it('is zero under Reduced_Motion', () => {
+    const p = toVisualParams(
+      makeModel({ phase: 'cold-open', reducedMotion: true }),
+    );
+    expect(p.driftM).toBe(0);
+    for (let a = 0; a < 40_000; a += 500) {
+      expect(x(a, p.driftM)).toBe(CAMERA_PRESETS['cold-open'].position[0]);
+    }
+  });
+
+  it('is zero outside the cold-open preset', () => {
+    const p = toVisualParams(makeModel({ phase: 'investigation' }));
+    expect(p.camera).toBe('investigation');
+    expect(p.driftM).toBe(0);
+    for (let a = 0; a < 40_000; a += 500) {
+      expect(cameraPose(p.camera, a, p.driftM, null).position).toEqual(
+        CAMERA_PRESETS.investigation.position,
+      );
+    }
+  });
+
+  it('adds no shake', () => {
+    expect(coldParams.shakePx).toBe(0);
+    for (let a = 0; a < 20_000; a += 7) {
+      expect(sampleFrame(coldParams, a, 0).shake).toEqual({ x: 0, y: 0 });
+    }
+  });
+
+  it('moves only along x, so the view target and fov stay on the preset', () => {
+    for (let a = 0; a < 20_000; a += 333) {
+      const pose = cameraPose('cold-open', a, coldParams.driftM, null);
+      expect(pose.position[1]).toBe(CAMERA_PRESETS['cold-open'].position[1]);
+      expect(pose.position[2]).toBe(CAMERA_PRESETS['cold-open'].position[2]);
+      expect(pose.target).toEqual(CAMERA_PRESETS['cold-open'].target);
+      expect(pose.fov).toBe(CAMERA_PRESETS['cold-open'].fov);
+    }
+  });
+});

@@ -80,3 +80,19 @@ describe('animator', () => {
     expect(r.frame.busy).toBe(false);
   });
 });
+
+describe('cold-open to investigation (6.3)', () => {
+  it('moves within one second, or cuts under Reduced_Motion', () => {
+    expect(CAMERA_MOVE_MS).toBeLessThanOrEqual(1000);
+    const cold = toVisualParams(makeModel({ phase: 'cold-open' }));
+    const inv = toVisualParams(makeModel({ phase: 'investigation' }));
+    let s = onModel(createAnimator(), cold, 100, 0);
+    s = onModel(stepAnimator(s, cold, 10).state, inv, 100, 2000);
+    const done = stepAnimator(s, inv, 2000 + 1000);
+    expect(done.frame.busy).toBe(false);
+    expect(done.frame.camera.position[0]).toBeCloseTo(
+      CAMERA_PRESETS.investigation.position[0],
+      9,
+    );
+  });
+});

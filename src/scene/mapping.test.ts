@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest';
+﻿import { afterEach, describe, expect, it } from 'vitest';
 import { FEATURES } from './constants';
+import { CAMERA_PRESETS } from './look';
 import { toVisualParams } from './mapping';
 import { makeModel, withRaw } from './test-support/models';
 
@@ -166,5 +167,69 @@ describe('toVisualParams: Reduced_Motion', () => {
     expect(
       toVisualParams(withRaw({ SPD: 0 }, { lightsOn: false })).animating,
     ).toBe(false);
+  });
+});
+
+describe('flicker (15.2)', () => {
+  it('is on while the lights are on and motion is allowed', () => {
+    expect(FEATURES.flicker).toBe(true);
+    expect(toVisualParams(makeModel({ lightsOn: true })).flickerDepth).toBe(
+      0.18,
+    );
+  });
+
+  it('is 0 while lightsOn is false', () => {
+    for (const phase of ['cold-open', 'investigation'] as const) {
+      expect(
+        toVisualParams(makeModel({ lightsOn: false, phase })).flickerDepth,
+      ).toBe(0);
+    }
+  });
+
+  it('is 0 under Reduced_Motion', () => {
+    expect(
+      toVisualParams(makeModel({ lightsOn: true, reducedMotion: true }))
+        .flickerDepth,
+    ).toBe(0);
+  });
+
+  it('is 0 when the feature is switched off', () => {
+    FEATURES.flicker = false;
+    expect(toVisualParams(makeModel({ lightsOn: true })).flickerDepth).toBe(0);
+  });
+});
+
+describe('cold-open preset (6.2, 6.4)', () => {
+  it('selects the wide cold-open preset with nothing selectable', () => {
+    expect(FEATURES.coldOpenPreset).toBe(true);
+    const p = toVisualParams(
+      makeModel({ phase: 'cold-open', selectedWitness: 'drive' }),
+    );
+    expect(p.camera).toBe('cold-open');
+    expect(p.selectable).toBe(false);
+    expect(p.selectedPart).toBeNull();
+    expect(CAMERA_PRESETS['cold-open'].fov).toBeGreaterThan(
+      CAMERA_PRESETS.investigation.fov,
+    );
+  });
+
+  it('adds no text: every param is a number, boolean, null or a fixed token', () => {
+    const p = toVisualParams(makeModel({ phase: 'cold-open' }));
+    for (const [key, value] of Object.entries(p)) {
+      if (key === 'notes') {
+        expect(Object.values(value as object).sort()).toEqual(
+          ['written', 'written'],
+        );
+      } else if (key === 'camera') {
+        expect(value).toBe('cold-open');
+      } else {
+        expect(
+          typeof value === 'number' ||
+            typeof value === 'boolean' ||
+            value === null,
+          key,
+        ).toBe(true);
+      }
+    }
   });
 });
