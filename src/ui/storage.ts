@@ -3,6 +3,7 @@ import {
   ONBOARDING_STORAGE_KEY,
   REDUCE_EFFECTS_STORAGE_KEY,
   SEANCE_STORAGE_KEY,
+  VIEW_3D_STORAGE_KEY,
 } from './constants';
 import { progressFromStorage, progressToStorage } from './onboarding/guide';
 import type { GuideProgress } from './state/state';
@@ -51,6 +52,13 @@ export function createReduceEffectsStore(
   getStorage: () => Storage = () => window.localStorage,
 ): PreferenceStore {
   return createBooleanStore(REDUCE_EFFECTS_STORAGE_KEY, getStorage);
+}
+
+/** The "3D view" preference (Should 29.3), stored like Reduce effects. */
+export function createView3dStore(
+  getStorage: () => Storage = () => window.localStorage,
+): PreferenceStore {
+  return createBooleanStore(VIEW_3D_STORAGE_KEY, getStorage);
 }
 
 /**

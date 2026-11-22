@@ -5,12 +5,14 @@ import {
   ONBOARDING_STORAGE_KEY,
   REDUCE_EFFECTS_STORAGE_KEY,
   SEANCE_STORAGE_KEY,
+  VIEW_3D_STORAGE_KEY,
 } from '../constants';
 import { copy } from '../copy';
 import {
   createOnboardingStore,
   createPreferenceStore,
   createReduceEffectsStore,
+  createView3dStore,
 } from '../storage';
 import { askTextArb } from '../test-support/arbitraries';
 import { createFakeFetch } from '../test-support/fake-fetch';
@@ -20,7 +22,7 @@ import { openPage } from '../test-support/room';
 /**
  * P14 (stores): free text stays in memory. The whole App runs over the real
  * stores on a recording `Storage`, with generated sequences of player actions
- * that always include free-text questions. Storage may see writes of the three
+ * that always include free-text questions. Storage may see writes of the four
  * known keys with their known values only, and no write, announcement or
  * `console` call may contain a question's text (11.10, 16.8, R9).
  */
@@ -28,6 +30,7 @@ import { openPage } from '../test-support/room';
 const KNOWN_VALUES: Readonly<Record<string, RegExp>> = {
   [SEANCE_STORAGE_KEY]: /^(on|off)$/,
   [REDUCE_EFFECTS_STORAGE_KEY]: /^(on|off)$/,
+  [VIEW_3D_STORAGE_KEY]: /^(on|off)$/,
   [ONBOARDING_STORAGE_KEY]: /^(step-[1-7]|done|skipped)$/,
 };
 
@@ -38,7 +41,8 @@ type Op =
   | { kind: 'skip' }
   | { kind: 'replay' }
   | { kind: 'seance' }
-  | { kind: 'reduce' };
+  | { kind: 'reduce' }
+  | { kind: 'view3d' };
 
 // A dedicated arbitrary that always sends free text.
 const askArb: fc.Arbitrary<Op> = fc
@@ -57,6 +61,7 @@ const otherArb: fc.Arbitrary<Op> = fc.oneof(
   { weight: 1, arbitrary: fc.constant<Op>({ kind: 'replay' }) },
   { weight: 2, arbitrary: fc.constant<Op>({ kind: 'seance' }) },
   { weight: 2, arbitrary: fc.constant<Op>({ kind: 'reduce' }) },
+  { weight: 2, arbitrary: fc.constant<Op>({ kind: 'view3d' }) },
   { weight: 3, arbitrary: askArb },
 );
 
@@ -191,6 +196,13 @@ async function perform(
         );
       });
       return 0;
+    case 'view3d':
+      await inMenu(user, async (menu) => {
+        await user.click(
+          within(menu).getByRole('switch', { name: copy.view3d }),
+        );
+      });
+      return 0;
   }
 }
 
@@ -203,6 +215,7 @@ describe('P14 (stores): free text stays in memory', () => {
     // Setup is not a product write: seed the preference, then start recording.
     window.localStorage.removeItem(SEANCE_STORAGE_KEY);
     window.localStorage.removeItem(REDUCE_EFFECTS_STORAGE_KEY);
+    window.localStorage.removeItem(VIEW_3D_STORAGE_KEY);
     window.localStorage.removeItem(ONBOARDING_STORAGE_KEY);
     window.localStorage.setItem(SEANCE_STORAGE_KEY, 'on');
     writes.length = 0;
@@ -212,6 +225,7 @@ describe('P14 (stores): free text stays in memory', () => {
     const { user, unmount } = renderApp({
       preferences: createPreferenceStore(),
       reduceEffects: createReduceEffectsStore(),
+      view3d: createView3dStore(),
       onboarding: createOnboardingStore(),
       fetch: createFakeFetch({ kind: 'throw' }),
     });
@@ -244,16 +258,17 @@ describe('P14 (stores): free text stays in memory', () => {
     }
   }
 
-  // Pinned: one sequence that writes all three keys around two free-text questions.
+  // Pinned: one sequence that writes all four keys around two free-text questions.
   const all: Op[] = [
     { kind: 'ask', text: 'qzxwvu ypmlkj', pick: 0 },
     { kind: 'seance' },
     { kind: 'reduce' },
+    { kind: 'view3d' },
     { kind: 'skip' },
     { kind: 'ask', text: 'jkmpyu vwxzqa', pick: 3 },
   ];
 
-  it('writes only the three known keys with known values and never a question', async () => {
+  it('writes only the four known keys with known values and never a question', async () => {
     await fc.assert(
       fc.asyncProperty(opsArb, async (ops) => run(ops)),
       { numRuns: 25, examples: [[all]] },
@@ -266,6 +281,7 @@ describe('P14 (stores): free text stays in memory', () => {
         ONBOARDING_STORAGE_KEY,
         REDUCE_EFFECTS_STORAGE_KEY,
         SEANCE_STORAGE_KEY,
+        VIEW_3D_STORAGE_KEY,
       ].sort(),
     );
   }, 600_000);

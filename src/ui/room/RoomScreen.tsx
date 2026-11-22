@@ -242,6 +242,7 @@ export function RoomScreen({
               data={data}
               ask={ask}
               sceneLoader={sceneLoader}
+              guided={guide.status === 'running'}
               onRoomAsk={onRoomAsk}
             />
           </PanelBoundary>

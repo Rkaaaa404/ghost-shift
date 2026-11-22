@@ -976,6 +976,36 @@ html[data-effects='reduced'] *::after {
   stroke-width: 1;
 }
 
+/* The lamps of the case (investigation-room Should 29.2): static, no animation or transition (23.1). */
+.gs-backdrop-lights {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.gs-shed-dim {
+  fill: var(--gs-bg);
+  fill-opacity: 0.55;
+}
+
+.gs-shed-lamp {
+  fill: var(--gs-shedBg);
+  stroke: var(--gs-shedEdge);
+  stroke-width: 1;
+}
+
+.gs-shed-lamp-lit {
+  fill: var(--gs-amber);
+  stroke: var(--gs-shedEdge);
+  stroke-width: 1;
+}
+
+.gs-shed-ray {
+  stroke: var(--gs-amber);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
 .gs-hotspots {
   position: absolute;
   inset: 0;
@@ -1226,6 +1256,22 @@ button[data-guide-active] {
   position: absolute;
   inset: -5px;
   border: 3px dashed var(--gs-guide);
+  pointer-events: none;
+}
+
+/*
+ * Guide dim layer (investigation-room Should 32.2): while a Guide_Step runs and
+ * motion is not reduced, the room is shaded 40% towards the page colour so the
+ * foreman note and the highlight stand out. It sits first in the paint order,
+ * under the positioned controls, and takes no pointer events, so every control
+ * stays operable. It is static: no animation, no transition.
+ */
+.gs-room-view.gs-guide-dim::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--gs-bg);
+  opacity: 0.4;
   pointer-events: none;
 }
 

@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CASE_1_ENGINE, WITNESSES, narrate } from '../../engine';
 import type { Verdict } from '../../engine';
 import type { Witness } from '../../sim';
+import { ShellContext } from '../components/ShellControls';
+import type { ShellSettings } from '../components/ShellControls';
 import { BOUNDARY_CURSORS, WINDOW_END_T } from '../constants';
 import type { CaseData } from '../data/load-case';
 import { buildNarrateRequest } from '../narration/request-body';
@@ -80,8 +82,22 @@ const NOTEBOOK_VIEWS: readonly NotebookView[] = [
   'clues',
   'accuse',
 ];
-type RoomView = 'scene' | 'backdrop';
-const ROOM_VIEWS: readonly RoomView[] = ['scene', 'backdrop'];
+/** `view-off`: WebGL and a scene are available but the Menu's "3D view" switch is off (Should 29.3). */
+type RoomView = 'scene' | 'backdrop' | 'view-off';
+const ROOM_VIEWS: readonly RoomView[] = ['scene', 'backdrop', 'view-off'];
+
+/** The shell settings of a room whose "3D view" switch is off. */
+const VIEW_OFF: ShellSettings = {
+  soundAvailable: false,
+  soundOn: false,
+  toggleSound: () => undefined,
+  reduceEffects: false,
+  toggleReduceEffects: () => undefined,
+  view3d: false,
+  toggleView3d: () => undefined,
+  replayColdOpen: () => undefined,
+  cue: () => undefined,
+};
 
 // One dedicated arbitrary per branch, equally weighted.
 const notebookViewArb: fc.Arbitrary<NotebookView> = fc.oneof(
@@ -193,9 +209,9 @@ interface Drive {
 async function renderRoom(state: UiState, room: RoomView, drive: Drive = {}) {
   if (state.load.status !== 'ready') throw new Error('state is not ready');
   const data = state.load.data;
-  webgl = room === 'scene';
-  const stub = room === 'scene' ? createSceneStub() : null;
-  const view = (s: UiState) => (
+  webgl = room !== 'backdrop';
+  const stub = webgl ? createSceneStub() : null;
+  const roomEl = (s: UiState) => (
     <RoomScreen
       state={s}
       data={data}
@@ -204,15 +220,27 @@ async function renderRoom(state: UiState, room: RoomView, drive: Drive = {}) {
       {...(stub === null ? {} : { sceneLoader: stub.loader })}
     />
   );
+  const view = (s: UiState) =>
+    room === 'view-off' ? (
+      <ShellContext.Provider value={VIEW_OFF}>
+        {roomEl(s)}
+      </ShellContext.Provider>
+    ) : (
+      roomEl(s)
+    );
   const live = drive.hintTier !== undefined || drive.foreman !== undefined;
   const out = live
     ? renderWithReducer(view, { state, data })
     : renderPanel(view(state), { state, data });
-  if (stub === null) {
-    // No WebGL: the Backdrop stands in once the slot reports itself unavailable.
+  if (stub === null || room === 'view-off') {
+    // No WebGL, or the switch is off: the Backdrop stands in (once the slot reports itself unavailable).
     await waitFor(() =>
       expect(out.container.querySelector('.gs-hotspots')).not.toBeNull(),
     );
+    // With the switch off the scene is never mounted, although it could attach.
+    expect(
+      out.container.querySelector('[data-testid="scene-stub"]'),
+    ).toBeNull();
   } else {
     await waitFor(() =>
       expect(

@@ -38,6 +38,57 @@ export const PART_RECTS: Readonly<Record<Witness, Rect>> = {
   'night-watch': { x: 596, y: 205, width: 28, height: 32 },
 };
 
+const rectPath = (r: Rect): string =>
+  `M${r.x} ${r.y}h${r.width}v${r.height}h${-r.width}Z`;
+
+/**
+ * The lights-out shade (Should 29.2): the whole box with the seven part
+ * rectangles cut out (fill rule even-odd). The shade dims the shed around the
+ * parts and leaves each part as bright as with the lights on, as the scene's
+ * lights-out look does (investigation-scene), so every part keeps its
+ * contrast and the luminance step stays small.
+ */
+export const DIM_PATH: string = [
+  `M0 0h${BACKDROP_WIDTH}v${BACKDROP_HEIGHT}h${-BACKDROP_WIDTH}Z`,
+  ...WITNESSES.map((w) => rectPath(PART_RECTS[w])),
+].join('');
+
+/**
+ * The lit beacon on the booth roof (Should 29.2): a lamp and five rays. The
+ * rays are shape, so lit and unlit differ by more than colour (22.8). Its
+ * bounding box is a small part of the drawing, far below the area at which a
+ * flash counts (23.1).
+ */
+export const BEACON = {
+  cx: 575,
+  cy: 96,
+  r: 8,
+  /** Lines `[x1, y1, x2, y2]`. */
+  rays: [
+    [575, 84, 575, 76],
+    [563, 96, 555, 96],
+    [587, 96, 595, 96],
+    [566.5, 87.5, 561, 82],
+    [583.5, 87.5, 589, 82],
+  ] as readonly (readonly [number, number, number, number])[],
+  /** The housing under the lamp. */
+  base: { x: 567, y: 104, width: 16, height: 6 } as Rect,
+} as const;
+
+/** The bounding box of the lit beacon, in drawing units. */
+export const BEACON_BOX: Rect = (() => {
+  const xs = BEACON.rays.flatMap((r) => [r[0], r[2]]);
+  const ys = BEACON.rays.flatMap((r) => [r[1], r[3]]);
+  const left = Math.min(...xs, BEACON.cx - BEACON.r);
+  const right = Math.max(...xs, BEACON.cx + BEACON.r);
+  const top = Math.min(...ys, BEACON.cy - BEACON.r);
+  const bottom = Math.max(
+    ...ys,
+    BEACON.cy + BEACON.r,
+    BEACON.base.y + BEACON.base.height,
+  );
+  return { x: left, y: top, width: right - left, height: bottom - top };
+})();
 export interface HotspotSpec {
   witness: Witness;
   /** The part word, for example "conveyor belt". */

@@ -145,6 +145,35 @@ describe('usePlayback (6.1 to 6.12)', () => {
     expect(polite()).toMatch(/^Paused at /);
   });
 
+  it('stops at the alarm second with "Stop at alarms" on, and plays on when asked (Should 30.1)', () => {
+    setup(370);
+    dispatch({ type: 'stopAtAlarmsToggled' });
+    dispatch({ type: 'speedSet', speed: 4 });
+    dispatch({ type: 'playToggled' });
+    run(1_000);
+    expect(cursor()).toBeLessThan(380);
+    expect(status()).toBe('playing');
+    run(4_000);
+    expect(cursor()).toBe(380);
+    expect(status()).toBe('paused');
+    expect(polite()).toContain(copy.deck.pausedAt('01:56:20'));
+    run(5_000);
+    expect(cursor()).toBe(380);
+    dispatch({ type: 'playToggled' });
+    run(2_000);
+    expect(cursor()).toBeGreaterThan(380);
+    expect(status()).toBe('playing');
+  });
+
+  it('plays straight through 380 with "Stop at alarms" off', () => {
+    setup(370);
+    dispatch({ type: 'speedSet', speed: 4 });
+    dispatch({ type: 'playToggled' });
+    run(5_000);
+    expect(cursor()).toBeGreaterThan(380);
+    expect(status()).toBe('playing');
+  });
+
   it('a hidden document pauses and stays paused when visible again', () => {
     setup(0);
     dispatch({ type: 'playToggled' });

@@ -8,6 +8,7 @@ import {
   useState,
 } from 'react';
 import { useReducedMotion } from '../a11y/use-reduced-motion';
+import { ShellContext } from '../components/ShellControls';
 import { copy } from '../copy';
 import type { CaseData } from '../data/load-case';
 import type { Ask } from '../narration/use-questions';
@@ -26,6 +27,8 @@ interface RoomViewProps {
   ask: Ask;
   /** Test-only scene loader; production code leaves it unset. */
   sceneLoader?: SceneLoader;
+  /** True while a Guide_Step runs; with motion not reduced the room is dimmed behind it (Should 32.2). */
+  guided?: boolean;
   /** Called first on every room ask, so the room can note that the ask, not the player, opens the Notebook (D17). */
   onRoomAsk?: () => void;
 }
@@ -45,40 +48,38 @@ export function RoomView({
   data,
   ask,
   sceneLoader = DEFAULT_SCENE_LOADER,
+  guided = false,
   onRoomAsk,
 }: RoomViewProps): React.JSX.Element {
   const headingId = useId();
   const guideTargets = useContext(GuideContext);
+  const { view3d } = useContext(ShellContext);
   const reducedMotion = useReducedMotion();
   const [sceneStatus, setSceneStatus] = useState<SceneStatus>(() =>
     sceneLoader === undefined ? 'unavailable' : 'trying',
   );
+  // With the "3D view" switch off no scene is mounted, so none is loaded (Should 29.3).
+  const showScene = view3d && sceneStatus === 'trying';
   const slotRef = useRef<HTMLDivElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
   const restoreFocus = useRef(false);
 
-  // The model is derived only while a scene could attach (16.7).
-  const sceneModel = useMemo(
+  const model = useMemo(
     () =>
-      sceneLoader === undefined
-        ? undefined
-        : deriveSceneViewModel(data.ledger, state.cursor, {
-            phase: 'investigation',
-            reducedMotion,
-            selectedWitness: state.selectedWitness,
-          }),
-    [
-      sceneLoader,
-      data.ledger,
-      state.cursor,
-      state.selectedWitness,
-      reducedMotion,
-    ],
+      deriveSceneViewModel(data.ledger, state.cursor, {
+        phase: 'investigation',
+        reducedMotion,
+        selectedWitness: state.selectedWitness,
+      }),
+    [data.ledger, state.cursor, state.selectedWitness, reducedMotion],
   );
-  // The Backdrop shows only the selected witness, so it needs no more than this.
+  // Only a scene that could attach gets the model (16.7).
+  const sceneModel = sceneLoader === undefined || !view3d ? undefined : model;
+  // The Backdrop shows the selected witness and the two lamps (Should 29.2).
+  const { lightsOn, beaconOn } = model;
   const backdropModel = useMemo(
-    () => ({ selectedWitness: state.selectedWitness }),
-    [state.selectedWitness],
+    () => ({ selectedWitness: state.selectedWitness, lightsOn, beaconOn }),
+    [state.selectedWitness, lightsOn, beaconOn],
   );
 
   // Same handler for the scene's Witness_List and the Hotspots (2.2, D24). It moves no focus.
@@ -104,9 +105,11 @@ export function RoomView({
   return (
     <main
       aria-labelledby={headingId}
-      className="gs-room-view"
+      className={
+        guided && !reducedMotion ? 'gs-room-view gs-guide-dim' : 'gs-room-view'
+      }
       data-guide-target={
-        sceneStatus === 'trying' && guideTargets.has('room-witness')
+        showScene && guideTargets.has('room-witness')
           ? 'room-witness'
           : undefined
       }
@@ -115,7 +118,7 @@ export function RoomView({
         {copy.room.title}
       </h2>
       <GuideTag target="room-witness" />
-      {sceneStatus === 'trying' ? (
+      {showScene ? (
         <div ref={slotRef} className="gs-room-slot">
           <SceneSlot
             model={sceneModel}

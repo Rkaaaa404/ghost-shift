@@ -34,6 +34,8 @@ export interface RenderAppOptions {
   preferences?: PreferenceStore;
   /** The Reduce effects preference store (Should 23.3). */
   reduceEffects?: PreferenceStore;
+  /** The "3D view" preference store (Should 29.3). */
+  view3d?: PreferenceStore;
   /** Guide_Progress store; defaults to an in-memory one, so tests never share progress. */
   onboarding?: OnboardingStore;
   /** A sound engine over a stubbed AudioContext (Should 23.1). */
@@ -98,6 +100,7 @@ export function renderApp(options: RenderAppOptions = {}) {
     ...(options.reduceEffects === undefined
       ? {}
       : { reduceEffects: options.reduceEffects }),
+    ...(options.view3d === undefined ? {} : { view3d: options.view3d }),
     ...(options.audio === undefined ? {} : { audio: options.audio }),
     ...(options.sceneLoader === undefined
       ? {}

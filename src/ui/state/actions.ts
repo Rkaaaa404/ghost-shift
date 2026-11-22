@@ -51,6 +51,7 @@ export type Action =
   | { type: 'playbackTick' }
   | { type: 'speedSet'; speed: PlaybackSpeed }
   | { type: 'playbackPaused' }
+  | { type: 'stopAtAlarmsToggled' }
   | { type: 'knownEndJump' }
   | { type: 'notebookOpened'; page?: NotebookPage }
   | { type: 'notebookClosed' }

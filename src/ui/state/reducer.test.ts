@@ -671,6 +671,92 @@ describe('playback (6.1 to 6.8, R3 to R5)', () => {
     expect(reducer(s, { type: 'playbackTick' })).toBe(s);
   });
 
+  describe('Stop at alarms (Should 30.1)', () => {
+    const alarmTimes = index.alarmsUpTo(900).map((a) => a.t);
+    const stopOn = (cursor: number): UiState =>
+      applyActions(
+        readyState(data, { cursor, maxVisited: cursor }),
+        { type: 'stopAtAlarmsToggled' },
+        { type: 'playToggled' },
+      );
+
+    it('is off at the start and toggles without touching the cursor or the status', () => {
+      const s = at(700);
+      expect(s.playback.stopAtAlarms).toBe(false);
+      const on = reducer(s, { type: 'stopAtAlarmsToggled' });
+      expect(on.playback).toEqual({ ...s.playback, stopAtAlarms: true });
+      expect(on.cursor).toBe(700);
+      expect(reducer(on, { type: 'stopAtAlarmsToggled' }).playback).toEqual(
+        s.playback,
+      );
+    });
+
+    it('pauses on the tick that lands exactly on an alarm second, and on no other', () => {
+      expect(alarmTimes).toContain(380);
+      const before = stopOn(378);
+      const one = reducer(before, { type: 'playbackTick' });
+      expect(one.cursor).toBe(379);
+      expect(one.playback.status).toBe('playing');
+      const two = reducer(one, { type: 'playbackTick' });
+      expect(two.cursor).toBe(380);
+      expect(two.playback.status).toBe('paused');
+      expect(two.playback.stopAtAlarms).toBe(true);
+      // A paused deck ignores further ticks.
+      expect(reducer(two, { type: 'playbackTick' })).toBe(two);
+    });
+
+    it('stops at every alarm second of the case, and only there', () => {
+      let s = stopOn(0);
+      const stops: number[] = [];
+      while (s.cursor < 900) {
+        s = reducer(s, { type: 'playbackTick' });
+        if (s.playback.status === 'paused' && s.cursor < 900) {
+          stops.push(s.cursor);
+          s = reducer(s, { type: 'playToggled' });
+        }
+      }
+      expect(stops).toEqual([...new Set(alarmTimes)].sort((a, b) => a - b));
+    });
+
+    it('does not stop with the switch off', () => {
+      const s = applyActions(playing(379), { type: 'playbackTick' });
+      expect(s.cursor).toBe(380);
+      expect(s.playback.status).toBe('playing');
+    });
+
+    it('plays on past the alarm it stopped at', () => {
+      const stopped = reducer(stopOn(379), { type: 'playbackTick' });
+      expect(stopped.cursor).toBe(380);
+      const resumed = applyActions(stopped, { type: 'playToggled' });
+      const next = reducer(resumed, { type: 'playbackTick' });
+      expect(next.cursor).toBe(381);
+      expect(next.playback.status).toBe('playing');
+    });
+
+    it('announces the alarm and the pause as one alarm message, so the cue still plays', () => {
+      const before = stopOn(379);
+      const s = reducer(before, { type: 'playbackTick' });
+      const note = s.announce.polite;
+      expect(note?.kind).toBe('alarm');
+      expect(note?.cursor).toBe(380);
+      expect(note?.text).toContain(`Paused at ${wallClock(380)}`);
+      expect(note?.text).toContain(
+        copy.alarmCrossed(
+          index.alarmsUpTo(380).filter((a) => a.t === 380)[0]?.summary ?? '',
+        ),
+      );
+      expect(note?.playerTimes).toEqual([wallClock(380)]);
+      expect(s.seq - before.seq).toBe(2);
+    });
+
+    it('still stops at 900 as usual, with the switch on', () => {
+      const s = reducer(stopOn(899), { type: 'playbackTick' });
+      expect(s.cursor).toBe(900);
+      expect(s.playback.status).toBe('paused');
+      expect(s.announce.polite?.text).toBe('Paused at 02:05:00');
+    });
+  });
+
   it('every Manual_Cursor_Action pauses first (D4)', () => {
     const manual: Action[] = [
       { type: 'cursorSet', t: 100 },
@@ -709,9 +795,17 @@ describe('playback (6.1 to 6.8, R3 to R5)', () => {
 
   it('a speed change keeps the status', () => {
     const p = reducer(playing(700), { type: 'speedSet', speed: 16 });
-    expect(p.playback).toEqual({ status: 'playing', speed: 16 });
+    expect(p.playback).toEqual({
+      status: 'playing',
+      speed: 16,
+      stopAtAlarms: false,
+    });
     const q = reducer(at(700), { type: 'speedSet', speed: 4 });
-    expect(q.playback).toEqual({ status: 'paused', speed: 4 });
+    expect(q.playback).toEqual({
+      status: 'paused',
+      speed: 4,
+      stopAtAlarms: false,
+    });
   });
 
   it('playbackPaused pauses only a playing replay', () => {
@@ -1013,7 +1107,7 @@ describe('guide (15.1, 15.2, 15.5, 16.1, 16.3, 16.5 to 16.7)', () => {
     expect(s.guide).toEqual({ status: 'running', step: 4, baselineT: null });
     const playing: UiState = {
       ...s,
-      playback: { status: 'playing', speed: 16 },
+      playback: { status: 'playing', speed: 16, stopAtAlarms: false },
     };
     const ticked = reducer(playing, { type: 'playbackTick' });
     expect(ticked.cursor).toBe(301);

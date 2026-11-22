@@ -14,6 +14,8 @@ function shell(overrides: Partial<ShellSettings> = {}): ShellSettings {
     toggleSound: vi.fn(),
     reduceEffects: false,
     toggleReduceEffects: vi.fn(),
+    view3d: true,
+    toggleView3d: vi.fn(),
     replayColdOpen: vi.fn(),
     cue: vi.fn(),
     ...overrides,
@@ -68,6 +70,9 @@ describe('Menu (1.4)', () => {
     ).toBeInTheDocument();
     expect(
       within(menu).getByRole('switch', { name: copy.reduceEffects }),
+    ).toBeInTheDocument();
+    expect(
+      within(menu).getByRole('switch', { name: copy.view3d }),
     ).toBeInTheDocument();
     expect(
       within(menu).getByRole('button', { name: copy.replayColdOpen }),

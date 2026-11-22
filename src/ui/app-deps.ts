@@ -12,6 +12,7 @@ import {
   createOnboardingStore,
   createPreferenceStore,
   createReduceEffectsStore,
+  createView3dStore,
 } from './storage';
 
 /** Persists the Séance_Offline choice (12.2, 12.3). `read` is null when nothing valid is stored. */
@@ -33,6 +34,8 @@ export interface AppDeps {
   preferences: PreferenceStore;
   /** The Reduce effects preference (Should 23.3); kept in memory when absent. */
   reduceEffects?: PreferenceStore;
+  /** The "3D view" preference (Should 29.3); on when absent or nothing is stored. */
+  view3d?: PreferenceStore;
   /** Guide_Progress; read once at start and written when it changes. Defaults to localStorage. */
   onboarding?: OnboardingStore;
   /** Sound (Should 23.1); silent when absent. */
@@ -88,6 +91,7 @@ export function createBrowserDeps(): AppDeps {
     fetch: globalThis.fetch.bind(globalThis),
     preferences: createPreferenceStore(),
     reduceEffects: createReduceEffectsStore(),
+    view3d: createView3dStore(),
     onboarding: createOnboardingStore(),
     audio: createAudioEngine(browserAudioFactory()),
   };

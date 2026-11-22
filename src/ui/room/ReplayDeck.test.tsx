@@ -63,6 +63,8 @@ describe('ReplayDeck controls (5.1 to 5.11)', () => {
       '4x',
       '16x',
       '[ Previous event',
+      // The optional Should 30.1 switch comes after the required controls (5.2).
+      'Stop at alarms',
     ]);
     expect(
       within(deck).getByRole('slider', { name: 'Scrub time' }),
@@ -135,6 +137,18 @@ describe('ReplayDeck controls (5.1 to 5.11)', () => {
     await user.click(prev);
     expect(read('cursor')).toBe('340');
     expect(prev).toBeDisabled();
+  });
+
+  it('"Stop at alarms" is an off-by-default switch that keeps the cursor and status (Should 30.1)', async () => {
+    const { user, read } = setup(380);
+    const stop = screen.getByRole('switch', { name: copy.deck.stopAtAlarms });
+    expect(stop).toHaveAttribute('aria-checked', 'false');
+    await user.click(stop);
+    expect(stop).toHaveAttribute('aria-checked', 'true');
+    expect(read('cursor')).toBe('380');
+    expect(read('status')).toBe('paused');
+    await user.click(stop);
+    expect(stop).toHaveAttribute('aria-checked', 'false');
   });
 
   it('shows the Big_Clock, the window line and the key list', () => {

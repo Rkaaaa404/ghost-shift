@@ -75,7 +75,7 @@ describe('TickStrip (7.1 to 7.7)', () => {
 
   it('activation pauses playback and jumps to the alarm time', async () => {
     const { user, ticks } = setup(605, {
-      playback: { status: 'playing', speed: 1 },
+      playback: { status: 'playing', speed: 1, stopAtAlarms: false },
     });
     const [a] = ticks();
     if (a === undefined) throw new Error('no tick');

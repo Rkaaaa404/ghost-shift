@@ -115,6 +115,8 @@ export type Step =
     }
   | { kind: 'play' }
   | { kind: 'pause' }
+  /** The deck's "Stop at alarms" switch (Should 30.1); only P1 draws it. */
+  | { kind: 'stopAtAlarms' }
   | { kind: 'speed'; pick: number }
   | { kind: 'knownEnd' }
   | {
@@ -566,6 +568,8 @@ export function stepActions(
       return [{ type: 'playToggled' }];
     case 'pause':
       return [{ type: 'playbackPaused' }];
+    case 'stopAtAlarms':
+      return [{ type: 'stopAtAlarmsToggled' }];
     case 'speed': {
       const speed = SPEEDS[step.pick % SPEEDS.length];
       return speed === undefined ? [] : [{ type: 'speedSet', speed }];

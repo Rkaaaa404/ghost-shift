@@ -10,6 +10,9 @@ export interface ShellSettings {
   toggleSound(): void;
   reduceEffects: boolean;
   toggleReduceEffects(): void;
+  /** The "3D view" switch (Should 29.3): off shows the Backdrop and mounts no scene. */
+  view3d: boolean;
+  toggleView3d(): void;
   /** Shows the cold open again; the layer comes back at the same cursor. */
   replayColdOpen(): void;
   /** A short sound for stepping across an alarm; silent unless sound is on. */
@@ -22,6 +25,8 @@ const NOOP_SETTINGS: ShellSettings = {
   toggleSound: () => undefined,
   reduceEffects: false,
   toggleReduceEffects: () => undefined,
+  view3d: true,
+  toggleView3d: () => undefined,
   replayColdOpen: () => undefined,
   cue: () => undefined,
 };
@@ -56,6 +61,28 @@ export function ReduceEffectsSwitch(): React.JSX.Element {
       </button>{' '}
       <span id={descriptionId} className="gs-muted">
         {copy.reduceEffectsDescription}
+      </span>
+    </span>
+  );
+}
+
+/** Shows the Backdrop instead of the 3D scene when off (Should 29.3). */
+export function View3dSwitch(): React.JSX.Element {
+  const { view3d, toggleView3d } = useContext(ShellContext);
+  const descriptionId = useId();
+  return (
+    <span className="gs-shell-switch">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={view3d}
+        aria-describedby={descriptionId}
+        onClick={toggleView3d}
+      >
+        {copy.view3d}
+      </button>{' '}
+      <span id={descriptionId} className="gs-muted">
+        {copy.view3dDescription}
       </span>
     </span>
   );

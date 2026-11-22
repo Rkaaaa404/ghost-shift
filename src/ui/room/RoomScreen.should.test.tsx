@@ -1,8 +1,13 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { wallClock } from '../../engine';
 import { copy } from '../copy';
 import { caseDataFor } from '../test-support/arbitraries';
+import { fakeTicker } from '../test-support/ticker';
+import { contrastRatio } from '../theme/contrast';
+import { TOKENS } from '../theme/tokens';
 import {
   accuse,
   openPage,
@@ -376,5 +381,106 @@ describe('Alarm crossing announcement (Should 24.7)', () => {
     await user.keyboard('{ArrowLeft}');
     expect(slider().getAttribute('aria-valuenow')).toBe('379');
     await waitFor(() => expect(polite()).toBe(''));
+  });
+});
+
+describe('Guide dim layer (Should 32.2)', () => {
+  const room = (): HTMLElement =>
+    screen.getByRole('main', { name: copy.room.title });
+  const css = readFileSync(
+    join(process.cwd(), 'src/ui/theme/app.css'),
+    'utf8',
+  ).replace(/\/\*[\s\S]*?\*\//g, '');
+  const rule = (selector: string): string => {
+    const found = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(
+      (m) => (m[1] as string).trim() === selector,
+    );
+    if (found === undefined) throw new Error(`no rule for ${selector}`);
+    return found[2] as string;
+  };
+
+  it('is on while a Guide_Step runs and off once the guide is skipped', async () => {
+    const { user } = await openRoom({ guide: 'run' });
+    expect(room()).toHaveClass('gs-guide-dim');
+    await user.click(screen.getByRole('button', { name: copy.foreman.skip }));
+    expect(room()).not.toHaveClass('gs-guide-dim');
+  });
+
+  it('is absent under reduced motion, whether the OS or the Reduce effects switch asks for it', async () => {
+    const { user } = await openRoom({ guide: 'run' });
+    expect(room()).toHaveClass('gs-guide-dim');
+    await user.click(screen.getByRole('button', { name: copy.room.menu }));
+    const menu = screen.getByRole('dialog', { name: copy.room.menu });
+    await user.click(
+      within(menu).getByRole('switch', { name: copy.reduceEffects }),
+    );
+    expect(room()).not.toHaveClass('gs-guide-dim');
+    await user.click(
+      within(menu).getByRole('switch', { name: copy.reduceEffects }),
+    );
+    expect(room()).toHaveClass('gs-guide-dim');
+    cleanup();
+
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    try {
+      await openRoom({ guide: 'run' });
+      expect(room()).not.toHaveClass('gs-guide-dim');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('leaves every control operable behind the dim layer', async () => {
+    const { user } = await openRoom({ guide: 'run', ticker: fakeTicker() });
+    expect(room()).toHaveClass('gs-guide-dim');
+    // A Hotspot in the dimmed room, a deck control and the Notebook button all work.
+    await user.click(
+      screen.getByRole('button', { name: /^The Belt, conveyor belt/ }),
+    );
+    expect(screen.getByRole('tab', { name: /^Witnesses:/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await user.click(screen.getByRole('button', { name: /Play/ }));
+    expect(screen.getByRole('button', { name: /Pause/ })).toBeInTheDocument();
+  });
+
+  it('is a static layer that takes no pointer events', () => {
+    const body = rule('.gs-room-view.gs-guide-dim::before');
+    expect(body).toMatch(/pointer-events:\s*none/);
+    expect(body).toMatch(/background:\s*var\(--gs-bg\)/);
+    expect(body).toMatch(/opacity:\s*0\.4\b/);
+    expect(body).not.toMatch(/animation|transition/);
+    expect(body).not.toMatch(/z-index/);
+  });
+
+  it('keeps room text at 4.5:1 or better under the layer (investigation-ui 17.2)', () => {
+    const o = Number(
+      /opacity:\s*([0-9.]+)/.exec(
+        rule('.gs-room-view.gs-guide-dim::before'),
+      )?.[1],
+    );
+    const under = (hex: string): string =>
+      `#${[1, 3, 5]
+        .map((i) =>
+          Math.round(
+            Number.parseInt(hex.slice(i, i + 2), 16) * (1 - o) +
+              Number.parseInt(TOKENS.bg.slice(i, i + 2), 16) * o,
+          )
+            .toString(16)
+            .padStart(2, '0'),
+        )
+        .join('')}`;
+    // The Hotspot tag and the Witness_List button text on their raised background.
+    expect(
+      contrastRatio(under(TOKENS.text), under(TOKENS.raised)),
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      contrastRatio(under(TOKENS.text), under(TOKENS.panel)),
+    ).toBeGreaterThanOrEqual(4.5);
   });
 });

@@ -33,6 +33,8 @@ export type PlaybackSpeed = 1 | 4 | 16;
 export interface PlaybackState {
   status: 'paused' | 'playing';
   speed: PlaybackSpeed;
+  /** The deck's "Stop at alarms" switch (Should 30.1): playback pauses on an alarm's second. */
+  stopAtAlarms: boolean;
 }
 
 export type NotebookPage = 'machines' | 'witnesses' | 'clues' | 'accuse';
@@ -176,7 +178,7 @@ export function createInitialState(options: {
     consecutiveFailures: 0,
     announce: { polite: null, verdict: null },
     seq: 0,
-    playback: { status: 'paused', speed: 1 },
+    playback: { status: 'paused', speed: 1, stopAtAlarms: false },
     notebook: {
       open: false,
       page: 'machines',

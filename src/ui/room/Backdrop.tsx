@@ -8,6 +8,8 @@ import type { SceneViewModel } from '../scene-model';
 import {
   BACKDROP_HEIGHT,
   BACKDROP_WIDTH,
+  BEACON,
+  DIM_PATH,
   HOTSPOTS,
   PART_RECTS,
 } from './backdrop-layout';
@@ -237,9 +239,66 @@ export const BackdropDrawing = memo(
   },
 );
 
+interface BackdropLightsProps {
+  lightsOn: boolean;
+  beaconOn: boolean;
+}
+
+/**
+ * The two lamps of the case (Should 29.2), drawn over `BackdropDrawing` in the
+ * same 640 × 360 box: a shade around the seven parts while `lightsOn` is
+ * false, and a lit beacon on the booth roof while `beaconOn` is true. Both are
+ * static classes of the two booleans, with no animation or transition (23.1),
+ * so reduced motion changes nothing here.
+ */
+export const BackdropLights = memo(function BackdropLights({
+  lightsOn,
+  beaconOn,
+}: BackdropLightsProps): React.JSX.Element {
+  return (
+    <svg
+      className="gs-backdrop-svg gs-backdrop-lights"
+      viewBox={VIEW_BOX}
+      aria-hidden="true"
+      focusable="false"
+      data-lights={lightsOn ? 'on' : 'off'}
+      data-beacon={beaconOn ? 'on' : 'off'}
+    >
+      {lightsOn ? null : (
+        <path className="gs-shed-dim" fillRule="evenodd" d={DIM_PATH} />
+      )}
+      <rect
+        className="gs-shed-edge-fill"
+        x={BEACON.base.x}
+        y={BEACON.base.y}
+        width={BEACON.base.width}
+        height={BEACON.base.height}
+      />
+      <circle
+        className={beaconOn ? 'gs-shed-lamp-lit' : 'gs-shed-lamp'}
+        cx={BEACON.cx}
+        cy={BEACON.cy}
+        r={BEACON.r}
+      />
+      {beaconOn
+        ? BEACON.rays.map(([x1, y1, x2, y2]) => (
+            <line
+              key={`${x1}-${y1}`}
+              className="gs-shed-ray"
+              x1={x1}
+              y1={y1}
+              x2={x2}
+              y2={y2}
+            />
+          ))
+        : null}
+    </svg>
+  );
+});
+
 interface BackdropProps {
-  /** Only `selectedWitness` is read (4.7). */
-  model: Pick<SceneViewModel, 'selectedWitness'>;
+  /** `selectedWitness` (4.7), and the two lamps the Cursor sets (Should 29.2). */
+  model: Pick<SceneViewModel, 'selectedWitness' | 'lightsOn' | 'beaconOn'>;
   onSelectWitness: (witness: Witness) => void;
   /** False for the loading placeholder: the drawing alone, hidden from assistive technology (4.2). */
   showHotspots?: boolean;
@@ -293,6 +352,7 @@ export function Backdrop({
     <div className="gs-backdrop" aria-hidden={showHotspots ? undefined : true}>
       <div className="gs-backdrop-box">
         <BackdropDrawing />
+        <BackdropLights lightsOn={model.lightsOn} beaconOn={model.beaconOn} />
         {showHotspots ? (
           <div
             role="group"

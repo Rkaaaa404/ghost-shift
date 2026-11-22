@@ -80,6 +80,7 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
   ...pairs('shedPaper', ['shedWall'], 3),
   ...pairs('shedPlc', ['shedWall'], 3),
   ...pairs('shedEdge', ['shedBg'], 3),
+  ...pairs('amber', ['shedBg', 'shedWall'], 3),
   ...pairs('focus', ['shedBg'], 3),
 ];
 

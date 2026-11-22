@@ -479,20 +479,20 @@ Order: every group ends in a checkpoint at which `npm run typecheck`, `npm run l
   - [ ]* 13.4 Stored Page and Under the hood (optional, Should 31.3)
     - A string store for the last Page and the Under_The_Hood flag, same pattern as `createBooleanStore`, with a new key in `constants.ts` and the design; tests with throwing storage; P14 known keys updated.
     - _Requirements: 31.3_
-  - [ ]* 13.5 "3D view" switch (optional, Should 29.3)
+  - [x]* 13.5 "3D view" switch (optional, Should 29.3)
     - A Menu switch stored like Reduce effects; when off, `RoomView` renders the Backdrop and no `SceneSlot`. Tests: switch state, storage, Backdrop shown; P11 covers both values.
     - _Requirements: 29.3_
-  - [ ]* 13.6 Stop at alarms (optional, Should 30.1)
+  - [x]* 13.6 Stop at alarms (optional, Should 30.1)
     - A deck switch; `playbackTick` pauses when `alarmsUpTo(t)` has an entry at exactly the new t. Extend P1 with the switch on (its own weighted arbitrary) and a `use-playback.test.tsx` case pausing at 380.
     - _Requirements: 30.1_
-  - [ ]* 13.7 Backdrop lights and beacon (optional, Should 29.2)
+  - [x]* 13.7 Backdrop lights and beacon (optional, Should 29.2)
     - Static classes from `model.lightsOn` and `model.beaconOn` (a dark overlay rect, a lit beacon shape), no transition, within 23.1. Extend P9 and `Backdrop.test.tsx` (lights at 604 and 605, beacon at 379 and 380); run P9 three times.
     - _Requirements: 29.2, 23.1_
-  - [ ]* 13.8 Guide dim layer (optional, Should 32.2)
+  - [x]* 13.8 Guide dim layer (optional, Should 32.2)
     - While motion is not reduced, a `::before` on the room at 40% `bg` with `pointer-events: none` during a Guide_Step; every control stays operable and text contrast stays within `investigation-ui` 17.2. Test: the class is absent under reduced motion and clicks pass through.
     - _Requirements: 32.2_
   - [ ]* 13.9 Quality budgets (optional, Should 33)
-    - 33.1 (Kiro can do it): `npm run build`, read the entry chunk gzip size without the scene chunk (budget 250 KB gzip), give it to the user, delete `dist/`.
+    - 33.1 (Kiro can do it): `npm run build`, read the entry chunk gzip size without the scene chunk (budget 250 KB gzip), give it to the user, delete `dist/`. **Done 2026-11-23:** the entry chunk `index-*.js` is 121.15 kB gzip (382.74 kB raw), plus 4.16 kB gzip of CSS; the lazy testimony-cache chunk is 11.46 kB gzip and the PLC worker 14.57 kB raw. The scene chunk (252.92 kB gzip) is not counted. That is 48% of the 250 KB budget; `check-bundle` passed and `dist/` was deleted. 33.2 and 33.3 stay for the user, so 13.9 stays unchecked.
     - 33.2, left for the user (reference laptop A1): `npm run build`, `npx vite preview`, Chrome at 1280×720, open the Notebook on the Machines page, choose 16x and press Play from 01:50:00; record a Performance trace for 30 s; in the Frames lane, at least 95% of frames take at most 16.7 ms. Record Chrome version, GPU and the percentage.
     - 33.3, left for the user: at 1280×720 set browser zoom to 200%; the Room_Screen reflows without lost content, the Notebook covers the Room_View, and the Room_Witness_Control is still reachable by Tab.
     - 33.4: the results go into `docs/kiro-log.md`.
@@ -500,7 +500,7 @@ Order: every group ends in a checkpoint at which `npm run typecheck`, `npm run l
   - [ ]* 13.10 First-time player check (optional, Should 32.1)
     - Left for the user: one person who has not played Ghost Shift opens the production preview with a fresh browser profile, completes the Guide and tries to solve the case with no outside help. Note where they got stuck and their time from dismissing the Cold_Open to the first accusation, and record both in `docs/kiro-log.md`. This item goes last in the cut order because it tests the player's second complaint directly.
     - _Requirements: 32.1_
-  - [ ] 13.11 Checkpoint (only if any task in this group was done): run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run test:scenario`; all pass
+  - [x] 13.11 Checkpoint (only if any task in this group was done): run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run test:scenario`; all pass
     - _Requirements: 26.6_
 
 - [ ] 14. Final verification

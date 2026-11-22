@@ -163,6 +163,14 @@ export const ReplayDeck = memo(function ReplayDeck({
         >
           <span aria-hidden="true">[</span> {copy.deck.previousEvent}
         </button>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={playback.stopAtAlarms}
+          onClick={() => dispatch({ type: 'stopAtAlarmsToggled' })}
+        >
+          {copy.deck.stopAtAlarms}
+        </button>
         <div className="gs-deck-clock">
           <p className="gs-bigclock gs-mono">{wallClock(cursor)}</p>
           <p className="gs-deck-window gs-muted gs-mono">{copy.deck.window}</p>

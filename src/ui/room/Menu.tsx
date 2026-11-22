@@ -5,6 +5,7 @@ import {
   ReduceEffectsSwitch,
   ReplayColdOpenButton,
   SoundControl,
+  View3dSwitch,
 } from '../components/ShellControls';
 import { copy } from '../copy';
 import { SeanceSwitch } from '../panels/SeanceSwitch';
@@ -45,6 +46,9 @@ export function Menu({
         </li>
         <li>
           <ReduceEffectsSwitch />
+        </li>
+        <li>
+          <View3dSwitch />
         </li>
         <li>
           <ReplayColdOpenButton enabled={replayEnabled} />

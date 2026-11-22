@@ -60,6 +60,8 @@ export function App({ deps }: { deps: AppDeps }): React.JSX.Element {
     () => deps.reduceEffects?.read() ?? false,
   );
   const storedEffects = useRef(reduceEffects);
+  const [view3d, setView3d] = useState(() => deps.view3d?.read() ?? true);
+  const storedView3d = useRef(view3d);
   const storedProgress = useRef(state.guideProgress);
   const [replaying, setReplaying] = useState(false);
   /** True once a replay of the cold open has ended, so the room returns focus to the Menu button. */
@@ -84,6 +86,12 @@ export function App({ deps }: { deps: AppDeps }): React.JSX.Element {
     storedEffects.current = reduceEffects;
     deps.reduceEffects?.write(reduceEffects);
   }, [deps, reduceEffects]);
+
+  useEffect(() => {
+    if (storedView3d.current === view3d) return;
+    storedView3d.current = view3d;
+    deps.view3d?.write(view3d);
+  }, [deps, view3d]);
 
   // The style sheet mirrors its reduced-motion media query on this attribute (Should 23.3).
   useEffect(() => {
@@ -142,6 +150,8 @@ export function App({ deps }: { deps: AppDeps }): React.JSX.Element {
       },
       reduceEffects,
       toggleReduceEffects: () => setReduceEffects((on) => !on),
+      view3d,
+      toggleView3d: () => setView3d((on) => !on),
       replayColdOpen: () => {
         setReturnedFromReplay(false);
         setReplaying(true);
@@ -149,7 +159,7 @@ export function App({ deps }: { deps: AppDeps }): React.JSX.Element {
       },
       cue: () => audio.cue(),
     }),
-    [audio, soundOn, reduceEffects, showColdOpen],
+    [audio, soundOn, reduceEffects, view3d, showColdOpen],
   );
 
   return (

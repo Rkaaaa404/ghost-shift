@@ -30,11 +30,17 @@ const MANUAL: ReadonlySet<Action['type']> = new Set([
   'knownEndJump',
 ]);
 
-type Branch = 'generic' | 'uninterrupted' | 'interrupted' | 'reaches-end';
+type Branch =
+  | 'generic'
+  | 'uninterrupted'
+  | 'interrupted'
+  | 'reaches-end'
+  | 'stop-at-alarms';
 
 const tick = (ms: number): Step => ({ kind: 'tick', ms });
 const play: Step = { kind: 'play' };
 const speedStep = (pick: number): Step => ({ kind: 'speed', pick });
+const stopStep: Step = { kind: 'stopAtAlarms' };
 
 const manualArb: fc.Arbitrary<Step> = fc.oneof(
   fc
@@ -122,6 +128,44 @@ const runArb: fc.Arbitrary<{ branch: Branch; steps: Step[] }> = fc.oneof(
   },
 );
 
+// "Stop at alarms" on (Should 30.1): a start a few seconds before the alarm at
+// 380 or at 605, at any speed, with enough fake time to reach it, then Play
+// again and more time, so the deck both stops and plays on.
+const stopRunArb: fc.Arbitrary<{ branch: Branch; steps: Step[] }> = fc
+  .tuple(
+    fc.oneof(
+      fc.integer({ min: 376, max: 379 }),
+      fc.integer({ min: 601, max: 604 }),
+    ),
+    fc.nat(2),
+    fc.array(fc.integer({ min: 1000, max: 2000 }), {
+      minLength: 4,
+      maxLength: 8,
+    }),
+    fc.array(fc.integer({ min: 200, max: 2000 }), {
+      minLength: 1,
+      maxLength: 3,
+    }),
+  )
+  .map(([c, sp, before, after]) => ({
+    branch: 'stop-at-alarms' as const,
+    steps: [
+      { kind: 'cursor', t: c } as Step,
+      speedStep(sp),
+      stopStep,
+      play,
+      ...before.map(tick),
+      play,
+      ...after.map(tick),
+    ],
+  }));
+
+// The generic mix keeps its own weights; the Stop at alarms branch has its own on top.
+const allRunsArb: fc.Arbitrary<{ branch: Branch; steps: Step[] }> = fc.oneof(
+  { weight: 10, arbitrary: runArb },
+  { weight: 3, arbitrary: stopRunArb },
+);
+
 describe('P1: playback', () => {
   it('keeps the cursor in range, ticks +1, pauses on manual actions, stops at 900', () => {
     const counts: Record<Branch, number> = {
@@ -129,12 +173,14 @@ describe('P1: playback', () => {
       uninterrupted: 0,
       interrupted: 0,
       'reaches-end': 0,
+      'stop-at-alarms': 0,
     };
     let ticksSeen = 0;
     let pausedByManual = 0;
     let reachedEnd = 0;
+    let stoppedAtAlarm = 0;
     fc.assert(
-      fc.property(runArb, ({ branch, steps }) => {
+      fc.property(allRunsArb, ({ branch, steps }) => {
         counts[branch] += 1;
         const trace = runSteps(steps, ctx);
         for (const { action, before, after } of trace) {
@@ -147,6 +193,18 @@ describe('P1: playback', () => {
           ) {
             expect(after.cursor - before.cursor).toBe(1);
             ticksSeen += 1;
+            // Stop at alarms: paused exactly on an alarm second, and only then (Should 30.1).
+            if (after.cursor < WINDOW_END_T) {
+              const onAlarm = data.index
+                .alarmsUpTo(after.cursor)
+                .some((a) => a.t === after.cursor);
+              if (before.playback.stopAtAlarms && onAlarm) {
+                expect(after.playback.status).toBe('paused');
+                stoppedAtAlarm += 1;
+              } else {
+                expect(after.playback.status).toBe('playing');
+              }
+            }
           }
           if (MANUAL.has(action.type)) {
             expect(after.playback.status).toBe('paused');
@@ -177,6 +235,8 @@ describe('P1: playback', () => {
     expect(ticksSeen).toBeGreaterThan(10);
     expect(pausedByManual).toBeGreaterThan(10);
     expect(reachedEnd).toBeGreaterThan(10);
+    expect(counts['stop-at-alarms']).toBeGreaterThan(10);
+    expect(stoppedAtAlarm).toBeGreaterThan(10);
   });
 
   it('after n ms of uninterrupted play the cursor is min(900, c0 + floor(n s / 1000)) ± 1', () => {

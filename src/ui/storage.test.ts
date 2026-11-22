@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { REDUCE_EFFECTS_STORAGE_KEY, SEANCE_STORAGE_KEY } from './constants';
-import { createPreferenceStore, createReduceEffectsStore } from './storage';
+import {
+  REDUCE_EFFECTS_STORAGE_KEY,
+  SEANCE_STORAGE_KEY,
+  VIEW_3D_STORAGE_KEY,
+} from './constants';
+import {
+  createPreferenceStore,
+  createReduceEffectsStore,
+  createView3dStore,
+} from './storage';
 
 function fakeStorage(initial: Record<string, string> = {}): Storage {
   const data = new Map(Object.entries(initial));
@@ -128,5 +136,51 @@ describe('createReduceEffectsStore (Should 23.3)', () => {
     expect(store.read()).toBeNull();
     expect(() => store.write(true)).not.toThrow();
     expect(store.read()).toBe(true);
+  });
+});
+
+describe('createView3dStore (Should 29.3)', () => {
+  it('uses its own key, apart from the other preferences', () => {
+    const storage = fakeStorage();
+    const store = createView3dStore(() => storage);
+    expect(store.read()).toBeNull();
+    store.write(false);
+    expect(storage.getItem(VIEW_3D_STORAGE_KEY)).toBe('off');
+    expect(storage.getItem(REDUCE_EFFECTS_STORAGE_KEY)).toBeNull();
+    expect(storage.getItem(SEANCE_STORAGE_KEY)).toBeNull();
+    expect(createView3dStore(() => storage).read()).toBe(false);
+    store.write(true);
+    expect(storage.getItem('ghost-shift.view-3d')).toBe('on');
+  });
+
+  it('reads null for an invalid value', () => {
+    for (const bad of ['', 'true', 'ON', '1']) {
+      expect(
+        createView3dStore(() =>
+          fakeStorage({ [VIEW_3D_STORAGE_KEY]: bad }),
+        ).read(),
+      ).toBeNull();
+    }
+  });
+
+  it('keeps the value in memory when storage throws on get, read or write', () => {
+    const noStorage = createView3dStore(() => {
+      throw new Error('denied');
+    });
+    expect(noStorage.read()).toBeNull();
+    noStorage.write(false);
+    expect(noStorage.read()).toBe(false);
+
+    const bad = fakeStorage();
+    bad.getItem = () => {
+      throw new Error('read failed');
+    };
+    bad.setItem = () => {
+      throw new Error('quota');
+    };
+    const store = createView3dStore(() => bad);
+    expect(store.read()).toBeNull();
+    expect(() => store.write(false)).not.toThrow();
+    expect(store.read()).toBe(false);
   });
 });

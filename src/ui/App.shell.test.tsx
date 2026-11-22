@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAudioEngine } from './audio/audio-engine';
 import type { AudioContextLike } from './audio/audio-engine';
 import { copy } from './copy';
-import { createReduceEffectsStore } from './storage';
+import { createReduceEffectsStore, createView3dStore } from './storage';
 import { memoryPreferences, renderApp } from './test-support/render';
 import { openPage, openRoom, pin, scrubTo } from './test-support/room';
 import type { RoomUser } from './test-support/room';
@@ -290,6 +290,85 @@ describe('Reduce effects (Should 23.3)', () => {
     await openMenu(user);
     await user.click(reduce());
     expect(seen[seen.length - 1]).toBe(true);
+  });
+});
+
+describe('"3D view" switch (Should 29.3)', () => {
+  const view = (): HTMLElement =>
+    screen.getByRole('switch', { name: copy.view3d });
+  const webgl = (): void => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(((
+      kind: string,
+    ) => (kind === 'webgl2' ? {} : null)) as never);
+  };
+  const sceneModule = () => {
+    function Scene(): React.JSX.Element {
+      return <div data-testid="scene" />;
+    }
+    return () => Promise.resolve({ Scene });
+  };
+
+  it('is a switch in the Menu with a description, on by default', async () => {
+    const { user } = await openRoom();
+    await openMenu(user);
+    expect(view()).toHaveAttribute('aria-checked', 'true');
+    expect(view()).toHaveAccessibleDescription(copy.view3dDescription);
+  });
+
+  it('off shows the Backdrop with seven Hotspots and mounts no scene; on brings the scene back', async () => {
+    webgl();
+    const { user } = await openRoom({ sceneLoader: sceneModule() });
+    await screen.findByTestId('scene');
+    expect(document.querySelector('[data-gs-witness]')).toBeNull();
+    await openMenu(user);
+    await user.click(view());
+    expect(view()).toHaveAttribute('aria-checked', 'false');
+    expect(screen.queryByTestId('scene')).toBeNull();
+    expect(document.querySelectorAll('.gs-hotspot')).toHaveLength(7);
+    await user.click(view());
+    expect(view()).toHaveAttribute('aria-checked', 'true');
+    await screen.findByTestId('scene');
+    expect(document.querySelector('.gs-hotspot')).toBeNull();
+  });
+
+  it('starts the next session with the stored choice and never loads the scene while off', async () => {
+    webgl();
+    const stored = memoryPreferences();
+    const first = await openRoom({ view3d: stored });
+    await openMenu(first.user);
+    await first.user.click(view());
+    expect(stored.read()).toBe(false);
+    first.unmount();
+
+    const loader = vi.fn(sceneModule());
+    await openRoom({ view3d: stored, sceneLoader: loader });
+    expect(document.querySelectorAll('.gs-hotspot')).toHaveLength(7);
+    expect(screen.queryByTestId('scene')).toBeNull();
+    expect(loader).not.toHaveBeenCalled();
+  });
+
+  it('keeps the choice for the session when storage throws, with no error shown', async () => {
+    const throwing = createView3dStore(() => {
+      throw new Error('denied');
+    });
+    const { user } = await openRoom({ view3d: throwing });
+    await openMenu(user);
+    await user.click(view());
+    expect(view()).toHaveAttribute('aria-checked', 'false');
+    expect(throwing.read()).toBe(false);
+    expect(screen.queryByText(copy.panelError)).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('a Hotspot still asks the witness while the 3D view is off', async () => {
+    const { user } = await openRoom({ view3d: memoryPreferences(false) });
+    await user.click(
+      screen.getByRole('button', { name: /^The Belt, conveyor belt/ }),
+    );
+    expect(screen.getByRole('tab', { name: /^Witnesses:/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
   });
 });
 

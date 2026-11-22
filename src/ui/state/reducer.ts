@@ -100,6 +100,28 @@ function pauseNow(state: UiState): UiState {
 }
 
 /**
+ * Pauses on an alarm's second. The alarm announcement moveCursor just made and
+ * the pause notice become one message, so the alarm is still announced and its
+ * cue still plays (Should 24.7, 30.1).
+ */
+function pauseAtAlarm(moved: UiState): UiState {
+  const alarm = moved.announce.polite;
+  const paused = pauseNow(moved);
+  const pause = paused.announce.polite;
+  if (alarm === null || alarm.kind !== 'alarm' || pause === null) return paused;
+  const joined: Announcement = {
+    seq: pause.seq,
+    text: `${alarm.text}. ${pause.text}`,
+    cursor: alarm.cursor,
+    kind: 'alarm',
+    ...(pause.playerTimes === undefined
+      ? {}
+      : { playerTimes: pause.playerTimes }),
+  };
+  return { ...paused, announce: { ...paused.announce, polite: joined } };
+}
+
+/**
  * A Manual_Cursor_Action: pauses first (D4), then moves. When the move adds a
  * hidden-pin notice, the two texts become one announcement with both times (D5).
  */
@@ -216,6 +238,14 @@ function applyAction(state: UiState, action: Action): UiState {
         : { ...state, playback: { ...state.playback, status: 'playing' } };
     case 'playbackPaused':
       return pauseNow(state);
+    case 'stopAtAlarmsToggled':
+      return {
+        ...state,
+        playback: {
+          ...state.playback,
+          stopAtAlarms: !state.playback.stopAtAlarms,
+        },
+      };
     case 'speedSet':
       return state.playback.speed === action.speed
         ? state
@@ -308,7 +338,12 @@ function applyAction(state: UiState, action: Action): UiState {
     case 'playbackTick': {
       if (state.playback.status !== 'playing') return state;
       const moved = moveCursor(state, data, state.cursor + 1);
-      return moved.cursor >= WINDOW_END_T ? pauseNow(moved) : moved;
+      if (moved.cursor >= WINDOW_END_T) return pauseNow(moved);
+      // Stop at alarms (Should 30.1): pause on the second an alarm entry has.
+      return state.playback.stopAtAlarms &&
+        index.alarmsUpTo(moved.cursor).some((a) => a.t === moved.cursor)
+        ? pauseAtAlarm(moved)
+        : moved;
     }
 
     case 'pin': {

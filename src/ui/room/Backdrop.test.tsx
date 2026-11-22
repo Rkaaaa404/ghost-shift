@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { useCallback } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,7 +13,17 @@ import type { UiState } from '../state/state';
 import { OBSERVE, caseDataFor, readyState } from '../test-support/arbitraries';
 import { renderWithReducer } from '../test-support/render';
 import { createSceneStub } from '../test-support/scene-stub';
-import { HOTSPOTS } from './backdrop-layout';
+import { TOKENS } from '../theme/tokens';
+import { contrastRatio, relativeLuminance } from '../theme/contrast';
+import type { TokenName } from '../theme/tokens';
+import {
+  BACKDROP_HEIGHT,
+  BACKDROP_WIDTH,
+  BEACON_BOX,
+  DIM_PATH,
+  HOTSPOTS,
+  PART_RECTS,
+} from './backdrop-layout';
 import { RoomView } from './RoomView';
 
 const data = caseDataFor();
@@ -286,5 +298,169 @@ describe('scene availability (4.1, 4.2, 4.8)', () => {
     expect(asked).toEqual([{ intent: 'observe', witness: 'belt' }]);
     expect(read('selected')).toBe('belt');
     expect(read('notebook')).toBe('witnesses');
+  });
+});
+
+describe('Backdrop lights and beacon (Should 29.2, 23.1)', () => {
+  const lamps = (container: HTMLElement) => {
+    const svg = container.querySelector('.gs-backdrop-lights');
+    return {
+      lights: svg?.getAttribute('data-lights'),
+      beacon: svg?.getAttribute('data-beacon'),
+      shade: svg?.querySelector('.gs-shed-dim') !== null,
+      rays: svg?.querySelectorAll('.gs-shed-ray').length,
+      lamp: svg?.querySelector('circle')?.getAttribute('class'),
+    };
+  };
+
+  it('puts the lights out at 605 and not at 604, with a shade of static classes', () => {
+    const before = setup({ state: { cursor: 604 } });
+    expect(lamps(before.container)).toMatchObject({
+      lights: 'on',
+      shade: false,
+    });
+    before.unmount();
+    const after = setup({ state: { cursor: 605 } });
+    expect(lamps(after.container)).toMatchObject({
+      lights: 'off',
+      shade: true,
+    });
+  });
+
+  it('lights the beacon at 380 and not at 379, with rays as well as colour', () => {
+    const before = setup({ state: { cursor: 379 } });
+    expect(lamps(before.container)).toMatchObject({
+      beacon: 'off',
+      rays: 0,
+      lamp: 'gs-shed-lamp',
+    });
+    before.unmount();
+    const after = setup({ state: { cursor: 380 } });
+    expect(lamps(after.container)).toMatchObject({
+      beacon: 'on',
+      rays: 5,
+      lamp: 'gs-shed-lamp-lit',
+    });
+  });
+
+  it('keeps the beacon lit and the lights out at 660, with seven Hotspots still in place', () => {
+    const { container } = setup({ state: { cursor: 660 } });
+    expect(lamps(container)).toMatchObject({ lights: 'off', beacon: 'on' });
+    expect(container.querySelectorAll('.gs-hotspot')).toHaveLength(7);
+  });
+
+  it('draws the same with reduced motion on, because nothing here moves', () => {
+    const normal = setup({ state: { cursor: 660 } });
+    const html = normal.container.querySelector(
+      '.gs-backdrop-lights',
+    )?.outerHTML;
+    normal.unmount();
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    try {
+      const reduced = setup({ state: { cursor: 660 } });
+      expect(
+        reduced.container.querySelector('.gs-backdrop-lights')?.outerHTML,
+      ).toBe(html);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  describe('flash safety', () => {
+    const css = readFileSync(
+      join(process.cwd(), 'src/ui/theme/app.css'),
+      'utf8',
+    ).replace(/\/\*[\s\S]*?\*\//g, '');
+    const LAMP_SELECTORS = [
+      '.gs-backdrop-lights',
+      '.gs-shed-dim',
+      '.gs-shed-lamp',
+      '.gs-shed-lamp-lit',
+      '.gs-shed-ray',
+    ];
+    const ruleBody = (selector: string): string => {
+      const found = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(
+        (m) => (m[1] as string).trim() === selector,
+      );
+      if (found === undefined) throw new Error(`no rule for ${selector}`);
+      return found[2] as string;
+    };
+    const number = (selector: string, property: string): number => {
+      const m = new RegExp(`${property}:\\s*([0-9.]+)`).exec(
+        ruleBody(selector),
+      );
+      if (m === null) throw new Error(`${selector} has no ${property}`);
+      return Number(m[1]);
+    };
+    /** `fill-opacity` of the shade over a colour: the sRGB blend SVG paints. */
+    const shaded = (color: TokenName): string => {
+      const o = number('.gs-shed-dim', 'fill-opacity');
+      const mix = (c: string, s: string): string =>
+        Math.round(
+          Number.parseInt(c, 16) * (1 - o) + Number.parseInt(s, 16) * o,
+        )
+          .toString(16)
+          .padStart(2, '0');
+      const [from, shade] = [TOKENS[color], TOKENS.bg];
+      return `#${[1, 3, 5].map((i) => mix(from.slice(i, i + 2), shade.slice(i, i + 2))).join('')}`;
+    };
+
+    it('declares no animation or transition on any lamp rule', () => {
+      for (const selector of LAMP_SELECTORS) {
+        expect(ruleBody(selector), selector).not.toMatch(
+          /animation|transition|@keyframes/,
+        );
+      }
+      expect(ruleBody('.gs-backdrop-lights')).toMatch(/pointer-events:\s*none/);
+    });
+
+    it('shades only the space around the seven parts', () => {
+      // One outer rectangle and one hole per part, so each part keeps its look.
+      expect(DIM_PATH.match(/M/g)).toHaveLength(1 + HOTSPOTS.length);
+      for (const rect of Object.values(PART_RECTS)) {
+        expect(DIM_PATH).toContain(
+          `M${rect.x} ${rect.y}h${rect.width}v${rect.height}h${-rect.width}Z`,
+        );
+      }
+    });
+
+    it('changes the luminance of the shaded areas by less than a flash step of 0.1', () => {
+      // The wall, floor and booth fills are what the shade covers (23.1, WCAG flash step).
+      for (const color of ['shedWall', 'shedBg'] as const) {
+        const step = Math.abs(
+          relativeLuminance(TOKENS[color]) - relativeLuminance(shaded(color)),
+        );
+        expect(step, color).toBeLessThan(0.1);
+      }
+    });
+
+    it('keeps every part and the lit lamp at 3:1 or better against the shaded shed', () => {
+      for (const part of ['shedMachine', 'shedPaper', 'shedPlc'] as const) {
+        for (const ground of ['shedWall', 'shedBg'] as const) {
+          expect(
+            contrastRatio(TOKENS[part], shaded(ground)),
+            `${part} on shaded ${ground}`,
+          ).toBeGreaterThanOrEqual(3);
+        }
+      }
+      for (const ground of ['shedWall', 'shedBg'] as const) {
+        expect(
+          contrastRatio(TOKENS.amber, shaded(ground)),
+          `lit lamp on shaded ${ground}`,
+        ).toBeGreaterThanOrEqual(3);
+      }
+    });
+
+    it('keeps the lit beacon far smaller than the area at which a flash counts', () => {
+      // WCAG general flash area: 341 x 256 px of a 1024 x 768 screen, 11.1%.
+      const share =
+        (BEACON_BOX.width * BEACON_BOX.height) /
+        (BACKDROP_WIDTH * BACKDROP_HEIGHT);
+      expect(share).toBeLessThan(0.111 / 10);
+    });
   });
 });
