@@ -37,7 +37,8 @@ Every requirement of `investigation-ui` stays in force unless this spec replaces
 | `investigation-ui` 22.3 (keyboard-only solve) | Rewritten for the room by 27.3 |
 | `investigation-ui` 23.2, 27 (Replay cold open, About) | Move into the Menu (1.4); behaviour unchanged |
 | `investigation-ui` 24.2 ("Return to" control) | Replaced by the deck's Jump to Known_End (5.6) |
-| `investigation-scene` 1.3 (scene sizes to its container) | Unchanged; the container is now full-bleed (2.1) |
+| `investigation-ui` 24.3 (last three testimonies per witness) | Replaced by 11.7: up to 20 exchanges per witness |
+| `investigation-scene` 1.3 (scene sizes to its container) | Unchanged; the container is now the full Room_View (2.1), which narrows when the Notebook opens at 1280 px or wider (2.5) |
 | `investigation-scene` 11.5 (focus after fallback goes to the 2D Witness_Panel) | The focus target becomes the Backdrop hotspot (4.8) |
 | `investigation-scene` investigation camera preset | Re-framed by Requirement 3 |
 
@@ -52,8 +53,8 @@ Every requirement of `investigation-ui` stays in force unless this spec replaces
 
 ## Decisions made (override if you disagree)
 
-- **R1 · Notebook is non-modal.** It docks on the right of the room. The room, the deck and the top bar stay usable while it is open. It never covers the deck.
-- **R2 · Selecting a machine questions it.** Clicking a machine part (or choosing it from the room's witness list) selects that witness, opens the notebook on the Witnesses page, and asks "What do you see now?" at the Cursor. Focus stays where it was, as `investigation-scene` D13 rules.
+- **R1 · Notebook is non-modal.** At 1280 px and wider it sits beside the room, in its own column on the right, and the room narrows to the remaining width. Below 1280 px it may cover the room. The room, the deck and the top bar stay usable while it is open. It never covers the deck.
+- **R2 · Selecting a machine questions it once.** Clicking a machine part (or choosing it from the room's witness list) selects that witness, opens the notebook on the Witnesses page, and asks "What do you see now?" at the Cursor. If that witness already answered "What do you see now?" at this Cursor, the notebook shows that answer and no new question is sent. Focus stays where it was, as `investigation-scene` D13 rules.
 - **R3 · Known_End is the furthest second the player has reached** (`maxVisited`, which starts at 660). "Jump to end" goes there. The End key on the track still goes to 900, as before. Neither shows evidence the player has not reached by their own scrubbing.
 - **R4 · Playback moves one second at a time.** At speed *s*, the Cursor steps +1 s every 1/*s* seconds of real time. No second is skipped, so every cursor rule (alarm cues, hidden pins, flash limits) runs exactly as when stepping by hand.
 - **R5 · Play is disabled at 900** and shows "End of tape". Playback never wraps to the start.
@@ -73,7 +74,7 @@ Terms defined in `investigation-ui` keep their meaning: Ledger, Cursor, Wall_Clo
 
 - **Room_Screen**: The single investigation screen after the Cold_Open: Top_Bar, Room_View, Replay_Deck and Notebook.
 - **Top_Bar**: The one-line bar at the top of the Room_Screen.
-- **Room_View**: The area between the Top_Bar and the Replay_Deck that shows the Scene or the Backdrop.
+- **Room_View**: The area between the Top_Bar and the Replay_Deck that shows the Scene or the Backdrop. At 1280 px and wider, it is the column left of the open Notebook.
 - **Backdrop**: A static 2D drawing of the shed, made in code, with seven Hotspots. Shown when the Scene is not showing.
 - **Hotspot**: A button on the Backdrop that stands for one witness.
 - **Room_Witness_Control**: The Scene's Witness_List or, on the Backdrop, the Hotspots.
@@ -98,6 +99,8 @@ Terms defined in `investigation-ui` keep their meaning: Ledger, Cursor, Wall_Clo
 - **Evidence_Chip**: A cited evidence ID in a reply, shown with a plain label, an open action and a Pin_Control.
 - **Printout**: An alarm-log or shift-note entry on the Clues page, styled as a paper slip.
 - **Incident_Report**: The accusation form on the Accuse page.
+- **Cause_Line**: The "What you would expect to see" line shown under one hypothesis on the Accuse page (13.7).
+- **Observe_Exchange**: An exchange in the Conversation_Log whose question is the `observe` intent ("What do you see now?").
 - **Objective_Tracker**: The one-line objective and progress at the top left of the Top_Bar.
 - **Guide**: The guided first case.
 - **Guide_Step**: One step of the Guide (Requirement 15).
@@ -141,11 +144,11 @@ Terms defined in `investigation-ui` keep their meaning: Ledger, Cursor, Wall_Clo
 
 #### Acceptance Criteria
 
-1. WHILE the Scene is showing, THE Room_View SHALL give it the full width of the viewport and the full height between the Top_Bar and the Replay_Deck.
-2. WHEN the player activates a Room_Witness_Control in the investigation phase, THE UI SHALL select that witness, open the Notebook on the Witnesses page, and send one Question with intent `observe` at the current Cursor (R2). Focus SHALL stay on the control the player used.
+1. WHILE the Scene is showing, THE Room_View SHALL give it the full width of the Room_View (the viewport width, less the open Notebook at 1280 px or wider) and the full height between the Top_Bar and the Replay_Deck.
+2. WHEN the player activates a Room_Witness_Control in the investigation phase, THE UI SHALL select that witness, open the Notebook on the Witnesses page, and send one Question with intent `observe` at the current Cursor (R2). Focus SHALL stay on the control the player used. WHEN a Room_Witness_Control or a Machine_Card "Ask" is activated for a witness that already has an Observe_Exchange at the current Cursor in the Conversation_Log, or a pending `observe` Question at the current Cursor, THE UI SHALL select the witness and open the Notebook on the Witnesses page showing that exchange, SHALL announce once in the polite Live_Region that the answer is already shown, and SHALL NOT send a new Question.
 3. THE Scene SHALL keep receiving the `SceneViewModel` from `deriveSceneViewModel` exactly as `investigation-ui` 16 defines it. The Room SHALL add no new field to the Model.
 4. THE Room_View SHALL show nothing that the Notebook and the Replay_Deck do not also show at the same Cursor (`investigation-scene` 2.7).
-5. WHILE the Notebook is open at a viewport width of 1280 px or more, THE Room_Witness_Control SHALL stay visible and operable, not covered by the Notebook.
+5. WHILE the Notebook is open at a viewport width of 1280 px or more, THE Room_View and the Notebook SHALL sit side by side as CSS grid columns. THE Room_View SHALL shrink to the remaining width and SHALL not be covered, THE Scene SHALL resize with its container (`investigation-scene` 1.3), and THE Room_Witness_Control SHALL stay visible and operable. Below 1280 px, the Notebook MAY cover the Room_View (24.3).
 6. WHILE the phase is `cold-open`, THE Room_View SHALL offer no witness selection (`investigation-scene` 7.8).
 
 ### Requirement 3: Camera framing and lights-out readability
@@ -156,9 +159,9 @@ Terms defined in `investigation-ui` keep their meaning: Ledger, Cursor, Wall_Clo
 
 #### Acceptance Criteria
 
-1. THE investigation camera preset SHALL place the horizontal centre of the projected union of the seven witness hit boxes within 5% of the view width from the view's centre, for every view aspect ratio from 4:3 to 21:9.
-2. THE investigation camera preset SHALL project every witness hit box fully inside the view, for every aspect ratio from 4:3 to 21:9.
-3. Each witness hit box SHALL project to at least 32×32 CSS px when the viewport is 1280×720 and at least 24×24 CSS px when it is 1024×768, with the Room_View sized as Requirement 24 sets.
+1. THE investigation camera preset SHALL place the horizontal centre of the projected union of the seven witness hit boxes within 5% of the view width from the view's centre, for every Room_View aspect ratio from 1:1 to 21:9.
+2. THE investigation camera preset SHALL project every witness hit box fully inside the view, for every Room_View aspect ratio from 1:1 to 21:9.
+3. Each witness hit box SHALL project to at least 32×32 CSS px when the viewport is 1280×720, with the Notebook closed and with the Notebook open beside the Room_View (2.5), and at least 24×24 CSS px when it is 1024×768, with the Room_View sized as Requirement 24 sets.
 4. WHILE `lightsOn` is false (for example at Cursor 660), every Selectable_Part, including the wall note and the desk clipboard, SHALL have a luminance contrast ratio of at least 3:1 against the darkest adjacent background, computed from the `look.ts` albedo, emissive and lights-out lighting constants.
 5. THE framing changes SHALL keep every other `investigation-scene` requirement: no 3D text, no change to the mapping from Model to visuals, the flash-safety and reduced-motion properties, and the draw-call, triangle and light budgets.
 6. THE cold-open camera preset MAY change only so that the beacon stays in view at full-bleed aspect ratios.
@@ -245,12 +248,12 @@ Terms defined in `investigation-ui` keep their meaning: Ledger, Cursor, Wall_Clo
 
 **Priority: Must**
 
-**User Story:** As a player, I want a notebook I can open over the room, with a page for each part of the job, so that the information is there when I need it and out of the way when I do not.
+**User Story:** As a player, I want a notebook I can open beside the room, with a page for each part of the job, so that the information is there when I need it and out of the way when I do not.
 
 #### Acceptance Criteria
 
 1. THE Room_Screen SHALL show a "Notebook" button at all times, with `aria-expanded`, that opens and closes the Notebook.
-2. THE Notebook SHALL be non-modal: WHILE it is open, the Room_View, the Replay_Deck and the Top_Bar SHALL stay operable, and focus SHALL not be trapped (R1).
+2. THE Notebook SHALL be non-modal: WHILE it is open, the Room_View, the Replay_Deck and the Top_Bar SHALL stay operable, and focus SHALL not be trapped (R1). WHILE the viewport is 1280 px wide or more, THE open Notebook SHALL sit beside the Room_View as its own grid column and SHALL not cover it (2.5, 24.2). Below 1280 px it MAY cover the Room_View (24.3).
 3. THE Notebook SHALL have four Pages in this order: Machines, Witnesses, Clues, Accuse, as a tab list with one tab stop, arrow keys, Home and End. Each Page SHALL have a heading.
 4. WHEN the player opens the Notebook with its button, focus SHALL move to the active tab. WHEN the player closes it with the button, or with Escape while focus is inside it and no dialog is open, focus SHALL return to the Notebook button. WHEN the Notebook opens from a Room_Witness_Control, focus SHALL stay on that control (2.2).
 5. THE Notebook SHALL open on the Machines page the first time, and on the last active Page after that within the session.
@@ -307,7 +310,7 @@ Terms defined in `investigation-ui` keep their meaning: Ledger, Cursor, Wall_Clo
 4. Each Evidence_Chip SHALL show a plain label made of the entry's witness name and Wall_Clock_Label, then the evidence ID. Activating the label SHALL open its Evidence_Detail. Each chip SHALL have its own Pin_Control.
 5. THE question choices SHALL be the Intent_Buttons with plain labels and the free-text field with its 200-character limit and visible count (`investigation-ui` 9.2, 9.3).
 6. WHILE the Cursor is earlier than an exchange's cursor, THE UI SHALL not render that exchange and SHALL show "Later conversation is hidden." once in its place.
-7. THE Conversation_Log SHALL keep at least the newest three exchanges per witness (`TESTIMONY_PER_WITNESS`).
+7. THE Conversation_Log SHALL keep up to 20 exchanges per witness (`TESTIMONY_PER_WITNESS`), dropping the oldest first, under 11.6.
 8. WHILE a Question is pending, THE Conversation_Log SHALL show "Waiting for <name>…" and every other control SHALL stay usable.
 9. THE Conversation_Log SHALL show only claims that passed `validateResponse` (`investigation-ui` 11.7), and SHALL render question and claim text as plain text, never as HTML.
 10. Free-text questions SHALL stay in memory for the page session only and SHALL never be written to storage, logs or announcements other than the Conversation_Log itself (R9).
@@ -334,12 +337,17 @@ Terms defined in `investigation-ui` keep their meaning: Ledger, Cursor, Wall_Clo
 
 #### Acceptance Criteria
 
-1. THE Accuse page SHALL show the Incident_Report: the question "What stopped Line 3?", the three hypotheses with the `investigation-ui` D8 labels in fixed order, the attached clues (the Visible_Pins, with their count), the Hint_Record line of 18.8, and the "Accuse" button.
+1. THE Accuse page SHALL show the Incident_Report: the question "What stopped Line 3?", the three hypotheses with the `investigation-ui` D8 labels in fixed order, each with its Cause_Line (13.7), the attached clues (the Visible_Pins, with their count), the Hint_Record line of 18.8, and the "Accuse" button.
 2. THE Accuse page SHALL show the verdict, the contradicting evidence, the missing-evidence hints with "Show me", the Reveal control and the coroner's report below the Incident_Report, meeting every criterion of `investigation-ui` Requirements 14 and 15.
 3. Each verdict word SHALL be followed by one plain sentence of Static_Text: for SUPPORTED, "Your clues back this cause."; for CONTRADICTED, "Some evidence does not fit this cause."; for INSUFFICIENT, "Your clues are not enough to decide yet."
 4. WHEN the player accuses, focus SHALL move to the verdict heading (`investigation-ui` 18.4).
 5. THE verdict and the coroner's report SHALL each show "Simulated incident" (`investigation-ui` 1.2).
 6. THE Room_Screen SHALL have exactly one "Accuse" button, on the Accuse page.
+7. Each of the three hypotheses on the Accuse page SHALL show one plain Cause_Line, "What you would expect to see", of Static_Text in `copy.ts`. Each Cause_Line SHALL say, in general cause-and-effect terms, which change comes first and what follows, matching what the checker's conditions for that hypothesis look for.
+8. THE three Cause_Lines SHALL apply equally: one per hypothesis, of similar length and specificity, in the same style, and none marked or ordered as more likely. The hypothesis order stays the D8 order of 13.1.
+9. Each Cause_Line SHALL have at most 25 words, SHALL name no evidence ID, time, value or witness reading from Case 1, SHALL contain no digit, and SHALL give no safety or maintenance advice (A6).
+10. THE Cause_Lines SHALL appear only on the Accuse page. THE Glossary keeps 17.3 and never links a term to a hypothesis.
+11. A unit test over `copy.ts` SHALL check that each Cause_Line has at most 25 words and contains no evidence ID, no time pattern and no digit.
 
 ### Requirement 14: Objective tracker
 
@@ -370,17 +378,17 @@ Terms defined in `investigation-ui` keep their meaning: Ledger, Cursor, Wall_Clo
    | # | Title | The foreman says (meaning) | Completes when | Guide_Highlight on |
    |---|---|---|---|---|
    | 1 | What happened | Line 3 stopped in the night. Nobody saw it. Your job is to find out why, using what the machines recorded. | The player activates "Got it" on the note | "Got it" |
-   | 2 | Play the replay | This deck replays the night. Rewind, then press Play. Try 4x. | Playback starts | Rewind and Play |
+   | 2 | Play the replay | This deck replays the night. Rewind, choose 16x, then press Play. At 16x the whole night plays in under a minute. | Playback starts | Rewind, the 16x speed and Play |
    | 3 | Open the notebook | Your notebook holds every machine's readings. Open it. | The Notebook opens | Notebook button |
-   | 4 | Ask a machine | Machines remember what they measured. Click one in the shed, or pick it in the notebook, and ask. | A reply is shown in the Conversation_Log (any kind) | Room_Witness_Control, or the Witnesses tab |
-   | 5 | Pin a clue | When a reading or an answer matters, pin it. Pinned clues go in your report. | The Pin_Set gains an ID | The first Pin_Control on the open Page, or the Notebook button |
-   | 6 | The loudest alarm is not always the cause | The last alarm is the loudest. Trouble usually starts earlier and quieter. Go back before it and see which reading left normal first. | The Cursor moves earlier than the newest alarm visible when the step began; with no alarm visible, any Cursor move | Step back and the Track |
+   | 4 | The loudest alarm is not always the cause | The last alarm is the loudest. Trouble usually starts earlier and quieter. Go back before the first alarm and see which reading left normal first. | The Cursor moves earlier than the earliest alarm entry visible when the step began. With no alarm visible when the step began, any Manual_Cursor_Action that changes the Cursor | Step back and the Track |
+   | 5 | Ask a machine | Machines remember what they measured. Click one in the shed, or pick it in the notebook, and ask. | A reply is shown in the Conversation_Log (any kind), including an existing exchange shown again by 2.2 | Room_Witness_Control, or the Witnesses tab |
+   | 6 | Pin a clue | When a reading or an answer matters, pin it. Pinned clues go in your report. | The Pin_Set gains an ID | The first Pin_Control on the open Page, or the Notebook button |
    | 7 | Accuse | When your clues tell a story, open Accuse, choose a cause, attach your clues and file the report. | A verdict is shown | The Accuse tab |
 
 2. WHEN step 7 completes, THE Guide SHALL show one closing Foreman_Note chosen by the verdict word, and then end with Guide_Progress `done`. The closing notes SHALL not name or hint at the true cause. Meanings: SUPPORTED, "Case closed. You followed the quiet signal."; CONTRADICTED, "Being wrong is part of the job. Read what contradicts you and try again."; INSUFFICIENT, "Close. Your report needs more clues. The verdict says what kind."
-3. A Foreman_Note text that refers to a case event (an alarm, the stop, the trip) SHALL be shown only while that event's evidence is visible at the Cursor. Otherwise THE Guide SHALL show a variant without the reference. Step 1 as written above refers to no event.
+3. A Foreman_Note text that refers to a case event (an alarm, the stop, the trip) SHALL be shown only while that event's evidence is visible at the Cursor. Otherwise THE Guide SHALL show a variant without the reference. Step 1 as written above refers to no event. Step 2 SHALL give no time of any case event.
 4. THE Foreman_Notes SHALL name no evidence ID, no reading value and no hypothesis as true, and SHALL give no time other than a Player_Time.
-5. Examples: with the Cursor at 300 and no alarm visible, step 6 shows the variant without "the last alarm" and completes on any Cursor move. With the Cursor at 660, step 6 completes when the Cursor moves below 605.
+5. Examples: with the Cursor at 300 and no alarm visible, step 4 shows the variant without "the last alarm" and completes on any Manual_Cursor_Action that changes the Cursor, but not on Playback. With the Cursor at 660, step 4 completes when the Cursor moves below 380 (the earliest visible alarm); moving to 500 does not complete it.
 
 ### Requirement 16: Guided first case: behaviour and progress
 
@@ -413,7 +421,7 @@ Terms defined in `investigation-ui` keep their meaning: Ledger, Cursor, Wall_Clo
 
 1. THE Glossary_Panel SHALL hold a Glossary_Entry for at least: rpm, motor current, torque warning, winding temperature, vibration, PLC, status bits, Modbus register, historian, e-stop, thermal trip, normal band, latched and not acknowledged, wire tap, and evidence ID.
 2. Each Glossary_Entry SHALL explain its term in one or two plain sentences of at most 40 words in total. Example: "rpm: Revolutions per minute. How many full turns a shaft makes in one minute."
-3. Glossary_Entries SHALL be general. They SHALL name no Case 1 evidence ID, time, value or hypothesis label, and SHALL not link a term to one of the case's hypotheses.
+3. Glossary_Entries SHALL be general. They SHALL name no Case 1 evidence ID, time, value or hypothesis label, and SHALL not link a term to one of the case's hypotheses. The Cause_Lines of 13.7 are not Glossary_Entries and live only on the Accuse page.
 4. THE Top_Bar Glossary button SHALL open the Glossary_Panel. WHEN it opens, focus SHALL move into it; WHEN it closes (Escape, a close button), focus SHALL return to the button that opened it.
 5. A Term_Button SHALL open a popover with that one Glossary_Entry, by keyboard or pointer, with the same focus rules as criterion 4. THE UI SHALL never make a Glossary_Entry reachable by hover alone.
 6. Term_Buttons SHALL appear at least next to the glossary terms in Machine_Card labels, the Under_The_Hood sentence, the Logbook status bits, and the Clues page alarm-log heading.
@@ -464,7 +472,7 @@ Terms defined in `investigation-ui` keep their meaning: Ledger, Cursor, Wall_Clo
 1. WHILE the Cursor is c, THE Room_Screen SHALL render nothing derived from an entry or wire-tap record with t > c: no text, attribute, accessible name or description, title, SVG coordinate, `data-*` value or Live_Region text. This covers the Notebook, the Replay_Deck, the Tick_Strip, the Backdrop, the Objective_Tracker, the Foreman_Notes, the Hints and the Glossary_Panel.
 2. Playback SHALL reveal nothing ahead of the Cursor: no preview, prefetch into the DOM, or marker of a later second.
 3. FOR ALL Cursors c (generated, plus the boundary cursors of `investigation-ui` 20.3) and all Room_Screen states reachable at c (Notebook open on each Page, Under_The_Hood open or closed, each Guide_Step, each Hint_Tier opened, Playback paused, the Scene showing or the Backdrop, and a Pin_Set holding Hidden_Pins), the Room_Screen DOM rendered from the Ledger SHALL equal the DOM rendered from Truncated_Ledger(c) (room truncation-equivalence property). It SHALL run with `numRuns` of at most 15, plus each boundary cursor once as an example, in its own `*.pbt.test.tsx` file.
-4. FOR ALL generated action sequences (scrub, play, pause, timer ticks, open and close the Notebook, switch Page, pin, unpin, ask, open a Hint tier, advance the Guide, accuse, Reveal) and every resulting Cursor c, the DOM SHALL contain no evidence ID of an entry with t > c and no Future-only token (`investigation-ui` 20.4). The token list SHALL include every number format the UI shows, including the comma-grouped values of 9.3 (room no-future property, `numRuns` at most 15).
+4. FOR ALL generated action sequences (scrub, play, pause, timer ticks, open and close the Notebook, switch Page, pin, unpin, ask, ask the same witness again from the room or a Machine_Card at the same Cursor, open a Hint tier, advance the Guide, accuse, Reveal) and every resulting Cursor c, the DOM SHALL contain no evidence ID of an entry with t > c and no Future-only token (`investigation-ui` 20.4). The token list SHALL include every number format the UI shows, including the comma-grouped values of 9.3 (room no-future property, `numRuns` at most 15).
 5. Player_Times (Known_End, Accusation_Cursor) SHALL be treated as in the `investigation-ui` design: marked `data-player-time`, scanned for evidence IDs and value tokens but not for Wall_Clock_Label tokens.
 6. THE per-component no-future properties SHALL run at the project's normal `numRuns`: all of `investigation-ui` 20.6, plus 7.6 (Tick_Strip), 9.10 (Machines page), 18.10 (Hints), and one each for the Conversation_Log, the Foreman_Note text for each step, and the Backdrop.
 
@@ -496,7 +504,7 @@ Terms defined in `investigation-ui` keep their meaning: Ledger, Cursor, Wall_Clo
 3. THE Room_Screen SHALL have no keyboard trap except inside an open modal dialog that Escape closes.
 4. Escape SHALL close the innermost open layer first: a dialog, then a popover (glossary, hint, Menu), then the Notebook.
 5. THE canvas SHALL stay hidden from assistive technology (`investigation-scene` 7.6), and the Backdrop drawing SHALL be hidden from it except its Hotspots.
-6. THE UI SHALL announce through Live_Regions: new replies, Guide_Steps, hidden-pin notices, pauses (6.6) and verdicts. It SHALL not announce every Cursor change, and SHALL not announce the same text twice.
+6. THE UI SHALL announce through Live_Regions: new replies, answers shown again instead of a repeated question (2.2), Guide_Steps, hidden-pin notices, pauses (6.6) and verdicts. It SHALL not announce every Cursor change, and SHALL not announce the same text twice.
 7. Interactive targets SHALL be at least 24×24 CSS px (WCAG 2.2, 2.5.8).
 8. THE UI SHALL never convey alarm state, band status, verdict, pin state, Playback_State, the selected Page or the Guide_Highlight by colour alone.
 
@@ -521,7 +529,7 @@ Terms defined in `investigation-ui` keep their meaning: Ledger, Cursor, Wall_Clo
 #### Acceptance Criteria
 
 1. WHILE the viewport is 1280×720, THE Room_Screen SHALL fit without horizontal scroll, with the Top_Bar at most 48 px high and the Replay_Deck at most 120 px high.
-2. WHILE the viewport is 1280 px wide or more, THE open Notebook SHALL dock on the right, between the Top_Bar and the Replay_Deck, at most 50% of the viewport width.
+2. WHILE the viewport is 1280 px wide or more, THE open Notebook SHALL take its own grid column on the right, between the Top_Bar and the Replay_Deck, at most 50% of the viewport width. THE Room_View SHALL take the remaining width, and nothing SHALL cover it (2.5).
 3. WHILE the viewport is 1024 to 1279 px wide, THE open Notebook MAY cover the full Room_View width, and THE Replay_Deck and the Top_Bar SHALL stay visible and usable.
 4. WHILE the viewport is 1024 px wide, every control SHALL be usable without horizontal scroll.
 5. Notebook Pages SHALL scroll vertically inside the Notebook. THE Room_Screen itself SHALL not scroll.
@@ -565,8 +573,8 @@ Terms defined in `investigation-ui` keep their meaning: Ledger, Cursor, Wall_Clo
 1. Every existing test in `src/ui` that asserts the old panel layout SHALL be rewritten for the Room_Screen. THE design SHALL list each such file with what replaces it. No test file SHALL be deleted without a listed replacement.
 2. Every existing property test (all `*.pbt.test.ts(x)` in `src/ui` and `src/scene`, including the no-future properties and the scene truncation property) SHALL be kept, and adapted only where a component's props or the shell change. THE number of property tests SHALL not go down.
 3. THE keyboard-only solve (`case-1.solve.scenario.test.tsx`) SHALL be rewritten for the room, with Seance_Offline on and a `fetch` stub that fails the test if called. It SHALL: dismiss the Cold_Open; skip the Guide; open the Accuse page and accuse "Motor overheated" at 660 and see "CONTRADICTED"; use the deck to reach 370 and pin The Belt's reading on the Machines page (`EV-SPD-015610`); step to 371 and pin `EV-SPD-015611`; step to 380 and pin `EV-STS-015620-B1` from the alarm-log Printouts; question a witness from the room's witness control and read the reply; accuse "Conveyor jammed" and see "SUPPORTED"; and find the coroner's report steps.
-4. A second `*.scenario.test.tsx` SHALL complete all seven Guide_Steps and the closing note with keyboard input only, from the Cold_Open, using the Backdrop (no WebGL), offline, and SHALL end with a SUPPORTED verdict.
-5. Unit or component tests SHALL cover: each deck control; Playback with fake timers (speeds, stop at 900, pause on each Manual_Cursor_Action, pause when hidden); the Tick_Strip examples; the Machines examples; the Conversation_Log hiding; pin from each place of 12.4; the Notebook focus rules; each Guide_Step's completion and highlight target; Skip and Replay of the Guide; Guide_Progress with storage that throws and with an invalid stored value; the Glossary_Panel and Term_Button focus rules; each Hint tier, the tier 3 confirmation and the Hint_Record on the verdict; the Backdrop Hotspots and the fallback focus target.
+4. A second `*.scenario.test.tsx` SHALL complete all seven Guide_Steps and the closing note with keyboard input only, from the Cold_Open, using the Backdrop (no WebGL), offline, and SHALL end with a SUPPORTED verdict. In order, it SHALL: acknowledge step 1; rewind, choose 16x and play (step 2), then pause; open the Notebook (step 3); move the Cursor with the deck so that step 4 completes by its rule (15.1); question a witness from a Hotspot and read the reply (step 5); pin a reading (step 6); gather the three pins of 27.3 and accuse "Conveyor jammed" (step 7).
+5. Unit or component tests SHALL cover: each deck control; Playback with fake timers (speeds, stop at 900, pause on each Manual_Cursor_Action, pause when hidden); the Tick_Strip examples; the Machines examples; the Conversation_Log hiding and its 20-exchange limit; a repeated Room_Witness_Control, Hotspot or Machine_Card "Ask" at the same Cursor sending no Question and showing the existing exchange (2.2); pin from each place of 12.4; the Notebook focus rules; the side-by-side layout at 1280 px and the covering layout below it; each Guide_Step's completion and highlight target; Skip and Replay of the Guide; Guide_Progress with storage that throws and with an invalid stored value; the Glossary_Panel and Term_Button focus rules; each Hint tier, the tier 3 confirmation and the Hint_Record on the verdict; the Cause_Lines (13.7–13.11); the Backdrop Hotspots and the fallback focus target.
 6. Each property named in Requirements 6, 7, 9, 18 and 20 SHALL be a fast-check test in a `*.pbt.test.ts(x)` file that prints the failing seed.
 
 ### Requirement 28: Manual check
@@ -577,7 +585,7 @@ Terms defined in `investigation-ui` keep their meaning: Ledger, Cursor, Wall_Clo
 
 #### Acceptance Criteria
 
-1. On the reference laptop (A1), a person SHALL check and record: the line is centred at 1280×720 and 1024×768; every part can be picked out at Cursor 660 with the lights out, including the wall note and the clipboard; the Backdrop appears with WebGL disabled and the case is solvable; Playback at 1x, 4x and 16x looks smooth with the Notebook on the Machines page; Reduce_Effects stops every animation; and no flashing exceeds 23.1.
+1. On the reference laptop (A1), a person SHALL check and record: the line is centred at 1280×720 and 1024×768, and at 1280×720 with the Notebook open beside it; opening and closing the Notebook resizes the Scene without a visible stall; every part can be picked out at Cursor 660 with the lights out, including the wall note and the clipboard; the Witness_List covers no part with the Notebook open; the Backdrop appears with WebGL disabled and the case is solvable; Playback at 1x, 4x and 16x looks smooth with the Notebook on the Machines page; Reduce_Effects stops every animation; and no flashing exceeds 23.1.
 2. THE result, with browser and GPU, SHALL be recorded in `docs/kiro-log.md`.
 
 ### Requirement 29: Should · Room extras
@@ -588,7 +596,7 @@ Terms defined in `investigation-ui` keep their meaning: Ledger, Cursor, Wall_Clo
 
 #### Acceptance Criteria
 
-1. WHERE built, WHILE the Notebook is open at 1280 px or more, THE Scene SHALL use a third camera preset that frames the line in the uncovered area, moving within 1 s, or cutting while motion is reduced.
+1. Removed: covered by side-by-side layout.
 2. WHERE built, THE Backdrop SHALL show the lights off and the beacon lit from `lightsOn` and `beaconOn` as static states, within 23.1.
 3. WHERE built, THE Menu SHALL offer a "3D view" switch that shows the Backdrop instead of the Scene, stored like the Reduce_Effects preference.
 4. WHERE built, a "Show labels" switch SHALL show each witness name next to its part in the Scene, as DOM text positioned from the hit boxes, within the scene scope of 26.2.
@@ -613,7 +621,7 @@ Terms defined in `investigation-ui` keep their meaning: Ledger, Cursor, Wall_Clo
 
 #### Acceptance Criteria
 
-1. WHERE built, THE Conversation_Log SHALL keep up to 20 exchanges per witness, under 11.6.
+1. Moved to 11.7.
 2. WHERE built, Pages SHALL look like notebook paper (ruled lines, a binding edge), within 8.10.
 3. WHERE built, THE last active Page and the Under_The_Hood state SHALL be stored like the Reduce_Effects preference.
 
@@ -648,4 +656,4 @@ Terms defined in `investigation-ui` keep their meaning: Ledger, Cursor, Wall_Clo
 | Must | 1 Room screen and top bar · 2 The shed · 3 Camera framing and lights-out readability · 4 2D backdrop · 5 Replay deck · 6 Real-time playback · 7 Event tick strip · 8 Notebook · 9 Machines page · 10 Under the hood · 11 Witnesses page · 12 Clues page · 13 Accuse page · 14 Objective tracker · 15 Guide steps · 16 Guide behaviour and progress · 17 Glossary · 18 Hints · 19 Plain-language copy · 20 No future knowledge · 21 Grounding, checker and offline rules · 22 Keyboard and screen reader · 23 Motion and flash safety · 24 Layout and viewport · 25 Performance · 26 Scope and boundaries · 27 Test migration and new tests · 28 Manual check |
 | Should | 29 Room extras · 30 Deck extras · 31 Notebook extras · 32 Onboarding extras · 33 Quality budgets |
 
-Suggested cut order inside the Should group, first to go: 29.4 → 30.2 → 31.2 → 30.3 → 31.1 → 31.3 → 29.3 → 29.1 → 30.1 → 29.2 → 32.2 → 33 → 32.1. The first-time player check (32.1) goes last, because it is the direct test of the player's second complaint.
+Suggested cut order inside the Should group, first to go: 29.4 → 30.2 → 31.2 → 30.3 → 31.3 → 29.3 → 30.1 → 29.2 → 32.2 → 33 → 32.1. (29.1 and 31.1 are no longer Should items.) The first-time player check (32.1) goes last, because it is the direct test of the player's second complaint.
