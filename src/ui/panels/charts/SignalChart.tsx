@@ -13,6 +13,14 @@ interface SignalChartProps {
   code: ChartCode;
   cursor: number;
   index: LedgerIndex;
+  /**
+   * 'sparkline' hides the title, the tick and alarm text labels and the
+   * readout row, and keeps the band, markers, alarm lines, cursor line and
+   * hover (9.4). Default 'full'.
+   */
+  variant?: 'full' | 'sparkline';
+  /** Ids of the elements that name the plot, for a sparkline inside a card. */
+  labelledBy?: string;
 }
 
 /** "EV-ALM-2" is labelled "ALM-2". */
@@ -27,6 +35,8 @@ export const SignalChart = memo(function SignalChart({
   code,
   cursor,
   index,
+  variant = 'full',
+  labelledBy,
 }: SignalChartProps): React.JSX.Element {
   const baseId = useId();
   const titleId = `${baseId}-title`;
@@ -51,14 +61,29 @@ export const SignalChart = memo(function SignalChart({
 
   const status =
     sample === undefined ? null : bandStatus(sample.raw, axis.band);
+  const sparkline = variant === 'sparkline';
+  // A sparkline with no outside label keeps a hidden title as its name.
+  const plotName =
+    sparkline && labelledBy !== undefined
+      ? labelledBy
+      : sparkline
+        ? titleId
+        : `${titleId} ${readoutId}`;
 
   return (
-    <div className="gs-chart">
-      <h3 id={titleId} className="gs-chart-title">
-        {copy.chart[code]}
-      </h3>
+    <div className={sparkline ? 'gs-chart gs-sparkline' : 'gs-chart'}>
+      {sparkline && labelledBy !== undefined ? null : (
+        <h3
+          id={titleId}
+          className={
+            sparkline ? 'gs-chart-title gs-visually-hidden' : 'gs-chart-title'
+          }
+        >
+          {copy.chart[code]}
+        </h3>
+      )}
       <ChartSvg
-        labelledBy={`${titleId} ${readoutId}`}
+        labelledBy={plotName}
         pointer={{
           onMouseMove: (e) =>
             setPointerT(
@@ -73,7 +98,7 @@ export const SignalChart = memo(function SignalChart({
         }}
       >
         <BandLayer axis={axis} />
-        <TickLayer axis={axis} />
+        {sparkline ? null : <TickLayer axis={axis} />}
         <polyline
           className={`gs-line gs-line-${code}`}
           points={index.linePoints(code, cursor)}
@@ -89,9 +114,11 @@ export const SignalChart = memo(function SignalChart({
               y1={PLOT_TOP}
               y2={PLOT_BOTTOM}
             />
-            <text className="gs-alarm-text" x={xOf(t) + 3} y={PLOT_TOP + 10}>
-              {labels.join(', ')}
-            </text>
+            {sparkline ? null : (
+              <text className="gs-alarm-text" x={xOf(t) + 3} y={PLOT_TOP + 10}>
+                {labels.join(', ')}
+              </text>
+            )}
           </g>
         ))}
         {hovered === undefined ? null : (
@@ -121,22 +148,24 @@ export const SignalChart = memo(function SignalChart({
           )}
         </p>
       )}
-      <div className="gs-readout-row">
-        {sample === undefined || status === null ? null : (
-          <>
-            <p id={readoutId} className="gs-readout gs-mono">
-              {copy.readout(
-                formatValue(code, sample.raw),
-                copy.unit[code],
-                copy.band[status],
-                sample.id,
-              )}
-            </p>
-            <span className="gs-muted gs-mono">{wallClock(sample.t)}</span>
-            <PinControl id={sample.id} />
-          </>
-        )}
-      </div>
+      {sparkline ? null : (
+        <div className="gs-readout-row">
+          {sample === undefined || status === null ? null : (
+            <>
+              <p id={readoutId} className="gs-readout gs-mono">
+                {copy.readout(
+                  formatValue(code, sample.raw),
+                  copy.unit[code],
+                  copy.band[status],
+                  sample.id,
+                )}
+              </p>
+              <span className="gs-muted gs-mono">{wallClock(sample.t)}</span>
+              <PinControl id={sample.id} />
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 });

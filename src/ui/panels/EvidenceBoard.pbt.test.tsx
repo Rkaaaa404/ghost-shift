@@ -84,7 +84,14 @@ describe('P13: hidden-pin privacy and board no-future', () => {
           for (const id of hiddenIds(after)) expect(text).not.toContain(id);
           if (/pin\(s\) hidden/.test(text)) {
             expect(text).not.toMatch(/EV-/);
-            expect(text.match(/\d\d:\d\d:\d\d/g) ?? []).toHaveLength(1);
+            // The hidden-pin sentence carries exactly one time (the cursor). A
+            // manual move during playback joins it with "Paused at <time>" (D5),
+            // so every time in the whole announcement must be a Player_Time.
+            const notice = text.slice(text.search(/\d+ pin\(s\) hidden/));
+            expect(notice.match(/\d\d:\d\d:\d\d/g) ?? []).toHaveLength(1);
+            const times = text.match(/\d\d:\d\d:\d\d/g) ?? [];
+            const marked = after.announce.polite?.playerTimes ?? [];
+            for (const time of times) expect(marked).toContain(time);
           }
         }
         const last = trace[trace.length - 1]?.after;

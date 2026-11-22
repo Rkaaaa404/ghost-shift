@@ -11,6 +11,10 @@ interface ScrubberProps {
   hasPrevious: boolean;
   /** The slider element, so the app can move focus to it after the cold open. */
   sliderRef?: Ref<HTMLDivElement>;
+  /** 'track' renders only the slider; the Replay_Deck supplies the rest (default 'full'). */
+  chrome?: 'full' | 'track';
+  /** Space and K on the slider call this (5.9). */
+  onTogglePlay?: () => void;
 }
 
 /** The step in seconds for a key, or null when the key is not a step key. */
@@ -48,6 +52,8 @@ export const Scrubber = memo(function Scrubber({
   cursor,
   hasPrevious,
   sliderRef,
+  chrome = 'full',
+  onTogglePlay,
 }: ScrubberProps): React.JSX.Element {
   const dispatch = useDispatch();
   const pendingT = useRef<number | null>(null);
@@ -108,6 +114,14 @@ export const Scrubber = memo(function Scrubber({
         e.preventDefault();
         dispatch({ type: 'previousEvent' });
         break;
+      case ' ':
+      case 'k':
+      case 'K':
+        if (onTogglePlay !== undefined) {
+          e.preventDefault();
+          onTogglePlay();
+        }
+        break;
       default:
         break;
     }
@@ -136,34 +150,38 @@ export const Scrubber = memo(function Scrubber({
   };
 
   const percent = (cursor / WINDOW_END_T) * 100;
+  const track = (
+    <div
+      role="slider"
+      tabIndex={0}
+      ref={sliderRef}
+      className="gs-scrub-track"
+      aria-label={copy.scrub.label}
+      aria-valuemin={0}
+      aria-valuemax={WINDOW_END_T}
+      aria-valuenow={cursor}
+      aria-valuetext={wallClock(cursor)}
+      aria-describedby={chrome === 'track' ? 'gs-deck-keys' : 'gs-scrub-help'}
+      onKeyDown={onKeyDown}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerEnd}
+      onPointerCancel={onPointerEnd}
+    >
+      <span
+        className="gs-scrub-thumb"
+        style={{ left: `${percent}%` }}
+        aria-hidden="true"
+      />
+    </div>
+  );
+  if (chrome === 'track') return track;
   return (
     <div className="gs-scrubber">
       <p className="gs-scrub-time gs-mono">
         <span className="gs-scrub-clock">{wallClock(cursor)}</span>
       </p>
-      <div
-        role="slider"
-        tabIndex={0}
-        ref={sliderRef}
-        className="gs-scrub-track"
-        aria-label={copy.scrub.label}
-        aria-valuemin={0}
-        aria-valuemax={WINDOW_END_T}
-        aria-valuenow={cursor}
-        aria-valuetext={wallClock(cursor)}
-        aria-describedby="gs-scrub-help"
-        onKeyDown={onKeyDown}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerEnd}
-        onPointerCancel={onPointerEnd}
-      >
-        <span
-          className="gs-scrub-thumb"
-          style={{ left: `${percent}%` }}
-          aria-hidden="true"
-        />
-      </div>
+      {track}
       <p className="gs-scrub-bounds gs-muted gs-mono">
         <span>{copy.scrub.start}</span>
         <span>{copy.scrub.end}</span>

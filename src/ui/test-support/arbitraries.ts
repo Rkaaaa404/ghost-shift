@@ -108,6 +108,11 @@ export type Step =
       reply: 'fresh' | 'stale' | 'none';
       live: LiveOutcome;
     }
+  | {
+      /** Fake time passing during playback: at most one playbackTick per 16 ms frame (D3). */
+      kind: 'tick';
+      ms: number;
+    }
   | { kind: 'play' }
   | { kind: 'pause' }
   | { kind: 'speed'; pick: number }
@@ -270,6 +275,12 @@ export const stepArb: fc.Arbitrary<Step> = fc.oneof(
         ),
       })
       .map((r): Step => ({ kind: 'ask', ...r })),
+  },
+  {
+    weight: 3,
+    arbitrary: fc
+      .integer({ min: 0, max: 2000 })
+      .map((ms): Step => ({ kind: 'tick', ms })),
   },
   { weight: 2, arbitrary: fc.constant<Step>({ kind: 'play' }) },
   { weight: 1, arbitrary: fc.constant<Step>({ kind: 'pause' }) },
@@ -486,6 +497,15 @@ export function stepActions(
         });
       }
       return actions;
+    }
+    case 'tick': {
+      if (state.playback.status !== 'playing') return [];
+      // One tick per frame, and never more than the elapsed seconds allow.
+      const frames = Math.ceil(step.ms / 16);
+      const due = Math.floor((step.ms * state.playback.speed) / 1000);
+      return Array.from({ length: Math.min(frames, due) }, (): Action => ({
+        type: 'playbackTick',
+      }));
     }
     case 'play':
       return [{ type: 'playToggled' }];

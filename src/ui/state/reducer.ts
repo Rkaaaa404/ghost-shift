@@ -295,13 +295,14 @@ function applyAction(state: UiState, action: Action): UiState {
       return manualMove(state, data, state.cursor + action.delta);
     case 'previousEvent': {
       const t = index.previousEventT(state.cursor);
-      return t === null ? state : manualMove(state, data, t);
+      // Still a Manual_Cursor_Action with nowhere to go: it pauses (6.4).
+      return t === null ? pauseNow(state) : manualMove(state, data, t);
     }
     case 'eventJump':
-      // Never forward (4.8, 4.10).
+      // Never forward (4.8, 4.10); a forward jump only pauses (6.4).
       return action.t <= state.cursor
         ? manualMove(state, data, action.t)
-        : state;
+        : pauseNow(state);
     case 'knownEndJump':
       return manualMove(state, data, state.maxVisited);
     case 'playbackTick': {

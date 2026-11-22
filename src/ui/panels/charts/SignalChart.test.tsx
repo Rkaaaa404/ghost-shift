@@ -143,3 +143,65 @@ describe('SignalChart alarm markers (5.7)', () => {
     expect(line?.getAttribute('x2')).toBe('133');
   });
 });
+
+describe('SignalChart sparkline (9.4)', () => {
+  function spark(
+    code: 'CUR' | 'TMP' | 'SPD' | 'VIB',
+    cursor: number,
+    labelledBy?: string,
+  ) {
+    return renderPanel(
+      <SignalChart
+        code={code}
+        cursor={cursor}
+        index={data.index}
+        variant="sparkline"
+        {...(labelledBy === undefined ? {} : { labelledBy })}
+      />,
+      { data },
+    );
+  }
+
+  it('hides the title, tick labels, alarm text and the readout row', () => {
+    const { container } = spark('SPD', 605, 'card-title');
+    const root = svg(container);
+    expect(container.querySelector('h3')).toBeNull();
+    expect(root.querySelector('.gs-alarm-text')).toBeNull();
+    // Only the band label remains as text in the plot.
+    expect(
+      [...root.querySelectorAll('text')].map((t) => t.textContent),
+    ).toEqual(['normal']);
+    expect(container.querySelector('.gs-readout')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Pin / })).toBeNull();
+  });
+
+  it('keeps the band edges, markers, alarm lines and the cursor line', () => {
+    const { container } = spark('SPD', 605, 'card-title');
+    const root = svg(container);
+    expect(root.querySelectorAll('line.gs-band-edge')).toHaveLength(2);
+    expect(root.querySelectorAll('path.gs-marker')).toHaveLength(2);
+    expect(root.querySelectorAll('line.gs-alarm-line')).toHaveLength(2);
+    expect(root.querySelector('line.gs-cursor-line')).not.toBeNull();
+    expect(
+      root.querySelector('polyline')?.getAttribute('points')?.split(' '),
+    ).toHaveLength(606);
+  });
+
+  it('is named by the ids given in labelledBy', () => {
+    const { container } = spark('SPD', 370, 'card-title card-reading');
+    expect(svg(container)).toHaveAttribute(
+      'aria-labelledby',
+      'card-title card-reading',
+    );
+  });
+
+  it('keeps a hidden title as its name when no labelledBy is given', () => {
+    const { container } = spark('SPD', 370);
+    expect(svg(container)).toHaveAccessibleName(copy.chart.SPD);
+  });
+
+  it('draws no alarm line before the first alarm', () => {
+    const { container } = spark('CUR', 379, 'x');
+    expect(svg(container).querySelectorAll('.gs-alarm-line')).toHaveLength(0);
+  });
+});

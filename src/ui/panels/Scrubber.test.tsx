@@ -187,3 +187,75 @@ describe('EventList (4.6, 4.8)', () => {
     expect(read()).toBe(340);
   });
 });
+
+describe('Scrubber chrome="track" (5.8, 5.9)', () => {
+  function setupTrack(cursor: number, onTogglePlay?: () => void) {
+    const out = renderWithReducer(
+      (s: UiState) => (
+        <>
+          <Scrubber
+            cursor={s.cursor}
+            hasPrevious={data.index.previousEventT(s.cursor) !== null}
+            chrome="track"
+            {...(onTogglePlay === undefined ? {} : { onTogglePlay })}
+          />
+          <output data-testid="cursor">{s.cursor}</output>
+        </>
+      ),
+      { state: readyState(data, { cursor, maxVisited: cursor }), data },
+    );
+    const slider = screen.getByRole('slider', { name: 'Scrub time' });
+    const read = (): number => Number(screen.getByTestId('cursor').textContent);
+    return { ...out, slider, read };
+  }
+
+  it('renders only the slider', () => {
+    setupTrack(660);
+    expect(screen.getAllByRole('slider')).toHaveLength(1);
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    expect(screen.queryByText(copy.scrub.help)).toBeNull();
+  });
+
+  const cases: [string, number][] = [
+    ['{ArrowLeft}', 659],
+    ['{ArrowRight}', 661],
+    ['{Shift>}{ArrowLeft}{/Shift}', 650],
+    ['{Shift>}{ArrowRight}{/Shift}', 670],
+    ['{PageDown}', 600],
+    ['{PageUp}', 720],
+    ['{Home}', 0],
+    ['{End}', 900],
+  ];
+  it.each(cases)('%s from 660 gives %i', async (keys, expected) => {
+    const { user, slider, read } = setupTrack(660);
+    slider.focus();
+    await user.keyboard(keys);
+    expect(read()).toBe(expected);
+  });
+
+  it('"[" jumps to the previous event', async () => {
+    const { user, slider, read } = setupTrack(380);
+    slider.focus();
+    await user.keyboard('[[');
+    expect(read()).toBe(340);
+  });
+
+  it('Space, k and K call onTogglePlay and prevent the default', async () => {
+    const toggle = vi.fn();
+    const { user, slider } = setupTrack(660, toggle);
+    slider.focus();
+    await user.keyboard(' ');
+    await user.keyboard('k');
+    await user.keyboard('K');
+    expect(toggle).toHaveBeenCalledTimes(3);
+    expect(fireEvent.keyDown(slider, { key: ' ' })).toBe(false);
+  });
+
+  it('Space does nothing without onTogglePlay', async () => {
+    const { user, slider, read } = setupTrack(660);
+    slider.focus();
+    await user.keyboard(' ');
+    expect(read()).toBe(660);
+    expect(fireEvent.keyDown(slider, { key: ' ' })).toBe(true);
+  });
+});

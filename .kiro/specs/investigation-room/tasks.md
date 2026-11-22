@@ -187,83 +187,84 @@ Order: every group ends in a checkpoint at which `npm run typecheck`, `npm run l
     - `build` is included because the scene chunk changed; `check-bundle` stays clean. Delete `dist/` afterwards.
     - _Requirements: 26.4, 26.6_
 
-- [ ] 5. Replay deck, playback timer and tick strip
-  - [ ] 5.1 Adapt `src/ui/panels/Scrubber.tsx`
+- [x] 5. Replay deck, playback timer and tick strip
+  - [x] 5.1 Adapt `src/ui/panels/Scrubber.tsx`
     - `chrome?: 'full' | 'track'` (default `'full'`): `'track'` renders only the slider. New `onTogglePlay?()`: Space and K on the slider call it (5.9). Keys and the rAF-batched drag are unchanged.
     - `panels/Scrubber.test.tsx`: the key cases are repeated for `chrome="track"`, plus Space and K calling `onTogglePlay`. The `'full'` cases stay as they are until task 10.9.
     - _Requirements: 5.8, 5.9, 25.2_
-  - [ ] 5.2 Implement `src/ui/room/ticker.ts` and `src/ui/test-support/ticker.ts`
+  - [x] 5.2 Implement `src/ui/room/ticker.ts` and `src/ui/test-support/ticker.ts`
     - `Ticker { now(); request(cb); cancel(id) }` and `browserTicker()` (`performance.now` and `requestAnimationFrame`). `fakeTicker()`: `now = () => Date.now()`, `request = (cb) => setTimeout(cb, 16)`, for use with `vi.useFakeTimers()`.
     - The browser clock appears only in `src/ui/room` (6.10).
     - _Requirements: 6.10, D3_
-  - [ ] 5.3 Implement `src/ui/room/use-playback.ts`
+  - [x] 5.3 Implement `src/ui/room/use-playback.ts`
     - Pure `dueCursor(origin, nowMs, speed) = min(900, origin.cursor + floor((nowMs − origin.ms) × speed / 1000))`.
     - `usePlayback({ playback, cursor, dispatch, ticker })`: while playing, keeps an origin set on play start, on a speed change and when the cursor differs from what playback expects; each frame dispatches at most one `playbackTick` when `dueCursor > cursor`; cancels on pause, unmount and at 900; a `visibilitychange` listener dispatches `playbackPaused` when hidden and nothing on return. No clock value enters an action.
     - _Requirements: 6.1, 6.2, 6.5, 6.8, 6.10, 25.2, R4, D3_
-  - [ ] 5.4 Fake-timer tests in `src/ui/room/use-playback.test.tsx`
+  - [x] 5.4 Fake-timer tests in `src/ui/room/use-playback.test.tsx`
     - With `fakeTicker()` and `vi.useFakeTimers()`: 4x from 0 for 10 s → 40 ± 1; 16x from 880 stops at 900 after about 1.25 s and Play shows "End of tape"; a speed change continues from the current second; each Manual_Cursor_Action pauses; a hidden document pauses and stays paused when visible again; one "Paused at" announcement per pause and none per second; playback works with Reduce_Effects on (6.9).
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.8, 6.9, 6.12_
-  - [ ] 5.5 Implement `src/ui/room/TickStrip.tsx` with `src/ui/room/TickStrip.test.tsx`
+  - [x] 5.5 Implement `src/ui/room/TickStrip.tsx` with `src/ui/room/TickStrip.test.tsx`
     - `role="toolbar"` "Alarms so far", one button per `visibleAlarmTicks` group at `left: t / 900 × 100%`, a visible label ("ALM-1", "ALM-2, ALM-3") with a ▲ shape, accessible name "{time}: {summaries}", one tab stop with arrow keys; activation dispatches `eventJump { t }`, which pauses first. Nothing is rendered for an alarm with t > Cursor (7.2).
     - Tests: the 7.7 examples at 379, 380 and 605; names; one tab stop; activation pauses and jumps.
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.7, 22.8_
-  - [ ] 5.6 Implement `src/ui/room/ReplayDeck.tsx` with `src/ui/room/ReplayDeck.test.tsx`
+  - [x] 5.6 Implement `src/ui/room/ReplayDeck.tsx` with `src/ui/room/ReplayDeck.test.tsx`
     - The design's control table in the 5.2 order: Start, 1 s back, Play/Pause (glyph plus text; "End of tape" and disabled at 900), 1 s forward, "Jump to {time}" with `<time data-player-time>` and disabled at Known_End, Speed `RadioGroup` (1x default), Previous event, Big_Clock (28 px, window line beside or below), Track (`Scrubber chrome="track"` with `onTogglePlay`) over the Tick_Strip, and the key list line. The root `onKeyDown` handles K from any deck control; the deck holds no text field (R6). Calls `usePlayback` with a `ticker` prop. CRT styling as today (8.10).
     - Tests (with `renderWithReducer`): every control, the order, labels and accessible names, Play shape and text, "End of tape", the Jump label as Player_Time and disabled at Known_End, the speed group, K and Space only inside the deck, the key list.
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 5.11, 8.10, 22.7, 22.8, R5, R6_
-  - [ ] 5.7 Property test P1 in `src/ui/room/playback.pbt.test.ts`
+  - [x] 5.7 Property test P1 in `src/ui/room/playback.pbt.test.ts`
     - Add the `tick` step (advance a fake ticker by 0–2000 ms, with `dueCursor` driving `playbackTick` one per frame, as the hook does) to `test-support/arbitraries.ts`.
     - For all sequences of deck actions, manual cursor actions, `notebook*` actions and ticks: the cursor is an integer in [0, 900]; during uninterrupted playback each change is exactly +1; after any Manual_Cursor_Action the status is `paused`; playback never passes 900 and is `paused` there; after n ms of uninterrupted play from c0 at speed s the cursor is `min(900, c0 + floor(n·s/1000))` ± 1. `numRuns` 200.
     - Vacuity guards: dedicated weighted arbitraries for an uninterrupted play run, a play run interrupted by a Manual_Cursor_Action, and a play run that reaches 900, each counted. Run the file three times.
     - _Requirements: 5.13, 6.1, 6.2, 6.3, 6.4, 6.8, 6.11_
-  - [ ] 5.8 Property test P3 in `src/ui/room/TickStrip.pbt.test.tsx`
+  - [x] 5.8 Property test P3 in `src/ui/room/TickStrip.pbt.test.tsx`
     - For all c in [0, 900] plus `BOUNDARY_CURSORS`, the Tick_Strip rendered from the Ledger equals the render from `truncated(c)` (`innerHTML`), and contains no ID of an entry with t > c. `numRuns` 100.
     - Run the file three times.
+    - Done: run three times in a row, 1 of 1 passing each time.
     - _Requirements: 7.2, 7.6, 20.6_
-  - [ ] 5.9 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 5.9 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 26.6_
 
-- [ ] 6. Notebook shell, Machines page and Under the hood
-  - [ ] 6.1 Implement `src/ui/a11y/Popover.tsx` with `src/ui/a11y/Popover.test.tsx`
+- [x] 6. Notebook shell, Machines page and Under the hood
+  - [x] 6.1 Implement `src/ui/a11y/Popover.tsx` with `src/ui/a11y/Popover.test.tsx`
     - Non-modal: `role="dialog"`, `aria-modal="false"`, `aria-labelledby`; focus moves in on open and back to the opener on close; Escape closes it and calls `stopPropagation` (D20); no focus trap.
     - Tests: focus in and back, Escape closes only the innermost layer, Tab can leave the popover.
     - _Requirements: 17.4, 22.3, 22.4_
-  - [ ] 6.2 Implement `src/ui/onboarding/glossary.ts` and `TermButton.tsx`
+  - [x] 6.2 Implement `src/ui/onboarding/glossary.ts` and `TermButton.tsx`
     - `glossary.ts` reads the entries from `copy.glossary`. `TermButton`: visible "?", accessible name "What is {term}?", at least 24 × 24 CSS px, opens a `Popover` with that one entry by click or keyboard, never by hover alone.
     - Start `src/ui/onboarding/GlossaryPanel.test.tsx` with a Term_Button `describe`: name, size class, focus in on open and back on close, Escape, no hover-only path. Task 11.5 adds the panel cases.
     - _Requirements: 17.5, 17.7, 22.7_
-  - [ ] 6.3 `Panel` `level?: 2 | 3` and `src/ui/notebook/plain-format.ts`
+  - [x] 6.3 `Panel` `level?: 2 | 3` and `src/ui/notebook/plain-format.ts`
     - `Panel` renders its heading at the given level (default unchanged), so panels inside a Page are h3 (D23).
     - `plainValue(code, raw)` (`formatValue` with a comma between thousands), `plainRange(code)` from `SIGNAL_AXES[code].band` ("Normal: 1,150–1,250 rpm") and `plainReading(code, raw)` ("Belt: 1,197 rpm, normal", band "normal", "above normal" or "below normal").
     - Tests in `src/ui/notebook/plain-format.test.ts`: 1197 → "1,197", 999 → "999", the range text, each band word, and the 9.11 readings at 370 and 371.
     - _Requirements: 9.2, 9.3, 9.11, 19.4, D19, D23_
-  - [ ] 6.4 Sparkline variant of `src/ui/panels/charts/SignalChart.tsx`
+  - [x] 6.4 Sparkline variant of `src/ui/panels/charts/SignalChart.tsx`
     - `variant?: 'full' | 'sparkline'` and `labelledBy?: string`. Sparkline hides the title, tick and alarm text labels and the readout row, and keeps the band with edge lines, out-of-band markers by shape, alarm lines, the cursor line and hover; only samples with t ≤ Cursor (9.4).
     - `SignalChart.test.tsx` gains sparkline cases. `SignalChart.pbt.test.tsx` (`investigation-ui` P9) gains the sparkline as a second render mode, drawn from its own weighted arbitrary next to the full mode; run the file three times.
     - _Requirements: 9.4, 20.6, 27.2_
-  - [ ] 6.5 Plain variant of `src/ui/panels/StatusPanel.tsx`
+  - [x] 6.5 Plain variant of `src/ui/panels/StatusPanel.tsx`
     - `variant?: 'full' | 'plain'`. Plain shows "Running / Torque warning / Thermal trip / E-stop: on|off" with the ■/□ shapes, "LATCHED · NOT ACKNOWLEDGED" plus "Nobody acknowledged this warning." while bit 1 is set, Term_Buttons for status bits, e-stop, thermal trip and latched, and the Pin_Control for the status sample; no status-word ID text. The full variant is unchanged.
     - Tests go in `notebook/MachinesPage.test.tsx` (task 6.9).
     - _Requirements: 9.5, 17.6, 22.8_
-  - [ ] 6.6 Implement `src/ui/notebook/MachineCard.tsx`, `LogbookCard.tsx` and `MachinesPage.tsx`
+  - [x] 6.6 Implement `src/ui/notebook/MachineCard.tsx`, `LogbookCard.tsx` and `MachinesPage.tsx`
     - `MachineCard` per the design sketch: h3 plain name with Term_Buttons, witness name, Plain_Reading with the band glyph and text, normal range, Sparkline (`labelledBy` the title and reading), `PinControl` for the sample at the Cursor, "Ask {name}"; TMP and VIB cards get the "Last 8 hours" disclosure with `TrendChart`.
     - `LogbookCard`: `StatusPanel variant="plain"` and "Ask The Logbook". `MachinesPage`: cards in `WITNESSES` order (Drive, Stator, Belt, Logbook, Bearing), then Under_The_Hood. Renders nothing into a live region (9.9).
     - "Ask" calls an `onAsk(witness)` prop. The Room wires it in task 10.1 to `roomAskDecision`, `roomWitnessActivated` and `ask` only for `'send'`, then focuses the Witnesses tab (D17).
     - _Requirements: 9.1, 9.2, 9.5, 9.6, 9.7, 9.8, 9.9, 12.4, D17_
-  - [ ] 6.7 Implement `src/ui/notebook/UnderTheHood.tsx` with `src/ui/notebook/UnderTheHood.test.tsx`
+  - [x] 6.7 Implement `src/ui/notebook/UnderTheHood.tsx` with `src/ui/notebook/UnderTheHood.test.tsx`
     - A button with `aria-expanded` bound to `notebook.underTheHood` (collapsed by default, kept for the session); while expanded, the plain sentence with Term_Buttons for historian, PLC and Modbus register, the `WireTapPanel` for the Cursor_Poll with addresses 40001–40005 and raw values, and the Modbus probe inside when `CaseData.worker` exists. Keeps the CRT look on the paper page (8.10).
     - Tests: collapsed by default, `aria-expanded`, kept across page switches, the sentence and its Term_Buttons, the wire tap inside, the probe inside when a worker exists.
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 8.10_
-  - [ ] 6.8 Implement `src/ui/notebook/Notebook.tsx` and `NotebookTabs.tsx` with `src/ui/notebook/Notebook.test.tsx`
+  - [x] 6.8 Implement `src/ui/notebook/Notebook.tsx` and `NotebookTabs.tsx` with `src/ui/notebook/Notebook.test.tsx`
     - Region "Notebook" with a visually hidden h2; `role="tablist"` with four tabs (roving `tabIndex`, arrows, Home, End, selection follows focus), labels "Machines", "Witnesses: {name}", "Clues ({n})" and "Accuse", the selected tab marked by `aria-selected`, a solid underline and bold text; "Close notebook"; one `role="tabpanel"` with only the active Page, each in its own `PanelBoundary`; nothing rendered while closed; Escape on the root closes it when no inner layer handled it (D20).
     - Create first versions of `WitnessesPage.tsx`, `CluesPage.tsx` and `AccusePage.tsx` that wrap the existing panels unchanged with their page heading (`WitnessPanel` and `TestimonyView`; `EvidenceBoard`, `AlarmLog`, `EventList` and `NotesPanel`; `AccusationPanel`, `VerdictPanel` and `CoronerView`). Groups 7 and 8 complete them. No placeholder content.
     - Tests (with `renderWithReducer`): tab keys, labels and counts, first open on Machines and the last page after, focus to the active tab on open and back to the opener on close or Escape, closed renders no page, the page error message for a throwing page (1.8). The non-modal and side-by-side checks need the room and are in task 10.4.
     - _Requirements: 1.8, 8.3, 8.4, 8.5, 8.6, 8.7, 8.9, 22.4, 22.8, D20, D23_
-  - [ ] 6.9 Tests for the Machines page and property P4
+  - [x] 6.9 Tests for the Machines page and property P4
     - `src/ui/notebook/MachinesPage.test.tsx`: the 9.11 examples (370: "Belt: 1,197 rpm, normal" with a Pin for `EV-SPD-015610`; 371: "below normal" with `EV-SPD-015611`; 380: "Torque warning: on" and "LATCHED · NOT ACKNOWLEDGED"), range text, comma grouping, card order, Last 8 hours, Ask calls `onAsk`, Term_Buttons in card labels, nothing announced on a cursor change.
     - P4 in `src/ui/notebook/MachinesPage.pbt.test.tsx`: for all c in [0, 900] plus `BOUNDARY_CURSORS` and Under_The_Hood open or closed, the page render from the Ledger equals the render from `truncated(c)` and names no later entry. `numRuns` 100. Vacuity guard: open and closed Under_The_Hood each from its own weighted arbitrary, counted. Run the file three times.
     - _Requirements: 9.1, 9.2, 9.3, 9.5, 9.6, 9.7, 9.8, 9.9, 9.10, 9.11, 10.2, 20.6_
-  - [ ] 6.10 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 6.10 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 26.6_
 
 - [ ] 7. Witnesses page and conversation log

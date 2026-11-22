@@ -346,6 +346,8 @@ export const copy = {
       `Normal: ${lo}–${hi} ${unit}`,
     ask: (name: string): string => `Ask ${name}`,
     last8h: 'Last 8 hours',
+    /** Title of the Logbook card (the plain description of The Logbook). */
+    logbook: 'PLC status and alarms',
     bits: [
       'Running',
       'Torque warning',
