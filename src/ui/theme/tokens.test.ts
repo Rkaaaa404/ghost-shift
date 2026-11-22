@@ -80,6 +80,18 @@ describe('contrast pairs (17.3)', () => {
       ['cursor', 'panel', 17.33],
       ['marker', 'bandFill', 14.29],
       ['border', 'bandFill', 3.54],
+      ['paperInk', 'paper', 13.79],
+      ['paperMuted', 'paper', 8.56],
+      ['paperEdge', 'paper', 6.35],
+      ['foremanInk', 'foremanBg', 14.71],
+      ['foremanEdge', 'foremanBg', 9.42],
+      ['guide', 'bg', 14.52],
+      ['guide', 'shedBg', 12.98],
+      ['shedMachine', 'shedBg', 5.84],
+      ['shedMachine', 'shedWall', 5.12],
+      ['shedPaper', 'shedWall', 9.96],
+      ['shedPlc', 'shedWall', 7.39],
+      ['shedEdge', 'shedBg', 6.95],
     ];
     for (const [fg, bg, ratio] of measured) {
       expect(
@@ -109,6 +121,16 @@ describe('contrast pairs (17.3)', () => {
       'cursor',
       'marker',
       'border',
+      'paperInk',
+      'paperMuted',
+      'paperEdge',
+      'foremanInk',
+      'foremanEdge',
+      'guide',
+      'shedMachine',
+      'shedPaper',
+      'shedPlc',
+      'shedEdge',
     ] as const) {
       expect(covered.has(name), name).toBe(true);
     }

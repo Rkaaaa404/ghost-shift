@@ -54,7 +54,7 @@ describe('LiveRegions', () => {
         polite={{
           seq: 1,
           text: '1 pin(s) hidden: later than 01:56:10',
-          playerTime: '01:56:10',
+          playerTimes: ['01:56:10'],
         }}
         verdict={null}
       />,
@@ -66,6 +66,26 @@ describe('LiveRegions', () => {
       polite(container).querySelector('time[data-player-time]'),
     ).toHaveTextContent('01:56:10');
   });
+  it('wraps each of two times the player chose, in order', () => {
+    const { container } = render(
+      <LiveRegions
+        polite={{
+          seq: 1,
+          text: 'Paused at 01:56:10. 1 pin(s) hidden: later than 01:56:10',
+          playerTimes: ['01:56:10', '01:56:10'],
+        }}
+        verdict={null}
+      />,
+    );
+    expect(polite(container)).toHaveTextContent(
+      'Paused at 01:56:10. 1 pin(s) hidden: later than 01:56:10',
+    );
+    const times = polite(container).querySelectorAll('time[data-player-time]');
+    expect(times).toHaveLength(2);
+    expect(times[0]).toHaveTextContent('01:56:10');
+    expect(times[1]).toHaveTextContent('01:56:10');
+  });
+
   it('removes the text when the announcement is cleared', () => {
     const { container, rerender } = render(
       <LiveRegions polite={{ seq: 1, text: 'Old' }} verdict={null} />,

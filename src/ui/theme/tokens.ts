@@ -45,6 +45,34 @@ export const TOKENS = {
   marker: '#ffffff',
   /** Control and panel borders. */
   border: '#62876d',
+  /** Notebook page background (dark paper). */
+  paper: '#1b1812',
+  /** Page text. */
+  paperInk: '#ece3c4',
+  /** Secondary page text. */
+  paperMuted: '#bfb491',
+  /** Printout borders. */
+  paperEdge: '#a89a72',
+  /** Foreman note background. */
+  foremanBg: '#0f1a20',
+  /** Foreman note text. */
+  foremanInk: '#d8eef7',
+  /** Foreman note dashed border and label text. */
+  foremanEdge: '#9fc3d1',
+  /** Guide highlight frame and tag border. */
+  guide: '#ffd86b',
+  /** Backdrop floor and letterbox. */
+  shedBg: '#15181a',
+  /** Backdrop walls (decorative). */
+  shedWall: '#202427',
+  /** Backdrop machines. */
+  shedMachine: '#7f97a6',
+  /** Backdrop wall note and clipboard. */
+  shedPaper: '#d8cfa4',
+  /** Backdrop PLC cabinet. */
+  shedPlc: '#a3b8a0',
+  /** Backdrop outlines. */
+  shedEdge: '#9aa3a8',
 } as const;
 
 export type TokenName = keyof typeof TOKENS;

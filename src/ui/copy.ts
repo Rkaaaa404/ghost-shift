@@ -265,6 +265,347 @@ export const copy = {
   aboutText:
     'Ghost Shift is a training and incident-review game. Every value in it is simulated. It is not industrial control, safety, or diagnostic software.',
 
+  // investigation-room (Spec 5). Every string of room/, notebook/ and onboarding/ lives here (19.1).
+  room: {
+    title: 'Line 3',
+    witnessGroup: 'Line 3 witnesses',
+    notebook: 'Notebook',
+    hint: 'Hint',
+    glossary: 'Glossary',
+    menu: 'Menu',
+  },
+  menu: {
+    replayGuide: 'Replay the guide',
+    keys: 'Keys',
+    close: 'Close menu',
+  },
+  deck: {
+    heading: 'Replay deck',
+    rewind: 'Start',
+    rewindName: 'Rewind to start',
+    back: '1 s',
+    backName: 'Back one second',
+    play: 'Play',
+    pause: 'Pause',
+    endOfTape: 'End of tape',
+    forward: '1 s',
+    forwardName: 'Forward one second',
+    jumpTo: (time: string): string => `Jump to ${time}`,
+    speed: 'Playback speed',
+    speeds: ['1x', '4x', '16x'] as readonly string[],
+    previousEvent: 'Previous event',
+    window: '01:50:00�02:05:00',
+    ticks: 'Alarms so far',
+    tickName: (time: string, summaries: string): string =>
+      `${time}: ${summaries}`,
+    pausedAt: (time: string): string => `Paused at ${time}`,
+    keys: 'Space or K: play/pause � ?/?: 1 s � Shift+?/?: 10 s � Home/End: start/end � [: previous event',
+    keysFull: [
+      'Left and Right arrows: 1 second',
+      'Shift with the arrows: 10 seconds',
+      'Page Up and Page Down: 60 seconds',
+      'Home and End: start and end of the tape',
+      '[ : previous event',
+      'Space or K: play or pause',
+      'Escape: close the open window',
+    ] as readonly string[],
+  },
+  notebook: {
+    machines: 'Machines',
+    witnessesTab: (name: string): string => `Witnesses: ${name}`,
+    cluesTab: (n: number): string => `Clues (${n})`,
+    accuse: 'Accuse',
+    close: 'Close notebook',
+    pageHeadings: {
+      machines: 'Machine readings',
+      witnesses: 'Talk to the machines',
+      clues: 'Clues',
+      accuse: 'Incident report',
+    },
+  },
+  machines: {
+    name: {
+      CUR: 'Motor current',
+      TMP: 'Winding temperature',
+      SPD: 'Belt speed',
+      VIB: 'Vibration',
+    } as Readonly<Record<Exclude<SignalCode, 'STS'>, string>>,
+    short: {
+      CUR: 'Current',
+      TMP: 'Winding',
+      SPD: 'Belt',
+      VIB: 'Vibration',
+    } as Readonly<Record<Exclude<SignalCode, 'STS'>, string>>,
+    reading: (
+      short: string,
+      value: string,
+      unit: string,
+      band: string,
+    ): string => `${short}: ${value} ${unit}, ${band}`,
+    range: (lo: string, hi: string, unit: string): string =>
+      `Normal: ${lo}�${hi} ${unit}`,
+    ask: (name: string): string => `Ask ${name}`,
+    last8h: 'Last 8 hours',
+    bits: [
+      'Running',
+      'Torque warning',
+      'Thermal trip',
+      'E-stop',
+    ] as readonly string[],
+    bitState: (name: string, on: boolean): string =>
+      `${name}: ${on ? 'on' : 'off'}`,
+    nobodyAck: 'Nobody acknowledged this warning.',
+    underTheHood: 'Under the hood',
+    underTheHoodLine:
+      'These are the raw bytes the historian read from the PLC at this second.',
+  },
+  conversation: {
+    askedAt: (time: string): string => `asked at ${time}`,
+    hidden: 'Later conversation is hidden.',
+    empty: 'Pick a machine and ask it something.',
+    chip: (name: string, time: string): string => `${name}, ${time}`,
+    shownAgain: (name: string): string =>
+      `${name} already answered at this time. Its answer is shown.`,
+    shownAgainTag: 'Shown again',
+  },
+  verdictPlain: {
+    supported: 'Your clues back this cause.',
+    contradicted: 'Some evidence does not fit this cause.',
+    insufficient: 'Your clues are not enough to decide yet.',
+  } as Readonly<Record<Verdict, string>>,
+  hintsUsed: (tiers: readonly number[]): string =>
+    tiers.length === 0 ? 'Hints used: none' : `Hints used: ${tiers.join(', ')}`,
+  objective: {
+    guide: (n: number, title: string): string => `Guide ${n}/7: ${title}`,
+    find: 'Find what stopped Line 3',
+    progress: (clues: number, reports: number): string =>
+      `Clues: ${clues} � Reports filed: ${reports}`,
+    solved: 'Case solved',
+  },
+  /** The same words as the scene's `WITNESS_PARTS` labels (src/scene/witness-parts.ts). `src/ui` may not import `src/scene`, so they are repeated here. */
+  backdrop: {
+    drive: 'drive cabinet',
+    stator: 'motor housing',
+    belt: 'conveyor belt',
+    logbook: 'PLC cabinet',
+    bearing: 'bearing housing',
+    'day-shift': 'wall note',
+    'night-watch': 'clipboard',
+  } as Readonly<Record<Witness, string>>,
+
+  foreman: {
+    label: 'Night foreman � guide, not evidence',
+    counter: (n: number): string => `Step ${n} of 7`,
+    gotIt: 'Got it',
+    skip: 'Skip guide',
+    close: 'Close guide',
+    tag: (target: string): string => `Next: ${target}`,
+    /** The target named in each step's tag. */
+    tags: [
+      'Got it',
+      'Start, 16x, then Play',
+      'Notebook',
+      '1 s back or the track',
+      'a machine',
+      'a Pin button',
+      'Accuse',
+    ] as readonly string[],
+    announce: (n: number, title: string, text: string): string =>
+      `Night foreman, step ${n} of 7: ${title}. ${text}`,
+    /** Steps 1 to 7. Step 4's text is the variant for a visible alarm. */
+    steps: [
+      {
+        title: 'What happened',
+        text: 'Line 3 stopped in the night, and nobody saw it. Your job is to find out why. The machines remember what they measured.',
+      },
+      {
+        title: 'Play the replay',
+        text: 'This deck replays the night like a tape. Press Start, choose 16x, then press Play. At 16x the whole night plays in under a minute.',
+      },
+      {
+        title: 'Open the notebook',
+        text: 'Your notebook holds every machine�s readings, your conversations and your clues. Open it.',
+      },
+      {
+        title: 'The loudest alarm is not always the cause',
+        text: 'The last alarm is the loudest one. Trouble usually starts earlier and quieter. Go back before the first alarm and find the reading that left normal first.',
+      },
+      {
+        title: 'Ask a machine',
+        text: 'Machines remember what they measured. Click one in the shed, or pick one in the notebook, and ask.',
+      },
+      {
+        title: 'Pin a clue',
+        text: 'When a reading or an answer matters, pin it. Pinned clues go into your report.',
+      },
+      {
+        title: 'Accuse',
+        text: 'When your clues tell a story, open Accuse. Choose a cause, check your clues and file the report.',
+      },
+    ] as readonly { title: string; text: string }[],
+    /** Step 4 while no alarm is visible at the cursor. */
+    step4NoAlarm:
+      'Trouble usually starts quietly, before any alarm. Move through the night and find the reading that left normal first.',
+    closing: {
+      supported: {
+        title: 'Case closed',
+        text: 'Case closed. You followed the quiet signal.',
+      },
+      contradicted: {
+        title: 'Try again',
+        text: 'Being wrong is part of the job. Read what contradicts you, then try again.',
+      },
+      insufficient: {
+        title: 'Almost',
+        text: 'Close. Your report needs more clues. The verdict says what kind.',
+      },
+    } as Readonly<Record<Verdict, { title: string; text: string }>>,
+  },
+
+  glossary: {
+    heading: 'Glossary',
+    close: 'Close glossary',
+    termButton: (term: string): string => `What is ${term}?`,
+    termMark: '?',
+    entries: [
+      {
+        term: 'rpm',
+        explanation:
+          'Revolutions per minute. How many full turns a shaft makes in one minute.',
+      },
+      {
+        term: 'motor current',
+        explanation:
+          'The electric current the motor draws, in amperes (A). A motor that works harder draws more current.',
+      },
+      {
+        term: 'torque warning',
+        explanation:
+          'A PLC alarm that the motor is pulling unusually hard. Torque is the turning force on a shaft.',
+      },
+      {
+        term: 'winding temperature',
+        explanation:
+          'The temperature of the copper coils inside a motor. The coils warm up when they carry more current.',
+      },
+      {
+        term: 'vibration',
+        explanation:
+          'How much a machine shakes, given as a speed in millimetres per second (mm/s RMS).',
+      },
+      {
+        term: 'PLC',
+        explanation:
+          'Programmable logic controller. A small industrial computer that runs the line and raises alarms.',
+      },
+      {
+        term: 'status bits',
+        explanation:
+          'On or off flags that the PLC sets, such as Running or E-stop. Several flags share one number.',
+      },
+      {
+        term: 'Modbus register',
+        explanation:
+          'A numbered 16-bit slot in the PLC�s memory. Other systems read machine values from these slots.',
+      },
+      {
+        term: 'historian',
+        explanation:
+          'A recorder that reads the PLC once a second and keeps every reading with its time.',
+      },
+      {
+        term: 'e-stop',
+        explanation:
+          'Emergency stop. A stop state of the line that stays on until it is reset.',
+      },
+      {
+        term: 'thermal trip',
+        explanation:
+          'A stop the PLC makes when its motor model says the motor ran too hot for too long.',
+      },
+      {
+        term: 'normal band',
+        explanation:
+          'The range a reading stays in while everything runs as usual. Outside it, something has changed.',
+      },
+      {
+        term: 'latched and not acknowledged',
+        explanation:
+          'Latched means an alarm stays on after its cause passes. Not acknowledged means nobody confirmed seeing it.',
+      },
+      {
+        term: 'wire tap',
+        explanation:
+          'A copy of the raw bytes passed between the historian and the PLC, shown in hexadecimal.',
+      },
+      {
+        term: 'evidence ID',
+        explanation:
+          'A label for one recorded fact, such as one reading at one second. Pins and answers use these labels.',
+      },
+    ] as readonly { term: string; explanation: string }[],
+  },
+
+  hints: {
+    heading: 'Hints',
+    another: 'Another hint',
+    showAnswer: 'Show the answer',
+    cancel: 'Cancel',
+    close: 'Close hints',
+    confirm: 'This tells you the answer.',
+    alreadyPinned: 'Already pinned.',
+    /** `{known}` is replaced by the Known_End label (a Player_Time). */
+    knownPlaceholder: '{known}',
+    withKnown: (text: string, known: string): string =>
+      text.replace('{known}', known),
+    /** Tier 1 and 2 per situation; tier 3 is `answer` below. */
+    tiers: {
+      solved: {
+        1: 'Case solved. You can still explore the night.',
+      },
+      'not-visible': {
+        1: 'Look for the reading that left normal first, not the loudest alarm.',
+        2: 'Not visible at this time. Return to {known} and ask again.',
+        3: 'Not visible at this time. Return to {known} and ask again.',
+      },
+      'find-change': {
+        1: 'Look for the reading that left normal first, not the loudest alarm.',
+        2: 'Open Machines. Step back through the night and watch The Belt�s card.',
+      },
+      'find-normal': {
+        1: 'Look for the reading that left normal first, not the loudest alarm.',
+        2: 'You found the change. Now pin The Belt�s last normal reading from just before it.',
+      },
+      'find-strain': {
+        1: 'Look for the reading that left normal first, not the loudest alarm.',
+        2: 'After The Belt changed, check The Drive and The Logbook. Pin what strained.',
+      },
+      ready: {
+        1: 'Your clues may be enough. Open Accuse and file your report.',
+        2: 'Open Accuse, choose a cause and attach your clues.',
+      },
+    } as Readonly<
+      Record<
+        | 'solved'
+        | 'not-visible'
+        | 'find-change'
+        | 'find-normal'
+        | 'find-strain'
+        | 'ready',
+        Readonly<Partial<Record<1 | 2 | 3, string>>>
+      >
+    >,
+    /** Tier 3 text; `cause` is the Conveyor jammed label. */
+    answerFind: (cause: string): string =>
+      `The cause is ${cause}. Pin these, then accuse:`,
+    answerReady: (cause: string): string =>
+      `The cause is ${cause}. Your clues already back it. File the report.`,
+    chipRows: {
+      a: 'Belt speed below normal:',
+      b: 'Drive current above normal, or the torque warning:',
+      c: 'Last normal belt speed:',
+    },
+  },
   // Template strings.
   eventItem: (time: string, summary: string): string => `${time} · ${summary}`,
   readout: (

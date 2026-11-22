@@ -12,90 +12,92 @@ Order: every group ends in a checkpoint at which `npm run typecheck`, `npm run l
 
 ## Tasks
 
-- [ ] 1. Scope prep, constants, copy and theme
-  - [ ] 1.1 Confirm the scope and the consumed code (no edits)
+- [x] 1. Scope prep, constants, copy and theme
+  - [x] 1.1 Confirm the scope and the consumed code (no edits)
     - Check that `.kiro/steering/structure.md` lists, for `investigation-room`, `onUnavailable` in `Scene.tsx`, `FOG` and `SELECTABLE_EMISSIVE_FLOOR` in `look.ts`, and the `SceneProps.onUnavailable` field in `src/ui/scene-model.ts` (design Prerequisites 1).
     - Check that the consumed code of the design's table exists with the names it uses: `src/ui/screens/InvestigationLayer.tsx` (`onSelectWitness`, `PinStateContext`, alarm cue effect), `state/reducer.ts` (`moveCursor`, `addTestimony`), `narration/use-questions.ts` (`Ask`), `panels/SceneSlot.tsx` (glob `'../../scene/index.tsx'`, `SceneBoundary`), `test-support/layer.ts`, `render.tsx`, `arbitraries.ts`, `dom-tokens.ts`, and in `src/scene` `CAMERA_PRESETS`, `FOG`, `SELECTABLE_EMISSIVE_FLOOR`, `AMBIENT_BASE`, `COLORS`, `WITNESS_PARTS` and `failOnce`.
     - Run `npm run typecheck`, `npm run lint`, `npm test` and `npm run test:scenario` once and note the file and test counts as the baseline for later checkpoints.
     - If anything is missing or differs from the design, stop and report it to the user before group 2.
     - _Requirements: 26.1, 26.2, 26.3, 26.4_
-  - [ ] 1.2 Add `onUnavailable?(): void` to `SceneProps` in `src/ui/scene-model.ts`
+  - [x] 1.2 Add `onUnavailable?(): void` to `SceneProps` in `src/ui/scene-model.ts`
     - Optional field with the design's doc comment ("Called at most once per mount when the scene cannot render or applies its Fallback."). No other field changes; `SceneViewModel` and `deriveSceneViewModel` stay as they are (2.3). `src/scene/model.ts` re-exports the type, so the scene picks it up with no edit.
     - `scene-model.test.ts` and `scene-model.pbt.test.ts` pass unchanged.
     - _Requirements: 2.3, 4.1, 26.4, R11_
-  - [ ] 1.3 Update `src/ui/constants.ts` and keep the three-record view
+  - [x] 1.3 Update `src/ui/constants.ts` and keep the three-record view
     - Add `ONBOARDING_STORAGE_KEY = 'ghost-shift.onboarding'`, `PLAYBACK_SPEEDS = [1, 4, 16] as const` and `GUIDE_STEP_COUNT = 7`. Change `TESTIMONY_PER_WITNESS` from 3 to 20 (D12).
     - In `panels/TestimonyView.tsx`, add a local `LATEST_SHOWN = 3` and use it in the existing `latest` view, so the old layer still shows three records per witness.
     - Adapt the "keeps the newest three records per witness" case in `state/reducer.test.ts` to 21 records keeping the newest 20, in order. `InvestigationLayer.should.test.tsx` (testimony history) passes unchanged.
     - _Requirements: 11.7, D12_
-  - [ ] 1.4 Add the new copy sections to `src/ui/copy.ts`
+  - [x] 1.4 Add the new copy sections to `src/ui/copy.ts`
     - Every section of the design's Copy plan with its final wording: `room`, `menu`, `deck` (including `pausedAt`, `jumpTo`, `tickName`, `keys`, `keysFull`), `notebook`, `machines`, `conversation`, `accuse.expectLabel`, `verdictPlain`, `hintsUsed`, `objective`, `backdrop` (part words with a comment naming their twin, the `WITNESS_PARTS` labels), `foreman` (label, counter, buttons, tags, the seven step notes with both step 4 variants and the three closing notes), `glossary` (the 15 entries, term and explanation) and `hints` (the tier table, chip row labels and popover strings).
     - Not in this task: `causeLine` (task 8.4), and the three changed existing keys `copy.source` (7.1), `copy.h.board` (8.1) and `copy.accuse.legend` (8.4), which change together with the tests that read them.
     - Typed so a missing key is a compile error. No string gives safety advice or maintenance instructions (A6).
     - _Requirements: 15.1, 15.2, 17.1, 17.2, 18.2, 19.1, 19.4, 19.5_
-  - [ ] 1.5 Source test `src/ui/copy-rules.test.ts` (Node)
+  - [x] 1.5 Source test `src/ui/copy-rules.test.ts` (Node)
     - Parses every `.tsx` under `src/ui/room/`, `src/ui/notebook/` and `src/ui/onboarding/` with `ts.createSourceFile` and fails on a `JsxText` node containing a letter or digit, and on a string literal passed to `aria-label`, `title`, `alt`, `placeholder` or `label` (D21).
     - The folders are empty now, so the test includes self-checks: in-memory sources with JSX text, a literal `aria-label` and a literal `title` are each reported, and a source that uses only `copy.*` is clean. It also asserts that, once a folder exists, at least one file was scanned, so it cannot pass by finding nothing.
     - _Requirements: 19.1, 19.2_
-  - [ ] 1.6 Copy length and safety test `src/ui/copy-length.test.ts` (Node)
+  - [x] 1.6 Copy length and safety test `src/ui/copy-length.test.ts` (Node)
     - Splits every foreman, glossary and hint string on `. `, `? ` and `! ` and fails on a sentence over 20 words; fails on a glossary entry over 40 words in total; fails on the scene's safety regex (`safe|danger|hazard|lockout|caution`) in any of them.
     - Also checks 15.4 and 17.3 on the static text: no foreman note, glossary entry or tier 1 and 2 hint contains an evidence ID (`/EV-[A-Z]+-/`), a wall-clock time (`/\d{1,2}:\d{2}/`) or a hypothesis label from `copy.hyp`.
     - _Requirements: 15.4, 17.2, 17.3, 19.3, 19.5, A6_
-  - [ ] 1.7 Add the theme tokens and contrast pairs
+  - [x] 1.7 Add the theme tokens and contrast pairs
     - `theme/tokens.ts`: `paper`, `paperInk`, `paperMuted`, `paperEdge`, `foremanBg`, `foremanInk`, `foremanEdge`, `guide`, `shedBg`, `shedWall`, `shedMachine`, `shedPaper`, `shedPlc`, `shedEdge` with the design's hex values, emitted as CSS custom properties the same way as the existing tokens.
     - Add every row of the design's new `CONTRAST_PAIRS` table. Adapt `theme/tokens.test.ts` so each new pair meets its threshold (4.5 or 3).
     - _Requirements: 8.10, 16.4, 22.8_
-  - [ ] 1.8 Read comma-grouped numbers in `src/ui/test-support/dom-tokens.ts`
+  - [x] 1.8 Read comma-grouped numbers in `src/ui/test-support/dom-tokens.ts`
     - The number token reads `\d{1,3}(,\d{3})+` as one token and normalises it (`1,197` → `1197`) before comparing with ledger values; a comma followed by a space (for example "ALM-2, ALM-3") still separates tokens (D19).
     - `dom-tokens.test.ts` gains cases: `1,197` gives one token `1197`; `2, 3` gives two; the existing cases pass. `InvestigationLayer.nofuture.pbt.test.tsx` still passes; run it once.
     - _Requirements: 9.3, 20.4_
-  - [ ] 1.9 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 1.9 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 26.6_
 
-- [ ] 2. Reducer: playback, Known_End, notebook, conversation log and room asks
-  - [ ] 2.1 Add the new state types and initial values in `src/ui/state/state.ts`
+- [x] 2. Reducer: playback, Known_End, notebook, conversation log and room asks
+  - [x] 2.1 Add the new state types and initial values in `src/ui/state/state.ts`
     - `PlaybackSpeed`, `PlaybackState`, `NotebookPage`, `NotebookState` (with `revealSeq`), `GuideStep`, `GuideProgress`, `GuideState`, `HintTier`, `HintSituation`, `HintsState`, `ButtonIntent` and `QuestionLabel` exactly as in the design. `pending` and `TestimonyRecord` gain `question: QuestionLabel`; `current` gains `hintRecord`; the state gains `playback`, `notebook`, `guide`, `guideProgress`, `hints` and `accusationCount`.
     - `createInitialState({ seanceOffline, guideProgress })` sets `playback { paused, 1 }`, `notebook { open: false, page: 'machines', underTheHood: false, revealSeq: null }`, `guide { status: 'off' }`, `hints { opened: {}, record: [] }`, `accusationCount: 0`; `guideProgress` defaults to `{ kind: 'not-started' }` when not given. Update every caller (`App.tsx`, `test-support/render.tsx`) so existing tests compile unchanged.
     - _Requirements: 6.1, 8.5, 11.2, 14.3, 16.8, 18.8, D2, D16_
-  - [ ] 2.2 Change `Announcement.playerTime` to `playerTimes: readonly string[]` (D5)
+  - [x] 2.2 Change `Announcement.playerTime` to `playerTimes: readonly string[]` (D5)
     - Update every reducer rule that sets a Player_Time, and `a11y/LiveRegions.tsx`, which wraps each time in `playerTimes` in `<time data-player-time>`. Adapt `a11y/LiveRegions.test.tsx` (one time and two times); `dom-tokens` still skips Wall_Clock_Label tokens inside `[data-player-time]`.
     - _Requirements: 6.6, 20.5, 22.6_
-  - [ ] 2.3 Playback and Known_End actions in `src/ui/state/actions.ts` and `reducer.ts`
+  - [x] 2.3 Playback and Known_End actions in `src/ui/state/actions.ts` and `reducer.ts`
     - `playToggled`, `playbackTick`, `speedSet`, `playbackPaused` and the new `knownEndJump` with the rules of the design's action table: no play at 900 (R5); `playbackTick` is ignored unless playing, goes through `moveCursor(cursor + 1)` (6.7), and pauses with "Paused at 02:05:00" at 900.
     - `pauseFirst(state)` runs before `cursorSet`, `cursorStepped`, `previousEvent`, `eventJump` and `knownEndJump` (D4), with the pause announcement `{ text: copy.deck.pausedAt(…), cursor: 0, playerTimes: [time] }`, joined with a hidden-pin notice into one announcement when both happen (D5).
     - Selectors `knownEnd`, `canPlay` and `visibleAlarmTicks(index, c)` (alarm entries up to c grouped by t, in order).
     - Example tests in `state/reducer.test.ts` and `state/selectors.test.ts`: toggle at 899 and 900; tick at 899 pauses at 900 with one announcement; each Manual_Cursor_Action pauses first; `knownEndJump` goes to `maxVisited`; speed change keeps the status; `visibleAlarmTicks` at 379, 380 and 605 (the 7.7 groups).
     - _Requirements: 5.6, 5.11, 6.1, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8, 7.1, R3, R4, R5_
-  - [ ] 2.4 Notebook actions
+  - [x] 2.4 Notebook actions
     - `notebookOpened { page? }`, `notebookClosed`, `pageSelected` (clears `revealSeq`) and `underTheHoodToggled`, as in the design. The first open lands on Machines, later opens on the last page (8.5); Under_The_Hood is kept for the session (10.1).
     - Example tests in `state/reducer.test.ts`.
     - _Requirements: 8.4, 8.5, 10.1_
-  - [ ] 2.5 Question labels and the 20-exchange log
+  - [x] 2.5 Question labels and the 20-exchange log
     - `questionSent` carries `question: QuestionLabel` and clears `revealSeq`; `narrationReceived` copies `pending.question` into the record; `addTestimony` keeps the newest `TESTIMONY_PER_WITNESS` (20) per witness.
     - `narration/use-questions.ts` derives the label from the Question it sends (an intent button gives `{ kind: 'intent' }`, free text gives `{ kind: 'text' }`), so existing callers of `ask` keep compiling; the `WitnessPanel` prop change of the panel table follows in task 7.1.
     - Selector `shownConversation(state, witness)`: the witness's records oldest first, the first record with cursor > `state.cursor` replaced by one `{ hidden: true }` marker and later hidden ones dropped (11.6).
     - `accused` stores `hintRecord: hints.record` on `current` and adds 1 to `accusationCount` on success (D16).
     - Example tests: 21 questions to one witness keep the newest 20 in order; text labels stay in memory and in no announcement; `shownConversation` gives one marker; `accusationCount` counts only successful accusations.
     - _Requirements: 11.2, 11.6, 11.7, 11.10, 14.3, 18.8, R9_
-  - [ ] 2.6 Room asks: `src/ui/room/room-ask.ts` and `roomWitnessActivated`
+  - [x] 2.6 Room asks: `src/ui/room/room-ask.ts` and `roomWitnessActivated`
     - Pure `roomAskDecision(state, witness)`: `'reuse-pending'` when `pending` is an `observe` Question for that witness at `state.cursor`; else `'reuse-exchange'` when a kept record of the witness has `cursor === state.cursor` and the `observe` label; else `'send'` (D24). It reads only records whose cursor equals the Cursor.
     - `roomWitnessActivated { witness, reuse }`: always selects the witness and opens the Notebook on Witnesses; `'reuse-exchange'` sets `revealSeq` to the newest matching record and announces `copy.conversation.shownAgain(name)` once, with that cursor; `'send'` and `'reuse-pending'` set `revealSeq = null`. The reducer recomputes the decision and, if it differs from `reuse`, sets no `revealSeq` and makes no announcement.
     - Example tests in `state/reducer.test.ts`: send, reuse after a reply, reuse while pending, a new send after one step, and the mismatch guard.
     - _Requirements: 2.2, 22.6, R2, D24_
-  - [ ] 2.7 Room steps in `src/ui/test-support/arbitraries.ts`
+  - [x] 2.7 Room steps in `src/ui/test-support/arbitraries.ts`
     - Add `play`, `pause`, `speed`, `knownEnd`, `notebook` (open, close, page), `underTheHood`, `roomWitness` and `machineAsk` (both through `roomAskDecision`, as the handlers will call it), and `askText` (letters and spaces only), mapped to actions in `stepActions`. The `tick` step comes in task 5.7 and the `hint` and `guide` steps in task 3.7.
     - Draw `roomWitness` and `machineAsk` often enough that repeats at the same Cursor occur in most runs. Existing properties that use the step arbitrary still pass.
     - _Requirements: 20.4, 27.6_
-  - [ ] 2.8 Property tests P2 and P14 (announcement part) in `src/ui/state/reducer.pbt.test.ts`
+  - [x] 2.8 Property tests P2 and P14 (announcement part) in `src/ui/state/reducer.pbt.test.ts`
     - P2 (new `describe`): for all action sequences, `maxVisited ≥ 660` and never decreases; `knownEndJump` sets the cursor to `maxVisited`; `previousEvent`, `eventJump` and `knownEndJump` never raise the cursor above `maxVisited`, and the first two never above the cursor before. `numRuns` 200.
     - P14, first part: for all sequences with free-text questions, no announcement text contains a question's text. `numRuns` 200.
     - Vacuity guard for P2: one dedicated arbitrary ends with `knownEndJump` after a backward scrub, so the jump moves the cursor in a fixed share of runs; count it. Run the file three times; the existing P1–P5 still pass.
+    - Done: `reducer.pbt.test.ts` run three times in a row, 14 of 14 tests passing each time. The jump branch is counted (more than 10 runs, and every one moved the cursor).
     - _Requirements: 5.6, 5.11, 5.13, 11.10, R3, R9_
-  - [ ] 2.9 Property test P15 in `src/ui/room/room-ask.pbt.test.ts`
+  - [x] 2.9 Property test P15 in `src/ui/room/room-ask.pbt.test.ts`
     - For all sequences of room activations, Hotspot and Machine_Card asks, cursor moves and narrator replies (a synchronous fake narrator), driven through `roomAskDecision` as the handlers do: at most one `observe` Question per (witness, cursor) pair while an exchange or pending Question for it is kept; every reuse leaves `testimony` and `pending` unchanged; a set `revealSeq` names a kept record whose cursor equals the Cursor. `numRuns` 200.
     - Vacuity guards: three dedicated weighted arbitraries, one per branch (`send`; a reply then a repeat, giving `reuse-exchange`; a repeat while pending, giving `reuse-pending`), each counted. Run the file three times.
+    - Done: `room-ask.pbt.test.ts` run three times in a row, 2 of 2 passing each time. Each branch is counted and reached its decision. A mutation check (removing the `revealSeq` clear on a cursor move) made it fail, so the guard bites. The test showed that `revealSeq` had to be cleared on any Cursor change; `moveCursor` and `design.md` (action table) now say so.
     - _Requirements: 2.2, R2, D24_
-  - [ ] 2.10 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 2.10 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 26.6_
 
 - [ ] 3. Onboarding logic: guide, hints, objective and progress store

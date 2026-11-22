@@ -2,27 +2,34 @@ import { memo, useEffect, useRef, useState } from 'react';
 import type { Announcement as StateAnnouncement } from '../state/state';
 
 /** What a live region needs of an announcement. */
-type Announcement = Pick<StateAnnouncement, 'seq' | 'text' | 'playerTime'>;
+type Announcement = Pick<StateAnnouncement, 'seq' | 'text' | 'playerTimes'>;
 
 interface Shown {
   text: string;
-  playerTime?: string | undefined;
+  playerTimes?: readonly string[] | undefined;
 }
 
 const EMPTY: Shown = { text: '' };
 
-/** The text, with a time the player chose wrapped in <time data-player-time> (20.4). */
+/** The text, with each time the player chose wrapped in <time data-player-time> (20.4, D5). */
 function ShownText({ shown }: { shown: Shown }): React.JSX.Element {
-  const { text, playerTime } = shown;
-  const at = playerTime === undefined ? -1 : text.indexOf(playerTime);
-  if (playerTime === undefined || at < 0) return <>{text}</>;
-  return (
-    <>
-      {text.slice(0, at)}
-      <time data-player-time="">{playerTime}</time>
-      {text.slice(at + playerTime.length)}
-    </>
-  );
+  const { text, playerTimes } = shown;
+  if (playerTimes === undefined || playerTimes.length === 0) return <>{text}</>;
+  const parts: React.ReactNode[] = [];
+  let from = 0;
+  for (const time of playerTimes) {
+    const at = text.indexOf(time, from);
+    if (at < 0) continue;
+    parts.push(text.slice(from, at));
+    parts.push(
+      <time key={String(at)} data-player-time="">
+        {time}
+      </time>,
+    );
+    from = at + time.length;
+  }
+  parts.push(text.slice(from));
+  return <>{parts}</>;
 }
 
 /**
@@ -50,7 +57,7 @@ function useAnnouncedText(announcement: Announcement | null): Shown {
       setText(
         value === ''
           ? EMPTY
-          : { text: value, playerTime: announcement.playerTime },
+          : { text: value, playerTimes: announcement.playerTimes },
       );
     };
     if (shown.current === '') {

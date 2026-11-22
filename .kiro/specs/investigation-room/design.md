@@ -387,7 +387,7 @@ playerTimes?: readonly string[];
 | `playbackTick` | Ignored unless `playing`. `moveCursor(cursor + 1)`. If the new cursor is 900, set `paused` and announce "Paused at 02:05:00" (6.3, 6.6). |
 | `speedSet { speed }` | Sets the speed; status unchanged (6.8). |
 | `playbackPaused` | From the hook when the document becomes hidden (6.5). Same as pausing in `playToggled`. |
-| `cursorSet`, `cursorStepped`, `previousEvent`, `eventJump`, `knownEndJump` (new) | Manual_Cursor_Actions: `pauseFirst(state)` then the existing rule. `knownEndJump` moves to `maxVisited`. Tick activation dispatches `eventJump { t }` (`t ≤ cursor` always, 7.4). |
+| `cursorSet`, `cursorStepped`, `previousEvent`, `eventJump`, `knownEndJump` (new) | Manual_Cursor_Actions: `pauseFirst(state)` then the existing rule. `knownEndJump` moves to `maxVisited`. Tick activation dispatches `eventJump { t }` (`t ≤ cursor` always, 7.4). Any Cursor change (manual or tick) also clears `revealSeq`, so a shown-again exchange never outlives the Cursor it was asked at (P15). |
 | `notebookOpened { page? }` | `open = true`; `page` if given, else the last page. |
 | `notebookClosed` | `open = false`. Page kept. |
 | `pageSelected { page }` | Sets the page; clears `revealSeq`. |

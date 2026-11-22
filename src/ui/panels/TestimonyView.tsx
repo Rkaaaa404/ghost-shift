@@ -2,10 +2,12 @@ import { WITNESS_NAMES, wallClock } from '../../engine';
 import type { Narration } from '../../engine';
 import { VisuallyHidden } from '../a11y/VisuallyHidden';
 import { EvidenceLink } from '../components/EvidenceLink';
-import { TESTIMONY_PER_WITNESS } from '../constants';
 import { copy } from '../copy';
 import { shownTestimony } from '../state/selectors';
 import type { TestimonyRecord, UiState } from '../state/state';
+
+/** The old layer shows the newest three records per witness (D12). */
+const LATEST_SHOWN = 3;
 
 type Testimony = Extract<Narration, { kind: 'testimony' }>;
 
@@ -83,7 +85,7 @@ function Body({ record }: { record: TestimonyRecord }): React.JSX.Element {
 
 /**
  * The selected witness's last testimonies, newest first, at most
- * TESTIMONY_PER_WITNESS (9.4 to 9.10, Should 24.3). Each record is labelled
+ * LATEST_SHOWN (9.4 to 9.10, Should 24.3). Each record is labelled
  * with the cursor it was asked at. A record from a later time than the cursor
  * is replaced by a placeholder that carries nothing from it.
  */
@@ -95,10 +97,7 @@ export function TestimonyView({
   const witness = state.selectedWitness;
   const name = WITNESS_NAMES[witness];
   const waiting = state.pending !== null && state.pending.witness === witness;
-  const records = shownTestimony(state, witness).slice(
-    0,
-    TESTIMONY_PER_WITNESS,
-  );
+  const records = shownTestimony(state, witness).slice(0, LATEST_SHOWN);
   if (records.length === 0) {
     return waiting ? (
       <p>{copy.pending(name)}</p>

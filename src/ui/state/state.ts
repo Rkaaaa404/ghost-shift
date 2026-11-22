@@ -4,6 +4,8 @@ import type {
   H3Condition,
   HypothesisId,
   Narration,
+  QuestionIntent,
+  Verdict,
 } from '../../engine';
 import type { EvidenceId, Witness } from '../../sim';
 import { INITIAL_CURSOR } from '../constants';
@@ -12,12 +14,68 @@ import type { CaseData } from '../data/load-case';
 /** What a witness said, or that the witness did not answer. */
 export type TestimonyBody = Narration | { kind: 'no-answer' };
 
+export type ButtonIntent = Exclude<QuestionIntent, 'other'>;
+
+/** What the log shows as the question. Free text stays in memory only (R9). */
+export type QuestionLabel =
+  { kind: 'intent'; intent: ButtonIntent } | { kind: 'text'; text: string };
+
 export interface TestimonyRecord {
   seq: number;
   witness: Witness;
   /** The cursor the question was asked at. */
   cursor: number;
+  question: QuestionLabel;
   body: TestimonyBody;
+}
+
+export type PlaybackSpeed = 1 | 4 | 16;
+export interface PlaybackState {
+  status: 'paused' | 'playing';
+  speed: PlaybackSpeed;
+}
+
+export type NotebookPage = 'machines' | 'witnesses' | 'clues' | 'accuse';
+export interface NotebookState {
+  open: boolean;
+  /** 'machines' at start; the last active page afterwards (8.5). */
+  page: NotebookPage;
+  /** Kept for the session (10.1). */
+  underTheHood: boolean;
+  /** Seq of an existing exchange shown again by a room ask (D24); null otherwise. */
+  revealSeq: number | null;
+}
+
+export type GuideStep = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+/** Guide_Progress, as stored (16.8). */
+export type GuideProgress =
+  | { kind: 'not-started' }
+  | { kind: 'step'; step: GuideStep }
+  | { kind: 'done' }
+  | { kind: 'skipped' };
+export type GuideState =
+  | { status: 'off' }
+  | {
+      status: 'running';
+      step: GuideStep;
+      /** Step 4 only: t of the earliest alarm entry visible when the step began, or null. Never rendered. */
+      baselineT: number | null;
+    }
+  | { status: 'closing'; verdict: Verdict };
+
+export type HintTier = 1 | 2 | 3;
+export type HintSituation =
+  | 'solved'
+  | 'not-visible'
+  | 'find-change'
+  | 'find-normal'
+  | 'find-strain'
+  | 'ready';
+export interface HintsState {
+  /** Highest tier opened per situation (18.1). */
+  opened: Readonly<Partial<Record<HintSituation, HintTier>>>;
+  /** Hint_Record: every opened tier, in order (18.8). */
+  record: readonly HintTier[];
 }
 
 export interface Announcement {
@@ -29,8 +87,8 @@ export interface Announcement {
    * evidence in the DOM (20.1). 0 for a message that reports none.
    */
   cursor: number;
-  /** A time the player chose that appears in 	ext; the live region marks it as such (20.4). */
-  playerTime?: string;
+  /** Times the player chose that appear in `text`; the live region marks each as such (20.4, D5). */
+  playerTimes?: readonly string[];
   /** Set for the alarm announced by a one-second step across it (Should 24.7); the shell plays its cue. */
   kind?: 'alarm';
 }
@@ -53,11 +111,21 @@ export interface UiState {
   pinSet: readonly EvidenceId[];
   selectedWitness: Witness;
   selectedHypothesis: HypothesisId | null;
-  pending: { seq: number; witness: Witness; cursor: number } | null;
-  /** Newest first, at most TESTIMONY_PER_WITNESS per witness. */
+  pending: {
+    seq: number;
+    witness: Witness;
+    cursor: number;
+    question: QuestionLabel;
+  } | null;
+  /** Newest first, at most TESTIMONY_PER_WITNESS (20) per witness. */
   testimony: readonly TestimonyRecord[];
   /** Current_Result. */
-  current: { seq: number; result: CheckerResult } | null;
+  current: {
+    seq: number;
+    result: CheckerResult;
+    /** The Hint_Record when the player accused (D16). */
+    hintRecord: readonly HintTier[];
+  } | null;
   checkerError: string | null;
   revealed: { forSeq: number; report: CoronerReport } | null;
   hintsShown: readonly H3Condition[];
@@ -69,12 +137,20 @@ export interface UiState {
   announce: { polite: Announcement | null; verdict: Announcement | null };
   /** Monotonically increasing counter for results and announcements. */
   seq: number;
+  playback: PlaybackState;
+  notebook: NotebookState;
+  guide: GuideState;
+  guideProgress: GuideProgress;
+  hints: HintsState;
+  /** Successful ccused actions (14.3). */
+  accusationCount: number;
 }
 
 export type Phase = 'cold-open' | 'loading' | 'load-error' | 'investigation';
 
 export function createInitialState(options: {
   seanceOffline: boolean;
+  guideProgress?: GuideProgress;
 }): UiState {
   return {
     coldOpenDismissed: false,
@@ -97,6 +173,17 @@ export function createInitialState(options: {
     consecutiveFailures: 0,
     announce: { polite: null, verdict: null },
     seq: 0,
+    playback: { status: 'paused', speed: 1 },
+    notebook: {
+      open: false,
+      page: 'machines',
+      underTheHood: false,
+      revealSeq: null,
+    },
+    guide: { status: 'off' },
+    guideProgress: options.guideProgress ?? { kind: 'not-started' },
+    hints: { opened: {}, record: [] },
+    accusationCount: 0,
   };
 }
 

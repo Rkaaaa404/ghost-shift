@@ -8,6 +8,7 @@ import {
 import { MAX_PINS, TESTIMONY_PER_WITNESS, WINDOW_END_T } from '../constants';
 import { copy } from '../copy';
 import type { CaseData } from '../data/load-case';
+import { observeExchangeSeq, roomAskDecision } from '../room/room-ask';
 import type { Action } from './actions';
 import { hiddenPinCountAt, visiblePinsAt } from './selectors';
 import type {
@@ -26,7 +27,7 @@ function withPolite(
   state: UiState,
   text: string,
   extra: Pick<Announcement, 'cursor'> &
-    Partial<Pick<Announcement, 'playerTime' | 'kind'>>,
+    Partial<Pick<Announcement, 'playerTimes' | 'kind'>>,
 ): UiState {
   const seq = state.seq + 1;
   return {
@@ -51,6 +52,11 @@ function moveCursor(
     ...state,
     cursor: t,
     maxVisited: Math.max(state.maxVisited, t),
+    // An exchange shown again belongs to the Cursor it was asked at (D24, P15).
+    notebook:
+      state.notebook.revealSeq === null
+        ? state.notebook
+        : { ...state.notebook, revealSeq: null },
   };
   if (state.detail !== null && !data.index.isVisible(state.detail.id, t)) {
     next = { ...next, detail: null };
@@ -71,7 +77,7 @@ function moveCursor(
     const time = wallClock(t);
     next = withPolite(next, copy.hiddenPins(after, time), {
       cursor: 0,
-      playerTime: time,
+      playerTimes: [time],
     });
   }
   // A one-second step onto an alarm announces it (Should 24.7). Only forward:
@@ -87,6 +93,48 @@ function moveCursor(
     }
   }
   return next;
+}
+
+/** Pauses playback and announces it; the state is returned unchanged when not playing (D4). */
+function pauseNow(state: UiState): UiState {
+  if (state.playback.status !== 'playing') return state;
+  const time = wallClock(state.cursor);
+  return withPolite(
+    { ...state, playback: { ...state.playback, status: 'paused' } },
+    copy.deck.pausedAt(time),
+    { cursor: 0, playerTimes: [time] },
+  );
+}
+
+/**
+ * A Manual_Cursor_Action: pauses first (D4), then moves. When the move adds a
+ * hidden-pin notice, the two texts become one announcement with both times (D5).
+ */
+function manualMove(state: UiState, data: CaseData, t: number): UiState {
+  const paused = pauseNow(state);
+  const moved = moveCursor(paused, data, t);
+  if (paused === state) return moved;
+  const pauseNote = paused.announce.polite;
+  const note = moved.announce.polite;
+  if (
+    pauseNote === null ||
+    note === null ||
+    note === pauseNote ||
+    note.kind !== undefined ||
+    note.seq <= pauseNote.seq
+  ) {
+    return moved;
+  }
+  const joined: Announcement = {
+    seq: note.seq,
+    text: `${pauseNote.text}. ${note.text}`,
+    cursor: Math.max(pauseNote.cursor, note.cursor),
+    playerTimes: [
+      ...(pauseNote.playerTimes ?? []),
+      ...(note.playerTimes ?? []),
+    ],
+  };
+  return { ...moved, announce: { ...moved.announce, polite: joined } };
 }
 
 function announceTestimony(state: UiState, record: TestimonyRecord): UiState {
@@ -161,6 +209,79 @@ export function reducer(state: UiState, action: Action): UiState {
       };
     case 'seanceToggled':
       return { ...state, seanceOffline: !state.seanceOffline };
+
+    case 'playToggled':
+      if (state.playback.status === 'playing') return pauseNow(state);
+      // Play is disabled at the end of the tape (R5).
+      return state.cursor >= WINDOW_END_T
+        ? state
+        : { ...state, playback: { ...state.playback, status: 'playing' } };
+    case 'playbackPaused':
+      return pauseNow(state);
+    case 'speedSet':
+      return state.playback.speed === action.speed
+        ? state
+        : { ...state, playback: { ...state.playback, speed: action.speed } };
+
+    case 'notebookOpened': {
+      const page = action.page ?? state.notebook.page;
+      return state.notebook.open && state.notebook.page === page
+        ? state
+        : { ...state, notebook: { ...state.notebook, open: true, page } };
+    }
+    case 'notebookClosed':
+      return state.notebook.open
+        ? { ...state, notebook: { ...state.notebook, open: false } }
+        : state;
+    case 'pageSelected':
+      return state.notebook.page === action.page &&
+        state.notebook.revealSeq === null
+        ? state
+        : {
+            ...state,
+            notebook: {
+              ...state.notebook,
+              page: action.page,
+              revealSeq: null,
+            },
+          };
+    case 'underTheHoodToggled':
+      return {
+        ...state,
+        notebook: {
+          ...state.notebook,
+          underTheHood: !state.notebook.underTheHood,
+        },
+      };
+
+    case 'roomWitnessActivated': {
+      // The caller computed `reuse` from the same state; a stale value
+      // sets no revealSeq and announces nothing, so it never points at a
+      // record that is not there (D24).
+      const agrees = roomAskDecision(state, action.witness) === action.reuse;
+      const seq =
+        agrees && action.reuse === 'reuse-exchange'
+          ? observeExchangeSeq(state, action.witness)
+          : null;
+      let next: UiState = {
+        ...state,
+        selectedWitness: action.witness,
+        notebook: {
+          ...state.notebook,
+          open: true,
+          page: 'witnesses',
+          revealSeq: seq,
+        },
+      };
+      if (seq !== null) {
+        next = withPolite(
+          next,
+          copy.conversation.shownAgain(WITNESS_NAMES[action.witness]),
+          { cursor: state.cursor },
+        );
+      }
+      return next;
+    }
     default:
       break;
   }
@@ -171,18 +292,25 @@ export function reducer(state: UiState, action: Action): UiState {
 
   switch (action.type) {
     case 'cursorSet':
-      return moveCursor(state, data, action.t);
+      return manualMove(state, data, action.t);
     case 'cursorStepped':
-      return moveCursor(state, data, state.cursor + action.delta);
+      return manualMove(state, data, state.cursor + action.delta);
     case 'previousEvent': {
       const t = index.previousEventT(state.cursor);
-      return t === null ? state : moveCursor(state, data, t);
+      return t === null ? state : manualMove(state, data, t);
     }
     case 'eventJump':
       // Never forward (4.8, 4.10).
       return action.t <= state.cursor
-        ? moveCursor(state, data, action.t)
+        ? manualMove(state, data, action.t)
         : state;
+    case 'knownEndJump':
+      return manualMove(state, data, state.maxVisited);
+    case 'playbackTick': {
+      if (state.playback.status !== 'playing') return state;
+      const moved = moveCursor(state, data, state.cursor + 1);
+      return moved.cursor >= WINDOW_END_T ? pauseNow(moved) : moved;
+    }
 
     case 'pin': {
       const entry = ledger.byId(action.id);
@@ -220,7 +348,9 @@ export function reducer(state: UiState, action: Action): UiState {
           seq: action.seq,
           witness: action.witness,
           cursor: action.cursor,
+          question: action.question,
         },
+        notebook: { ...state.notebook, revealSeq: null },
       };
     case 'narrationReceived': {
       let { consecutiveFailures, endpoint } = state;
@@ -242,6 +372,7 @@ export function reducer(state: UiState, action: Action): UiState {
         seq: action.seq,
         witness: pending.witness,
         cursor: pending.cursor,
+        question: pending.question,
         body: action.body,
       };
       return announceTestimony(
@@ -275,7 +406,8 @@ export function reducer(state: UiState, action: Action): UiState {
       return {
         ...state,
         seq,
-        current: { seq, result: r },
+        current: { seq, result: r, hintRecord: state.hints.record },
+        accusationCount: state.accusationCount + 1,
         checkerError: null,
         revealed: null,
         hintsShown: [],

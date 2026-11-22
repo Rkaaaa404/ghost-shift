@@ -92,4 +92,24 @@ describe('dom-tokens (20.1, 20.4)', () => {
     );
     expect(collectDomTokens(dom).numbers.has(value)).toBe(false);
   });
+
+  it('reads a comma-grouped number as one normalised token (D19)', () => {
+    const dom = domOf('<p>Belt: 1,197 rpm, normal</p>');
+    const { numbers } = collectDomTokens(dom);
+    expect(numbers.has('1197')).toBe(true);
+    expect(numbers.has('1')).toBe(false);
+    expect(numbers.has('197')).toBe(false);
+  });
+
+  it('still separates numbers joined by a comma and a space', () => {
+    const dom = domOf('<p>2, 3</p>');
+    const { numbers } = collectDomTokens(dom);
+    expect([...numbers].sort()).toEqual(['2', '3']);
+  });
+
+  it('keeps a comma followed by fewer than three digits as two tokens', () => {
+    const dom = domOf('<p>1,19</p>');
+    const { numbers } = collectDomTokens(dom);
+    expect([...numbers].sort()).toEqual(['1', '19']);
+  });
 });

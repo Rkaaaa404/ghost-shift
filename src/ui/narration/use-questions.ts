@@ -5,9 +5,17 @@ import type { Witness } from '../../sim';
 import { LIVE_TIMEOUT_MS, PROBE_TIMEOUT_MS } from '../constants';
 import type { Action } from '../state/actions';
 import { effectiveOffline } from '../state/selectors';
-import type { UiState } from '../state/state';
+import type { QuestionLabel, UiState } from '../state/state';
 import { buildNarrateBody, buildNarrateRequest } from './request-body';
 import { probeEndpoint, routeQuestion } from './router';
+
+/** What the log shows for a question: an intent button, or the player's own words (kept in memory only, R9). */
+export function labelOf(question: Question): QuestionLabel {
+  if ('text' in question) return { kind: 'text', text: question.text };
+  return question.intent === 'other'
+    ? { kind: 'text', text: '' }
+    : { kind: 'intent', intent: question.intent };
+}
 
 /** Sends a question to a witness (the selected one by default) at the current cursor. */
 export type Ask = (question: Question, witness?: Witness) => void;
@@ -66,6 +74,7 @@ export function useQuestions(
         seq,
         witness: target,
         cursor: s.cursor,
+        question: labelOf(question),
       });
 
       const body = buildNarrateBody(s, data, question, target);

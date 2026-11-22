@@ -9,7 +9,11 @@ export const PROBE_TIMEOUT_MS = 3_000;
 export const LIVE_TIMEOUT_MS = 9_000;
 export const SEANCE_STORAGE_KEY = 'ghost-shift.seance-offline';
 export const REDUCE_EFFECTS_STORAGE_KEY = 'ghost-shift.reduce-effects';
-export const TESTIMONY_PER_WITNESS = 3;
+/** Exchanges kept per witness in the Conversation_Log (11.7, D12). */
+export const TESTIMONY_PER_WITNESS = 20;
+export const ONBOARDING_STORAGE_KEY = 'ghost-shift.onboarding';
+export const PLAYBACK_SPEEDS = [1, 4, 16] as const;
+export const GUIDE_STEP_COUNT = 7;
 /** The cold open names the stop at 02:00:05 (t = 605), so "Replay cold open" waits for it (Should 23.2). */
 export const REPLAY_MIN_CURSOR = 605;
 

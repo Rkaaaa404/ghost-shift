@@ -14,6 +14,7 @@ import {
   readyState,
   stepActions,
   stepArb,
+  OBSERVE,
 } from './test-support/arbitraries';
 import type { Step } from './test-support/arbitraries';
 import { collectDomTokens, futureOnlyTokens } from './test-support/dom-tokens';
@@ -80,6 +81,7 @@ async function askAt(
     seq,
     witness,
     cursor: state.cursor,
+    question: OBSERVE,
   });
   const body = await narrateFor(sent, data, witness);
   return reducer(sent, {
@@ -110,6 +112,7 @@ async function fold(
           seq,
           witness,
           cursor: state.cursor,
+          question: OBSERVE,
         });
       } else {
         state = await askAt(state, data, witness, seq);

@@ -3,16 +3,20 @@ import {
   applyActions,
   caseDataFor,
   readyState,
+  OBSERVE,
 } from '../test-support/arbitraries';
 import type { Action } from './actions';
 import {
   currentReport,
   effectiveOffline,
   effectiveResult,
+  canPlay,
   hiddenPinCount,
+  knownEnd,
   shownReport,
   shownTestimony,
   verdictContext,
+  visibleAlarmTicks,
   visiblePins,
 } from './selectors';
 import type { UiState } from './state';
@@ -111,7 +115,13 @@ describe('shownTestimony', () => {
   it('replaces a record from a later time with a placeholder that carries nothing from it', () => {
     const s = at(
       660,
-      { type: 'questionSent', seq: 1, witness: 'belt', cursor: 660 },
+      {
+        type: 'questionSent',
+        seq: 1,
+        witness: 'belt',
+        cursor: 660,
+        question: OBSERVE,
+      },
       {
         type: 'narrationReceived',
         seq: 1,
@@ -142,5 +152,27 @@ describe('effectiveOffline', () => {
     expect(
       effectiveOffline(at(660, { type: 'probeFinished', available: false })),
     ).toBe(true);
+  });
+});
+
+describe('playback selectors (R3 to R5, 7.7)', () => {
+  it('knownEnd is maxVisited and canPlay is false only at 900', () => {
+    const s = readyState(data, { cursor: 300, maxVisited: 720 });
+    expect(knownEnd(s)).toBe(720);
+    expect(canPlay(at(899))).toBe(true);
+    expect(canPlay(at(900))).toBe(false);
+  });
+
+  it('groups the visible alarms by time, in order', () => {
+    expect(visibleAlarmTicks(index, 379)).toEqual([]);
+    const at380 = visibleAlarmTicks(index, 380);
+    expect(at380.map((g) => [g.t, g.entries.map((e) => e.id)])).toEqual([
+      [380, ['EV-ALM-1']],
+    ]);
+    const at605 = visibleAlarmTicks(index, 605);
+    expect(at605.map((g) => [g.t, g.entries.map((e) => e.id)])).toEqual([
+      [380, ['EV-ALM-1']],
+      [605, ['EV-ALM-2', 'EV-ALM-3']],
+    ]);
   });
 });

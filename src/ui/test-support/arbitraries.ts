@@ -12,8 +12,9 @@ import { buildLedgerIndex } from '../data/ledger-index';
 import type { CaseData } from '../data/load-case';
 import type { Action, LiveOutcome } from '../state/actions';
 import { reducer } from '../state/reducer';
+import { roomAskDecision } from '../room/room-ask';
 import { createInitialState } from '../state/state';
-import type { TestimonyBody, UiState } from '../state/state';
+import type { QuestionLabel, TestimonyBody, UiState } from '../state/state';
 import { committedCache, defaultLedger } from './ledgers';
 
 /** Pure TypeScript (no JSX): shared by the Node property tests and `tests/contract`. */
@@ -21,6 +22,9 @@ import { committedCache, defaultLedger } from './ledgers';
 const caseDataByLedger = new WeakMap<EvidenceLedger, CaseData>();
 
 /** CaseData for a ledger, with the committed testimony cache; the index is built once per ledger. */
+/** The label of an observe question, as a room ask sends it. */
+export const OBSERVE: QuestionLabel = { kind: 'intent', intent: 'observe' };
+
 export function caseDataFor(
   ledger: EvidenceLedger = defaultLedger(),
 ): CaseData {
@@ -103,7 +107,66 @@ export type Step =
       pick: number;
       reply: 'fresh' | 'stale' | 'none';
       live: LiveOutcome;
+    }
+  | { kind: 'play' }
+  | { kind: 'pause' }
+  | { kind: 'speed'; pick: number }
+  | { kind: 'knownEnd' }
+  | {
+      kind: 'notebook';
+      mode: 'open' | 'close' | 'page';
+      pick: number;
+    }
+  | { kind: 'underTheHood' }
+  | {
+      /** The Room_Witness_Control or a Hotspot, through `roomAskDecision` as the handler does. */
+      kind: 'roomWitness';
+      pick: number;
+      reply: 'fresh' | 'stale' | 'none';
+      /** A second activation straight after the first (a double click, a repeat at the same Cursor). */
+      again: boolean;
+    }
+  | {
+      /** A Machine_Card "Ask": the same handler as `roomWitness` (D24). */
+      kind: 'machineAsk';
+      pick: number;
+      reply: 'fresh' | 'stale' | 'none';
+      again: boolean;
+    }
+  | {
+      /** A free-text question from the Witnesses page. `text` is letters and spaces only. */
+      kind: 'askText';
+      pick: number;
+      text: string;
+      reply: 'fresh' | 'stale' | 'none';
     };
+
+const NOTEBOOK_PAGES = ['machines', 'witnesses', 'clues', 'accuse'] as const;
+const SPEEDS = [1, 4, 16] as const;
+
+/** Free text of letters and spaces, at least two words of six or more letters. */
+export const askTextArb: fc.Arbitrary<string> = fc
+  .tuple(
+    fc.array(fc.constantFrom(...'abcdefghijklmnopqrstuvwxyz'), {
+      minLength: 6,
+      maxLength: 12,
+    }),
+    fc.array(fc.constantFrom(...'abcdefghijklmnopqrstuvwxyz'), {
+      minLength: 6,
+      maxLength: 12,
+    }),
+  )
+  .map(([a, b]) => `${a.join('')} ${b.join('')}`);
+
+const replyArb = fc.constantFrom<'fresh' | 'stale' | 'none'>(
+  'fresh',
+  'fresh',
+  'stale',
+  'none',
+);
+/** Few witnesses, so repeats at the same Cursor are common (D24). */
+const roomPickArb = fc.integer({ min: 0, max: 1 });
+const againArb = fc.constantFrom(true, true, false);
 
 /** Cursors biased to the case boundaries, plus out-of-range and fractional values. */
 export const cursorArb: fc.Arbitrary<number> = fc.oneof(
@@ -201,6 +264,49 @@ export const stepArb: fc.Arbitrary<Step> = fc.oneof(
         ),
       })
       .map((r): Step => ({ kind: 'ask', ...r })),
+  },
+  { weight: 2, arbitrary: fc.constant<Step>({ kind: 'play' }) },
+  { weight: 1, arbitrary: fc.constant<Step>({ kind: 'pause' }) },
+  {
+    weight: 1,
+    arbitrary: pickArb.map((pick): Step => ({ kind: 'speed', pick })),
+  },
+  { weight: 1, arbitrary: fc.constant<Step>({ kind: 'knownEnd' }) },
+  {
+    weight: 2,
+    arbitrary: fc
+      .record({
+        mode: fc.constantFrom<'open' | 'close' | 'page'>(
+          'open',
+          'close',
+          'page',
+        ),
+        pick: pickArb,
+      })
+      .map((r): Step => ({ kind: 'notebook', ...r })),
+  },
+  { weight: 1, arbitrary: fc.constant<Step>({ kind: 'underTheHood' }) },
+  {
+    weight: 8,
+    arbitrary: fc
+      .record({ pick: roomPickArb, reply: replyArb, again: againArb })
+      .map((r): Step => ({ kind: 'roomWitness', ...r })),
+  },
+  {
+    weight: 8,
+    arbitrary: fc
+      .record({ pick: roomPickArb, reply: replyArb, again: againArb })
+      .map((r): Step => ({ kind: 'machineAsk', ...r })),
+  },
+  {
+    weight: 2,
+    arbitrary: fc
+      .record({
+        pick: pickArb,
+        text: askTextArb,
+        reply: replyArb,
+      })
+      .map((r): Step => ({ kind: 'askText', ...r })),
   },
 );
 
@@ -340,7 +446,13 @@ export function stepActions(
       if (witness === undefined) return [];
       const seq = nextAskSeq();
       const actions: Action[] = [
-        { type: 'questionSent', seq, witness, cursor: state.cursor },
+        {
+          type: 'questionSent',
+          seq,
+          witness,
+          cursor: state.cursor,
+          question: OBSERVE,
+        },
       ];
       if (step.reply !== 'none') {
         actions.push({
@@ -348,6 +460,80 @@ export function stepActions(
           seq: step.reply === 'fresh' ? seq : seq - 1,
           body: bodyFor(ctx.pool, witness, step.pick),
           live: step.live,
+        });
+      }
+      return actions;
+    }
+    case 'play':
+      return [{ type: 'playToggled' }];
+    case 'pause':
+      return [{ type: 'playbackPaused' }];
+    case 'speed': {
+      const speed = SPEEDS[step.pick % SPEEDS.length];
+      return speed === undefined ? [] : [{ type: 'speedSet', speed }];
+    }
+    case 'knownEnd':
+      return [{ type: 'knownEndJump' }];
+    case 'notebook': {
+      if (step.mode === 'open') return [{ type: 'notebookOpened' }];
+      if (step.mode === 'close') return [{ type: 'notebookClosed' }];
+      const page = NOTEBOOK_PAGES[step.pick % NOTEBOOK_PAGES.length];
+      return page === undefined ? [] : [{ type: 'pageSelected', page }];
+    }
+    case 'underTheHood':
+      return [{ type: 'underTheHoodToggled' }];
+    case 'roomWitness':
+    case 'machineAsk': {
+      const witness = WITNESSES[step.pick % WITNESSES.length];
+      if (witness === undefined) return [];
+      // The handler: decide from the state it sees, dispatch, then ask only for `send` (D24).
+      const handle = (from: UiState): Action[] => {
+        const reuse = roomAskDecision(from, witness);
+        const actions: Action[] = [
+          { type: 'roomWitnessActivated', witness, reuse },
+        ];
+        if (reuse !== 'send') return actions;
+        const seq = nextAskSeq();
+        actions.push({
+          type: 'questionSent',
+          seq,
+          witness,
+          cursor: from.cursor,
+          question: OBSERVE,
+        });
+        if (step.reply !== 'none') {
+          actions.push({
+            type: 'narrationReceived',
+            seq: step.reply === 'fresh' ? seq : seq - 1,
+            body: bodyFor(ctx.pool, witness, step.pick),
+            live: 'skipped',
+          });
+        }
+        return actions;
+      };
+      const first = handle(state);
+      if (!step.again) return first;
+      return [...first, ...handle(applyActions(state, ...first))];
+    }
+    case 'askText': {
+      const witness = WITNESSES[step.pick % WITNESSES.length];
+      if (witness === undefined) return [];
+      const seq = nextAskSeq();
+      const actions: Action[] = [
+        {
+          type: 'questionSent',
+          seq,
+          witness,
+          cursor: state.cursor,
+          question: { kind: 'text', text: step.text },
+        },
+      ];
+      if (step.reply !== 'none') {
+        actions.push({
+          type: 'narrationReceived',
+          seq: step.reply === 'fresh' ? seq : seq - 1,
+          body: bodyFor(ctx.pool, witness, step.pick),
+          live: 'skipped',
         });
       }
       return actions;

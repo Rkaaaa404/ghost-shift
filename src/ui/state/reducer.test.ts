@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BAD_PINS_MESSAGE } from '../../engine';
+import { BAD_PINS_MESSAGE, wallClock } from '../../engine';
 import type { Narration } from '../../engine';
 import type { EvidenceId } from '../../sim';
 import { MAX_PINS } from '../constants';
@@ -8,13 +8,15 @@ import {
   applyActions,
   caseDataFor,
   readyState,
+  OBSERVE,
 } from '../test-support/arbitraries';
 import { defaultLedger, truncated } from '../test-support/ledgers';
 import type { Action } from './actions';
 import { reducer } from './reducer';
 import { createInitialState } from './state';
-import type { UiState } from './state';
-import { visiblePins } from './selectors';
+import type { QuestionLabel, UiState } from './state';
+import { roomAskDecision } from '../room/room-ask';
+import { shownConversation, visiblePins } from './selectors';
 
 const data = caseDataFor();
 const index = data.index;
@@ -42,7 +44,13 @@ describe('before the case is loaded', () => {
       { type: 'pin', id: 'EV-SPD-015610' },
       { type: 'unpin', id: 'EV-SPD-015610' },
       { type: 'pinsCleared' },
-      { type: 'questionSent', seq: 1, witness: 'belt', cursor: 660 },
+      {
+        type: 'questionSent',
+        seq: 1,
+        witness: 'belt',
+        cursor: 660,
+        question: OBSERVE,
+      },
       { type: 'accused' },
       { type: 'revealRequested' },
       { type: 'detailOpened', id: 'EV-SPD-015610' },
@@ -195,8 +203,20 @@ describe('questions and testimony', () => {
   it('drops a reply whose question is no longer pending', () => {
     const s = at(
       660,
-      { type: 'questionSent', seq: 1, witness: 'belt', cursor: 660 },
-      { type: 'questionSent', seq: 2, witness: 'belt', cursor: 660 },
+      {
+        type: 'questionSent',
+        seq: 1,
+        witness: 'belt',
+        cursor: 660,
+        question: OBSERVE,
+      },
+      {
+        type: 'questionSent',
+        seq: 2,
+        witness: 'belt',
+        cursor: 660,
+        question: OBSERVE,
+      },
     );
     const stale = reducer(s, {
       type: 'narrationReceived',
@@ -212,7 +232,13 @@ describe('questions and testimony', () => {
   it('records and announces the pending reply', () => {
     const s = at(
       660,
-      { type: 'questionSent', seq: 1, witness: 'belt', cursor: 660 },
+      {
+        type: 'questionSent',
+        seq: 1,
+        witness: 'belt',
+        cursor: 660,
+        question: OBSERVE,
+      },
       { type: 'narrationReceived', seq: 1, body: belt(660), live: 'skipped' },
     );
     expect(s.pending).toBeNull();
@@ -226,7 +252,13 @@ describe('questions and testimony', () => {
   it('announces a no-answer reply', () => {
     const s = at(
       660,
-      { type: 'questionSent', seq: 1, witness: 'belt', cursor: 660 },
+      {
+        type: 'questionSent',
+        seq: 1,
+        witness: 'belt',
+        cursor: 660,
+        question: OBSERVE,
+      },
       {
         type: 'narrationReceived',
         seq: 1,
@@ -240,7 +272,13 @@ describe('questions and testimony', () => {
   it('does not announce a reply that belongs to a later time than the cursor', () => {
     const s = at(
       660,
-      { type: 'questionSent', seq: 1, witness: 'belt', cursor: 660 },
+      {
+        type: 'questionSent',
+        seq: 1,
+        witness: 'belt',
+        cursor: 660,
+        question: OBSERVE,
+      },
       { type: 'cursorSet', t: 300 },
       { type: 'narrationReceived', seq: 1, body: belt(660), live: 'skipped' },
     );
@@ -251,7 +289,13 @@ describe('questions and testimony', () => {
   it('clears live-region messages made at a later time when the cursor moves before them (20.1)', () => {
     const asked = at(
       660,
-      { type: 'questionSent', seq: 1, witness: 'belt', cursor: 660 },
+      {
+        type: 'questionSent',
+        seq: 1,
+        witness: 'belt',
+        cursor: 660,
+        question: OBSERVE,
+      },
       { type: 'narrationReceived', seq: 1, body: belt(660), live: 'skipped' },
       { type: 'hypothesisSelected', hypothesis: 'H3-jam' },
       { type: 'accused' },
@@ -265,29 +309,49 @@ describe('questions and testimony', () => {
     expect(earlier.announce.verdict).toBeNull();
   });
 
-  it('keeps the newest three records per witness, newest first', () => {
+  it('keeps the newest twenty records per witness, newest first', () => {
     let s = at(660);
-    for (let seq = 1; seq <= 4; seq += 1) {
+    for (let seq = 1; seq <= 21; seq += 1) {
       s = applyActions(
         s,
-        { type: 'questionSent', seq, witness: 'belt', cursor: 660 },
+        {
+          type: 'questionSent',
+          seq,
+          witness: 'belt',
+          cursor: 660,
+          question: OBSERVE,
+        },
         { type: 'narrationReceived', seq, body: belt(660), live: 'skipped' },
       );
     }
-    expect(s.testimony.map((r) => r.seq)).toEqual([4, 3, 2]);
+    expect(s.testimony.map((r) => r.seq)).toEqual(
+      Array.from({ length: 20 }, (_, i) => 21 - i),
+    );
   });
 
   it('turns the endpoint off after two consecutive failures, and an ok resets the count', () => {
     const failed = (s: UiState, seq: number): UiState =>
       applyActions(
         s,
-        { type: 'questionSent', seq, witness: 'belt', cursor: 660 },
+        {
+          type: 'questionSent',
+          seq,
+          witness: 'belt',
+          cursor: 660,
+          question: OBSERVE,
+        },
         { type: 'narrationReceived', seq, body: belt(660), live: 'failed' },
       );
     const ok = (s: UiState, seq: number): UiState =>
       applyActions(
         s,
-        { type: 'questionSent', seq, witness: 'belt', cursor: 660 },
+        {
+          type: 'questionSent',
+          seq,
+          witness: 'belt',
+          cursor: 660,
+          question: OBSERVE,
+        },
         { type: 'narrationReceived', seq, body: belt(660), live: 'ok' },
       );
     const online = at(660, { type: 'probeFinished', available: true });
@@ -304,7 +368,13 @@ describe('questions and testimony', () => {
   it('counts failures even for a reply that is dropped', () => {
     const s = at(
       660,
-      { type: 'questionSent', seq: 2, witness: 'belt', cursor: 660 },
+      {
+        type: 'questionSent',
+        seq: 2,
+        witness: 'belt',
+        cursor: 660,
+        question: OBSERVE,
+      },
       { type: 'narrationReceived', seq: 1, body: belt(660), live: 'failed' },
     );
     expect(s.consecutiveFailures).toBe(1);
@@ -314,7 +384,13 @@ describe('questions and testimony', () => {
   it('leaves the count alone for skipped and aborted outcomes', () => {
     const s = at(
       660,
-      { type: 'questionSent', seq: 1, witness: 'belt', cursor: 660 },
+      {
+        type: 'questionSent',
+        seq: 1,
+        witness: 'belt',
+        cursor: 660,
+        question: OBSERVE,
+      },
       { type: 'narrationReceived', seq: 1, body: belt(660), live: 'aborted' },
     );
     expect(s.consecutiveFailures).toBe(0);
@@ -544,5 +620,334 @@ describe('pinsCleared (Should 24.5)', () => {
     expect(
       reducer(cleared, { type: 'pin', id: 'EV-SPD-015610' }).pinSet,
     ).toEqual(['EV-SPD-015610']);
+  });
+});
+
+describe('playback (6.1 to 6.8, R3 to R5)', () => {
+  const playing = (cursor: number, maxVisited = cursor): UiState =>
+    applyActions(readyState(data, { cursor, maxVisited }), {
+      type: 'playToggled',
+    });
+
+  it('toggles play at 899 and does nothing at 900', () => {
+    const s = playing(899);
+    expect(s.playback.status).toBe('playing');
+    const end = at(900);
+    expect(reducer(end, { type: 'playToggled' })).toBe(end);
+    expect(end.playback.status).toBe('paused');
+  });
+
+  it('pauses on a second toggle and announces the time once', () => {
+    const s = applyActions(playing(700), { type: 'playToggled' });
+    expect(s.playback.status).toBe('paused');
+    expect(s.announce.polite?.text).toBe(`Paused at ${wallClock(700)}`);
+    expect(s.announce.polite?.playerTimes).toEqual([wallClock(700)]);
+    expect(s.announce.polite?.cursor).toBe(0);
+  });
+
+  it('ignores a tick unless playing', () => {
+    const s = at(700);
+    expect(reducer(s, { type: 'playbackTick' })).toBe(s);
+  });
+
+  it('moves one second per tick through the cursor rules', () => {
+    const s = applyActions(playing(604), { type: 'playbackTick' });
+    expect(s.cursor).toBe(605);
+    expect(s.playback.status).toBe('playing');
+    // The alarm cue of a one-second step applies to ticks too (6.7).
+    expect(s.announce.polite?.kind).toBe('alarm');
+    expect(s.maxVisited).toBe(605);
+  });
+
+  it('pauses at 900 with one announcement', () => {
+    const before = playing(899);
+    const s = reducer(before, { type: 'playbackTick' });
+    expect(s.cursor).toBe(900);
+    expect(s.playback.status).toBe('paused');
+    expect(s.announce.polite?.text).toBe('Paused at 02:05:00');
+    expect(s.seq - before.seq).toBe(1);
+    expect(reducer(s, { type: 'playbackTick' })).toBe(s);
+  });
+
+  it('every Manual_Cursor_Action pauses first (D4)', () => {
+    const manual: Action[] = [
+      { type: 'cursorSet', t: 100 },
+      { type: 'cursorStepped', delta: -1 },
+      { type: 'previousEvent' },
+      { type: 'eventJump', t: 500 },
+      { type: 'knownEndJump' },
+    ];
+    for (const action of manual) {
+      const s = reducer(playing(700, 800), action);
+      expect(s.playback.status, action.type).toBe('paused');
+      expect(s.announce.polite?.text, action.type).toContain('Paused at');
+    }
+  });
+
+  it('pauses before a hidden-pin notice and joins them into one announcement (D5)', () => {
+    const pinned = applyActions(playing(700), ...pins('EV-SPD-015610'));
+    const before = pinned.seq;
+    const s = reducer(pinned, { type: 'cursorSet', t: 300 });
+    const note = s.announce.polite;
+    expect(s.playback.status).toBe('paused');
+    expect(note?.text).toBe(
+      `Paused at ${wallClock(700)}. 1 pin(s) hidden: later than ${wallClock(300)}`,
+    );
+    expect(note?.playerTimes).toEqual([wallClock(700), wallClock(300)]);
+    expect(note?.seq).toBeGreaterThan(before);
+  });
+
+  it('knownEndJump goes to maxVisited', () => {
+    const s = at(300);
+    const far = { ...s, maxVisited: 820 };
+    const jumped = reducer(far, { type: 'knownEndJump' });
+    expect(jumped.cursor).toBe(820);
+    expect(jumped.maxVisited).toBe(820);
+  });
+
+  it('a speed change keeps the status', () => {
+    const p = reducer(playing(700), { type: 'speedSet', speed: 16 });
+    expect(p.playback).toEqual({ status: 'playing', speed: 16 });
+    const q = reducer(at(700), { type: 'speedSet', speed: 4 });
+    expect(q.playback).toEqual({ status: 'paused', speed: 4 });
+  });
+
+  it('playbackPaused pauses only a playing replay', () => {
+    const idle = at(700);
+    expect(reducer(idle, { type: 'playbackPaused' })).toBe(idle);
+    expect(
+      reducer(playing(700), { type: 'playbackPaused' }).playback.status,
+    ).toBe('paused');
+  });
+});
+
+describe('notebook (8.4, 8.5, 10.1)', () => {
+  it('first opens on Machines and later opens on the last page', () => {
+    const open = at(660, { type: 'notebookOpened' });
+    expect(open.notebook).toMatchObject({ open: true, page: 'machines' });
+    const moved = applyActions(
+      open,
+      { type: 'pageSelected', page: 'clues' },
+      { type: 'notebookClosed' },
+    );
+    expect(moved.notebook.open).toBe(false);
+    expect(moved.notebook.page).toBe('clues');
+    expect(reducer(moved, { type: 'notebookOpened' }).notebook.page).toBe(
+      'clues',
+    );
+    expect(
+      reducer(moved, { type: 'notebookOpened', page: 'accuse' }).notebook.page,
+    ).toBe('accuse');
+  });
+
+  it('keeps Under_The_Hood across close and reopen', () => {
+    const s = at(
+      660,
+      { type: 'notebookOpened' },
+      { type: 'underTheHoodToggled' },
+      { type: 'notebookClosed' },
+      { type: 'notebookOpened' },
+    );
+    expect(s.notebook.underTheHood).toBe(true);
+    expect(
+      reducer(s, { type: 'underTheHoodToggled' }).notebook.underTheHood,
+    ).toBe(false);
+  });
+});
+
+describe('question labels and the conversation log (11.2, 11.6, 11.7, 11.10)', () => {
+  const ask = (
+    seq: number,
+    question: QuestionLabel,
+    witness: 'belt' | 'drive' = 'belt',
+    cursor = 660,
+  ): Action[] => [
+    { type: 'questionSent', seq, witness, cursor, question },
+    {
+      type: 'narrationReceived',
+      seq,
+      body: { kind: 'silent', witness, cursor },
+      live: 'skipped',
+    },
+  ];
+
+  it('stores the label of each question on the record', () => {
+    const s = at(
+      660,
+      ...ask(1, { kind: 'intent', intent: 'cause' }),
+      ...ask(2, { kind: 'text', text: 'zebra quartz' }),
+    );
+    expect(s.testimony.map((r) => r.question)).toEqual([
+      { kind: 'text', text: 'zebra quartz' },
+      { kind: 'intent', intent: 'cause' },
+    ]);
+  });
+
+  it('keeps free text in memory only: no announcement contains it', () => {
+    const s = at(660, {
+      type: 'questionSent',
+      seq: 1,
+      witness: 'belt',
+      cursor: 660,
+      question: { kind: 'text', text: 'zebra quartz' },
+    });
+    expect(s.pending?.question).toEqual({ kind: 'text', text: 'zebra quartz' });
+    const answered = applyActions(s, {
+      type: 'narrationReceived',
+      seq: 1,
+      body: belt(660),
+      live: 'skipped',
+    });
+    for (const a of [answered.announce.polite, answered.announce.verdict]) {
+      expect(a?.text ?? '').not.toContain('zebra');
+    }
+  });
+
+  it('keeps the newest 20 of 21 questions to one witness, in order', () => {
+    let s = at(660);
+    for (let seq = 1; seq <= 21; seq += 1) {
+      s = applyActions(s, ...ask(seq, { kind: 'intent', intent: 'observe' }));
+    }
+    const shown = shownConversation(s, 'belt');
+    expect(shown).toHaveLength(20);
+    expect(shown.map((x) => (x.hidden ? -1 : x.record.seq))).toEqual(
+      Array.from({ length: 20 }, (_, i) => i + 2),
+    );
+  });
+
+  it('shows one marker for later conversation and drops further hidden records', () => {
+    const s = at(
+      660,
+      ...ask(1, { kind: 'intent', intent: 'observe' }, 'belt', 300),
+      ...ask(2, { kind: 'intent', intent: 'observe' }, 'belt', 600),
+      ...ask(3, { kind: 'intent', intent: 'observe' }, 'belt', 650),
+      ...ask(4, { kind: 'intent', intent: 'observe' }, 'belt', 400),
+      { type: 'cursorSet', t: 500 },
+    );
+    const shown = shownConversation(s, 'belt');
+    expect(shown.map((x) => (x.hidden ? 'hidden' : x.record.seq))).toEqual([
+      1,
+      'hidden',
+      4,
+    ]);
+  });
+
+  it('counts only successful accusations', () => {
+    const none = at(660, { type: 'accused' });
+    expect(none.accusationCount).toBe(0);
+    const one = applyActions(
+      none,
+      { type: 'hypothesisSelected', hypothesis: 'H3-jam' },
+      { type: 'accused' },
+    );
+    expect(one.accusationCount).toBe(1);
+    expect(one.current?.hintRecord).toEqual([]);
+    expect(reducer(one, { type: 'accused' }).accusationCount).toBe(2);
+    const rejected = reducer({ ...one, cursor: 1000 }, { type: 'accused' });
+    expect(rejected.accusationCount).toBe(1);
+  });
+});
+
+describe('room asks (D24, 2.2)', () => {
+  const sent = (seq: number): Action => ({
+    type: 'questionSent',
+    seq,
+    witness: 'belt',
+    cursor: 660,
+    question: OBSERVE,
+  });
+  const reply = (seq: number): Action => ({
+    type: 'narrationReceived',
+    seq,
+    body: belt(660),
+    live: 'skipped',
+  });
+
+  it('sends when nothing is kept or pending', () => {
+    const s = at(660);
+    expect(roomAskDecision(s, 'belt')).toBe('send');
+    const next = reducer(s, {
+      type: 'roomWitnessActivated',
+      witness: 'belt',
+      reuse: 'send',
+    });
+    expect(next.selectedWitness).toBe('belt');
+    expect(next.notebook).toMatchObject({
+      open: true,
+      page: 'witnesses',
+      revealSeq: null,
+    });
+  });
+
+  it('reuses the exchange after a reply and announces it once', () => {
+    const s = at(660, sent(1), reply(1));
+    expect(roomAskDecision(s, 'belt')).toBe('reuse-exchange');
+    const next = reducer(s, {
+      type: 'roomWitnessActivated',
+      witness: 'belt',
+      reuse: 'reuse-exchange',
+    });
+    expect(next.notebook.revealSeq).toBe(1);
+    expect(next.announce.polite?.text).toBe(
+      'The Belt already answered at this time. Its answer is shown.',
+    );
+    expect(next.announce.polite?.cursor).toBe(660);
+    expect(next.testimony).toBe(s.testimony);
+    expect(next.pending).toBe(s.pending);
+  });
+
+  it('reuses a pending question and announces nothing', () => {
+    const s = at(660, sent(1));
+    expect(roomAskDecision(s, 'belt')).toBe('reuse-pending');
+    const next = reducer(s, {
+      type: 'roomWitnessActivated',
+      witness: 'belt',
+      reuse: 'reuse-pending',
+    });
+    expect(next.notebook.revealSeq).toBeNull();
+    expect(next.announce.polite).toBe(s.announce.polite);
+    expect(next.pending).toBe(s.pending);
+  });
+
+  it('sends again after one step, and clears the shown exchange when the cursor moves', () => {
+    const answered = at(660, sent(1), reply(1));
+    const shown = reducer(answered, {
+      type: 'roomWitnessActivated',
+      witness: 'belt',
+      reuse: 'reuse-exchange',
+    });
+    const stepped = reducer(shown, { type: 'cursorStepped', delta: 1 });
+    expect(stepped.notebook.revealSeq).toBeNull();
+    expect(roomAskDecision(stepped, 'belt')).toBe('send');
+  });
+
+  it('reads only a record asked at the Cursor, with the observe label', () => {
+    const other = at(
+      660,
+      {
+        type: 'questionSent',
+        seq: 1,
+        witness: 'belt',
+        cursor: 660,
+        question: { kind: 'intent', intent: 'cause' },
+      },
+      reply(1),
+    );
+    expect(roomAskDecision(other, 'belt')).toBe('send');
+    const earlier = at(660, sent(1), reply(1), { type: 'cursorSet', t: 500 });
+    expect(roomAskDecision(earlier, 'belt')).toBe('send');
+  });
+
+  it('sets no revealSeq and announces nothing when the caller decision is stale', () => {
+    const s = at(660);
+    const next = reducer(s, {
+      type: 'roomWitnessActivated',
+      witness: 'belt',
+      reuse: 'reuse-exchange',
+    });
+    expect(next.notebook.revealSeq).toBeNull();
+    expect(next.announce.polite).toBeNull();
+    expect(next.selectedWitness).toBe('belt');
+    expect(next.notebook.open).toBe(true);
   });
 });

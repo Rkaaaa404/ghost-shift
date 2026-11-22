@@ -40,6 +40,8 @@ export interface SceneViewModel {
 export interface SceneProps {
   model: SceneViewModel;
   onSelectWitness(witness: Witness): void;
+  /** Called at most once per mount when the scene cannot render or applies its Fallback. */
+  onUnavailable?(): void;
 }
 
 type RawCode = keyof SceneViewModel['raw'];

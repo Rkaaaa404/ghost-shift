@@ -9,9 +9,10 @@ import {
   narrationPool,
   readyState,
   runSteps,
+  askTextArb,
   stepsArb,
 } from '../test-support/arbitraries';
-import type { StepContext } from '../test-support/arbitraries';
+import type { Step, StepContext } from '../test-support/arbitraries';
 import { reducer } from './reducer';
 import { currentReport, shownReport, visiblePins } from './selectors';
 import type { UiState } from './state';
@@ -235,5 +236,151 @@ describe('P5: report gating', () => {
       }),
       { numRuns: NUM_RUNS },
     );
+  }, 60_000);
+});
+
+describe('P2 (room): Known_End and the manual jumps', () => {
+  /** Generic sequences, and ones that end with a Known_End jump after a backward scrub. */
+  const jumpBranchesArb = fc.oneof(
+    {
+      weight: 6,
+      arbitrary: stepsArb(30).map((steps) => ({
+        branch: 'generic' as const,
+        steps,
+      })),
+    },
+    {
+      weight: 2,
+      arbitrary: fc
+        .tuple(
+          stepsArb(20),
+          fc.integer({ min: 661, max: WINDOW_END_T }),
+          fc.integer({ min: 0, max: 659 }),
+        )
+        .map(([prefix, high, back]) => ({
+          branch: 'jump' as const,
+          steps: [
+            ...prefix,
+            { kind: 'cursor', t: high },
+            { kind: 'cursor', t: back },
+            { kind: 'knownEnd' },
+          ] as Step[],
+        })),
+    },
+  );
+
+  it('keeps maxVisited at 660 or more and never lowers it; jumps stay within it', () => {
+    let jumpRuns = 0;
+    let jumpsThatMoved = 0;
+    fc.assert(
+      fc.property(jumpBranchesArb, ({ branch, steps }) => {
+        const trace = runSteps(steps, ctx);
+        let moved = false;
+        for (const e of trace) {
+          expect(e.after.maxVisited).toBeGreaterThanOrEqual(660);
+          expect(e.after.maxVisited).toBeGreaterThanOrEqual(
+            e.before.maxVisited,
+          );
+          if (e.action.type === 'knownEndJump') {
+            expect(e.after.cursor).toBe(e.before.maxVisited);
+            if (e.after.cursor !== e.before.cursor) moved = true;
+          }
+          if (
+            e.action.type === 'previousEvent' ||
+            e.action.type === 'eventJump' ||
+            e.action.type === 'knownEndJump'
+          ) {
+            expect(e.after.cursor).toBeLessThanOrEqual(e.after.maxVisited);
+          }
+          if (
+            e.action.type === 'previousEvent' ||
+            e.action.type === 'eventJump'
+          ) {
+            expect(e.after.cursor).toBeLessThanOrEqual(e.before.cursor);
+          }
+        }
+        if (branch === 'jump') {
+          jumpRuns += 1;
+          if (moved) jumpsThatMoved += 1;
+        }
+      }),
+      { numRuns: NUM_RUNS },
+    );
+    // Vacuity guard: the dedicated branch (weight 2 of 8) moved the cursor by a jump.
+    expect(jumpRuns).toBeGreaterThan(10);
+    expect(jumpsThatMoved).toBe(jumpRuns);
+  }, 60_000);
+});
+
+describe('P14 (announcements): free text stays in memory', () => {
+  /** Generic sequences, and ones that start with a free-text question answered at once. */
+  const textBranchesArb = fc.oneof(
+    {
+      weight: 3,
+      arbitrary: stepsArb(30).map((steps) => ({
+        branch: 'generic' as const,
+        steps,
+      })),
+    },
+    {
+      weight: 3,
+      arbitrary: fc
+        .tuple(askTextArb, fc.nat(1_000_000), stepsArb(25))
+        .map(([text, pick, rest]) => ({
+          branch: 'text' as const,
+          steps: [
+            { kind: 'askText', pick, text, reply: 'fresh' },
+            ...rest,
+          ] as Step[],
+        })),
+    },
+  );
+
+  it('puts no question text in any announcement', () => {
+    let textRuns = 0;
+    let checkedAnnouncements = 0;
+    fc.assert(
+      fc.property(textBranchesArb, ({ branch, steps }) => {
+        const trace = runSteps(steps, ctx);
+        const asked = new Set<string>();
+        for (const e of trace) {
+          if (
+            e.action.type === 'questionSent' &&
+            e.action.question.kind === 'text'
+          ) {
+            asked.add(e.action.question.text);
+          }
+        }
+        for (const s of states(trace)) {
+          for (const a of [s.announce.polite, s.announce.verdict]) {
+            if (a === null) continue;
+            checkedAnnouncements += 1;
+            for (const text of asked) expect(a.text).not.toContain(text);
+          }
+        }
+        if (branch === 'text') {
+          textRuns += 1;
+          expect(asked.size).toBeGreaterThan(0);
+        }
+      }),
+      { numRuns: NUM_RUNS },
+    );
+    expect(textRuns).toBeGreaterThan(10);
+    expect(checkedAnnouncements).toBeGreaterThan(0);
+  }, 60_000);
+});
+
+describe('step arbitrary coverage (2.7)', () => {
+  it('draws a repeated room ask at the same Cursor in most runs', () => {
+    const runs = fc.sample(stepsArb(30), { numRuns: 200, seed: 20261122 });
+    let withRepeat = 0;
+    for (const steps of runs) {
+      const repeated = runSteps(steps, ctx).some(
+        (e) =>
+          e.action.type === 'roomWitnessActivated' && e.action.reuse !== 'send',
+      );
+      if (repeated) withRepeat += 1;
+    }
+    expect(withRepeat / runs.length).toBeGreaterThan(0.5);
   }, 60_000);
 });

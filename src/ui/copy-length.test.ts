@@ -1,0 +1,156 @@
+import { describe, expect, it } from 'vitest';
+import { copy } from './copy';
+
+/**
+ * Length and safety rules for the guide, glossary and hint text (15.4, 17.2,
+ * 17.3, 19.3, 19.5, A6). Only static strings: each is checked as written.
+ */
+
+const SAFETY = /safe|danger|hazard|lockout|caution/i;
+const EVIDENCE_ID = /EV-[A-Z]+-/;
+const WALL_CLOCK = /\d{1,2}:\d{2}/;
+
+const words = (text: string): string[] =>
+  text.split(/\s+/).filter((w) => w !== '');
+
+/** Sentences split on ". ", "? " and "! ", and at the end of the text. */
+function sentences(text: string): string[] {
+  return text
+    .split(/(?<=[.?!])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s !== '');
+}
+
+function longestSentence(text: string): number {
+  return Math.max(0, ...sentences(text).map((s) => words(s).length));
+}
+
+interface Labelled {
+  where: string;
+  text: string;
+}
+
+const foremanTexts: Labelled[] = [
+  { where: 'foreman.label', text: copy.foreman.label },
+  { where: 'foreman.step4NoAlarm', text: copy.foreman.step4NoAlarm },
+  ...copy.foreman.steps.flatMap((s, i) => [
+    { where: `foreman.steps[${i}].title`, text: s.title },
+    { where: `foreman.steps[${i}].text`, text: s.text },
+  ]),
+  ...copy.foreman.tags.map((text, i) => ({
+    where: `foreman.tags[${i}]`,
+    text,
+  })),
+  ...(['supported', 'contradicted', 'insufficient'] as const).flatMap((v) => [
+    {
+      where: `foreman.closing.${v}.title`,
+      text: copy.foreman.closing[v].title,
+    },
+    { where: `foreman.closing.${v}.text`, text: copy.foreman.closing[v].text },
+  ]),
+];
+
+const glossaryTexts: Labelled[] = copy.glossary.entries.flatMap((e) => [
+  { where: `glossary ${e.term} (term)`, text: e.term },
+  { where: `glossary ${e.term}`, text: e.explanation },
+]);
+
+const hintTierTexts: Labelled[] = Object.entries(copy.hints.tiers).flatMap(
+  ([situation, tiers]) =>
+    Object.entries(tiers).map(([tier, text]) => ({
+      where: `hints.${situation}.tier${tier}`,
+      text: text as string,
+    })),
+);
+
+/** Tier 3 pieces, with a stand-in for the hypothesis label. */
+const hintAnswerTexts: Labelled[] = [
+  { where: 'hints.answerFind', text: copy.hints.answerFind('X') },
+  { where: 'hints.answerReady', text: copy.hints.answerReady('X') },
+  { where: 'hints.chipRows.a', text: copy.hints.chipRows.a },
+  { where: 'hints.chipRows.b', text: copy.hints.chipRows.b },
+  { where: 'hints.chipRows.c', text: copy.hints.chipRows.c },
+  { where: 'hints.confirm', text: copy.hints.confirm },
+  { where: 'hints.alreadyPinned', text: copy.hints.alreadyPinned },
+];
+
+const hintChrome: Labelled[] = [
+  copy.hints.heading,
+  copy.hints.another,
+  copy.hints.showAnswer,
+  copy.hints.cancel,
+  copy.hints.close,
+].map((text) => ({ where: `hints chrome "${text}"`, text }));
+
+const all: Labelled[] = [
+  ...foremanTexts,
+  ...glossaryTexts,
+  ...hintTierTexts,
+  ...hintAnswerTexts,
+  ...hintChrome,
+];
+
+describe('copy length and safety (19.3, 19.5, 17.2)', () => {
+  it('collects the strings it checks', () => {
+    expect(copy.foreman.steps).toHaveLength(7);
+    expect(copy.glossary.entries).toHaveLength(15);
+    expect(hintTierTexts.length).toBeGreaterThanOrEqual(10);
+    expect(all.length).toBeGreaterThan(60);
+  });
+
+  it('counts words per sentence (self-check)', () => {
+    const twentyOne = Array.from({ length: 21 }, () => 'word').join(' ');
+    expect(longestSentence(`${twentyOne}.`)).toBe(21);
+    expect(longestSentence('Short one. A longer one here? Yes! Fine.')).toBe(4);
+    expect(longestSentence('')).toBe(0);
+  });
+
+  it.each(all.map((l) => [l.where, l.text] as const))(
+    '%s has no sentence over 20 words',
+    (_where, text) => {
+      expect(longestSentence(text)).toBeLessThanOrEqual(20);
+    },
+  );
+
+  it('keeps every glossary entry within 40 words in total', () => {
+    for (const e of copy.glossary.entries) {
+      expect(words(e.explanation).length, e.term).toBeLessThanOrEqual(40);
+    }
+  });
+
+  it('has no safety wording in any foreman, glossary or hint text', () => {
+    for (const l of all) expect(l.text, l.where).not.toMatch(SAFETY);
+  });
+});
+
+describe('static text reveals nothing of the case (15.4, 17.3)', () => {
+  const hypothesisLabels = Object.values(copy.hyp);
+  const staticNoCase: Labelled[] = [
+    ...foremanTexts,
+    ...glossaryTexts,
+    ...hintTierTexts.filter((l) => !l.where.endsWith('tier3')),
+  ];
+
+  it('names no evidence ID, wall-clock time or hypothesis label', () => {
+    for (const l of staticNoCase) {
+      expect(l.text, l.where).not.toMatch(EVIDENCE_ID);
+      // `{known}` is a placeholder for a Player_Time filled in at display time.
+      expect(l.text, l.where).not.toMatch(WALL_CLOCK);
+      for (const label of hypothesisLabels) {
+        expect(l.text, l.where).not.toContain(label);
+      }
+    }
+  });
+
+  it('checks the cases that could fail (self-check)', () => {
+    expect('see EV-SPD-015610').toMatch(EVIDENCE_ID);
+    expect('at 02:00:05').toMatch(WALL_CLOCK);
+    expect(hypothesisLabels).toContain('Conveyor jammed');
+    expect('Danger ahead').toMatch(SAFETY);
+  });
+
+  it('keeps the hypothesis label out of the tier 3 builders unless it is passed in', () => {
+    expect(copy.hints.answerFind('X')).not.toContain('Conveyor jammed');
+    expect(copy.hints.answerReady('X')).not.toContain('Conveyor jammed');
+  });
+});
