@@ -407,36 +407,36 @@ Order: every group ends in a checkpoint at which `npm run typecheck`, `npm run l
     - `build` checks that the room code stays in the entry chunk and the scene chunk still loads lazily; delete `dist/` afterwards. The `no-future-knowledge-review` hook runs on each `.tsx` edit in this group; address any finding before the checkpoint.
     - _Requirements: 26.4, 26.6_
 
-- [ ] 11. Onboarding UI: foreman note, highlight, glossary and hints
-  - [ ] 11.1 Implement `src/ui/onboarding/GuideContext.ts` and `GuideTag.tsx`
+- [x] 11. Onboarding UI: foreman note, highlight, glossary and hints
+  - [x] 11.1 Implement `src/ui/onboarding/GuideContext.ts` and `GuideTag.tsx`
     - `GuideContext` provides the target set from `highlightTargets`. `useGuideTarget(name)` returns `{ 'data-guide-active': '' }` when active. `GuideTag` renders "Next: {target}" from `copy.foreman`. `app.css`: `[data-guide-active]::after` static 3 px dashed frame in the `guide` token, no animation in any mode (16.11).
     - _Requirements: 16.4, 16.11, 22.8, D14_
-  - [ ] 11.2 Implement `src/ui/onboarding/ForemanNote.tsx` in the guide row
+  - [x] 11.2 Implement `src/ui/onboarding/ForemanNote.tsx` in the guide row
     - `<aside aria-label="Night foreman">` with "Night foreman · guide, not evidence", "Step {n} of 7", the title as h2, the `foremanNoteFor` text, the primary button ("Got it" in step 1, "Close guide" in the closing note) and "Skip guide"; 2 px dashed `foremanEdge` border with square corners; no Pin_Control; its text enters no action other than its own buttons (16.12, R8). Non-modal, in the guide row, so it covers neither the deck nor a target (16.9).
     - `RoomScreen` focus: starting or resuming the guide focuses "Got it" (step 1) or "Skip guide" (other steps) (16.2); Skip and Close guide focus Play/Pause (16.6); completing a step moves no focus (16.10).
     - _Requirements: 15.1, 15.2, 16.2, 16.6, 16.9, 16.10, 16.12, R8_
-  - [ ] 11.3 Wire the highlight targets
+  - [x] 11.3 Wire the highlight targets
     - Deck: `rewind`, `speed-16`, `play` (one GuideTag "Next: Start, 16x, then Play"), `step-back`, `track`. Top_Bar: `notebook-button`. Tabs: `witnesses-tab`, `accuse-tab`. `first-pin`: the open Page marks its first `.gs-pin` and renders a GuideTag at the top of the page body. `room-witness`: the Backdrop marks its Hotspot group; with the scene showing, `RoomView` sets `data-guide-target="room-witness"` and `app.css` frames `.gs-room-view[data-guide-target='room-witness'] .gs-scene-witnesses` (interpretation 4). A target inside the closed Notebook, or missing from the DOM, moves the tag to the Notebook button (16.4, Error handling).
     - _Requirements: 15.1, 16.4, 16.9_
-  - [ ] 11.4 Tests in `src/ui/onboarding/guide.test.tsx`
+  - [x] 11.4 Tests in `src/ui/onboarding/guide.test.tsx`
     - With `openRoom({ guide: 'run' })`: each step's completion and highlight target in the step order, including the closed-Notebook redirect and the three step 2 targets; the 15.5 examples through the UI; step 5 completing on a reused exchange; closing notes per verdict; focus rules; Skip; Replay the guide from the Menu keeps pins, conversations, verdicts and Cursor; one announcement per step; the label and border; no Pin_Control in the note; the room-witness frame with the scene stub (interpretation 4); the Guide_Highlight has no animation under Reduce_Effects and without it.
     - _Requirements: 15.1, 15.2, 15.5, 16.1, 16.2, 16.4, 16.5, 16.6, 16.7, 16.9, 16.10, 16.11, 16.12_
-  - [ ] 11.5 Implement `src/ui/onboarding/GlossaryPanel.tsx` and complete `GlossaryPanel.test.tsx`
+  - [x] 11.5 Implement `src/ui/onboarding/GlossaryPanel.tsx` and complete `GlossaryPanel.test.tsx`
     - A memo `Popover` with no cursor prop listing all 15 entries; opened by the Top_Bar Glossary button; focus in on open and back to the button on close. Rendered as a sibling right after the Top_Bar.
     - Tests: all 15 entries; panel focus rules; Escape; no hover-only path; no entry names a hypothesis.
     - _Requirements: 17.1, 17.3, 17.4, 17.5, 25.3_
-  - [ ] 11.6 Implement `src/ui/onboarding/HintPopover.tsx` with `src/ui/onboarding/HintPopover.test.tsx`
+  - [x] 11.6 Implement `src/ui/onboarding/HintPopover.tsx` with `src/ui/onboarding/HintPopover.test.tsx`
     - A `Popover` sibling of the Top_Bar that reads the state only while open: heading "Hints", the tiers of `chooseHint` up to `hints.opened[situation]` with Evidence_Chips, "Another hint" for the next tier, "Close hints". Tier 3 opens the existing `Dialog` ("This tells you the answer.", "Show the answer", "Cancel"); only confirming dispatches `hintAnswerConfirmed`; it never dispatches `revealRequested`. `max-height` keeps it off the deck (18.9). Not-visible text shows `{known}` in `<time data-player-time>`.
     - Tests: tier order; the 18.11 examples; the confirmation and Cancel; the Hint_Record on the next verdict; the not-covering class; the not-visible text with its Player_Time; no network request (fetch spy).
     - _Requirements: 18.1, 18.4, 18.6, 18.7, 18.8, 18.9, 18.11, 21.4, R10, R14_
-  - [ ] 11.7 Property test P6 (render part) in `src/ui/onboarding/HintPopover.pbt.test.tsx`
-    - For all c, Pin_Sets (with Hidden_Pins) and Effective_Verdicts, the popover with every available tier opened (tier 3 confirmed) gives the same DOM from the Ledger and from `truncated(c)`, and names no later ID. `numRuns` 100.
+  - [x] 11.7 Property test P6 (render part) in `src/ui/onboarding/HintPopover.pbt.test.tsx`
+    - For all c, Pin_Sets (with Hidden_Pins) and Effective_Verdicts, the popover with every available tier opened (tier 3 confirmed) gives the same DOM from the Ledger and from `truncated(c)`, and names no later ID. `numRuns` 400, so each of the six situation arbitraries (weight 2 of 16) averages 50 runs.
     - Vacuity guard: one dedicated weighted arbitrary per Hint_Situation, as in task 3.9, each counted. Run the file three times.
     - _Requirements: 18.10, 20.6_
-  - [ ] 11.8 Skip the guide through the UI in the shared helpers and the solve scenario
+  - [x] 11.8 Skip the guide through the UI in the shared helpers and the solve scenario
     - `openRoom` default `'skip'` now starts from a fresh store and presses "Skip guide". `case-1.solve.scenario.test.tsx` gains the "skip the Guide" step by keyboard after the Cold_Open (27.3). `App.test.tsx` gains the guide-running case: focus on the Foreman_Note primary button (16.2).
     - _Requirements: 16.2, 16.6, 27.3_
-  - [ ] 11.9 Checkpoint: run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run test:scenario`; all pass
+  - [x] 11.9 Checkpoint: run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run test:scenario`; all pass
     - _Requirements: 26.6_
 
 - [ ] 12. Room-wide no-future properties and scenario tests

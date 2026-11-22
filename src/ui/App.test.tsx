@@ -89,6 +89,31 @@ describe('App: cold open to investigation (3.3, 3.4, 5.12)', () => {
     ).toBeNull();
   });
 
+  it('focuses "Got it" when the guide starts, and "Skip guide" when it resumes at a later step (16.2)', async () => {
+    const first = renderApp();
+    await first.user.click(open());
+    await screen.findByRole('slider', { name: 'Scrub time' });
+    expect(
+      screen.getByRole('complementary', { name: copy.foreman.region }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: copy.foreman.gotIt }),
+    ).toHaveFocus();
+    first.unmount();
+
+    const resumed = renderApp({
+      onboarding: memoryOnboarding({ kind: 'step', step: 3 }),
+    });
+    await resumed.user.click(open());
+    await screen.findByRole('slider', { name: 'Scrub time' });
+    expect(
+      screen.getByRole('button', { name: copy.foreman.skip }),
+    ).toHaveFocus();
+    expect(
+      screen.queryByRole('button', { name: copy.foreman.gotIt }),
+    ).toBeNull();
+  });
+
   it('shows the loading status first, then the layer, when dismissed while loading (3.4)', async () => {
     const pending = deferred();
     const { user } = renderApp({

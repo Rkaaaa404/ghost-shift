@@ -1211,3 +1211,118 @@ html[data-effects='reduced'] *::after {
 .gs-deck-play {
   min-width: 6rem;
 }
+
+/*
+ * Guide highlight (investigation-room 16.4, 16.11, D14). A static 3 px dashed
+ * frame in the guide token, drawn over the target. It has no animation and no
+ * transition in any mode, and it takes no pointer events.
+ */
+button[data-guide-active] {
+  position: relative;
+}
+
+[data-guide-active]::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border: 3px dashed var(--gs-guide);
+  pointer-events: none;
+}
+
+.gs-room-view[data-guide-target='room-witness'] .gs-scene-witnesses {
+  outline: 3px dashed var(--gs-guide);
+  outline-offset: 3px;
+}
+
+.gs-guide-tag {
+  display: inline-block;
+  padding: 0 0.35rem;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--gs-text);
+  background: var(--gs-raised);
+  border: 1px dashed var(--gs-guide);
+}
+
+.gs-room-view > .gs-guide-tag {
+  position: absolute;
+  z-index: 3;
+  top: 0.5rem;
+  left: 0.5rem;
+}
+
+.gs-page-guide {
+  margin: 0 0 0.5rem;
+}
+
+/* Foreman note (investigation-room 16.12): a dashed square border, unlike a printout. */
+.gs-foreman {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.75rem;
+  row-gap: 0.1rem;
+  padding: 0.3rem 0.75rem;
+  background: var(--gs-foremanBg);
+  color: var(--gs-foremanInk);
+  border: 2px dashed var(--gs-foremanEdge);
+  border-radius: 0;
+}
+
+.gs-foreman-label {
+  margin: 0;
+  color: var(--gs-foremanEdge);
+  font-size: 0.8rem;
+}
+
+.gs-foreman-step {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.gs-foreman-title {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.gs-foreman-text {
+  flex: 1 1 18rem;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.gs-foreman-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Popovers that the room renders beside the top bar sit under it, at the right (18.9). */
+.gs-room > .gs-popover {
+  top: 48px;
+  left: auto;
+  right: 0.75rem;
+}
+
+.gs-glossary-list {
+  margin: 0 0 0.5rem;
+}
+
+.gs-glossary-list dt {
+  font-weight: 700;
+}
+
+.gs-glossary-list dd {
+  margin: 0 0 0.4rem;
+}
+
+.gs-hint-tiers {
+  margin: 0 0 0.5rem;
+  padding-left: 1.2rem;
+}
+
+.gs-hint-chips {
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}

@@ -409,6 +409,8 @@ export const copy = {
   } as Readonly<Record<Witness, string>>,
 
   foreman: {
+    /** The accessible name of the note's landmark. */
+    region: 'Night foreman',
     label: 'Night foreman · guide, not evidence',
     counter: (n: number): string => `Step ${n} of 7`,
     gotIt: 'Got it',

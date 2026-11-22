@@ -53,14 +53,21 @@ describe('Case 1, solved with the keyboard alone (22.3, 22.4, 27.3)', () => {
     });
     const { user } = renderApp({
       preferences: memoryPreferences(true),
-      // The guide is skipped from the start; task 11.8 presses "Skip guide" instead.
-      onboarding: memoryOnboarding({ kind: 'skipped' }),
+      // A fresh store, so the guide starts; the test skips it by keyboard below (27.3).
+      onboarding: memoryOnboarding(),
       fetch: fetchSpy as unknown as typeof fetch,
     });
 
-    // Cold open, dismissed with Enter. Play/Pause takes focus (5.12).
+    // Cold open, dismissed with Enter. The guide starts and focus is on its "Got it" (16.2).
     await user.keyboard('{Enter}');
     await screen.findByRole('slider', { name: copy.scrub.label });
+    expect(document.activeElement).toHaveAccessibleName(copy.foreman.gotIt);
+    // Skip the guide by keyboard; Play/Pause takes focus (16.6, 5.12).
+    await tabTo(user, copy.foreman.skip);
+    await user.keyboard('{Enter}');
+    expect(
+      screen.queryByRole('complementary', { name: copy.foreman.region }),
+    ).toBeNull();
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: new RegExp(copy.deck.play) }),
     );

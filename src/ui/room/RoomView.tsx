@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useContext,
   useId,
   useLayoutEffect,
   useMemo,
@@ -10,6 +11,8 @@ import { useReducedMotion } from '../a11y/use-reduced-motion';
 import { copy } from '../copy';
 import type { CaseData } from '../data/load-case';
 import type { Ask } from '../narration/use-questions';
+import { GuideContext } from '../onboarding/GuideContext';
+import { GuideTag } from '../onboarding/GuideTag';
 import { DEFAULT_SCENE_LOADER, SceneSlot } from '../panels/SceneSlot';
 import type { SceneLoader } from '../panels/SceneSlot';
 import { deriveSceneViewModel } from '../scene-model';
@@ -45,6 +48,7 @@ export function RoomView({
   onRoomAsk,
 }: RoomViewProps): React.JSX.Element {
   const headingId = useId();
+  const guideTargets = useContext(GuideContext);
   const reducedMotion = useReducedMotion();
   const [sceneStatus, setSceneStatus] = useState<SceneStatus>(() =>
     sceneLoader === undefined ? 'unavailable' : 'trying',
@@ -98,10 +102,19 @@ export function RoomView({
   }, [sceneStatus]);
 
   return (
-    <main aria-labelledby={headingId} className="gs-room-view">
+    <main
+      aria-labelledby={headingId}
+      className="gs-room-view"
+      data-guide-target={
+        sceneStatus === 'trying' && guideTargets.has('room-witness')
+          ? 'room-witness'
+          : undefined
+      }
+    >
       <h2 id={headingId} className="gs-visually-hidden">
         {copy.room.title}
       </h2>
+      <GuideTag target="room-witness" />
       {sceneStatus === 'trying' ? (
         <div ref={slotRef} className="gs-room-slot">
           <SceneSlot

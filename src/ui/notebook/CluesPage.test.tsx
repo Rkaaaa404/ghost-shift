@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { copy } from '../copy';
 import { hiddenPinCount, visiblePins } from '../state/selectors';
 import type { UiState } from '../state/state';
-import { applyActions, caseDataFor, readyState } from '../test-support/arbitraries';
+import {
+  applyActions,
+  caseDataFor,
+  readyState,
+} from '../test-support/arbitraries';
 import { renderWithReducer } from '../test-support/render';
 import { CluesPage } from './CluesPage';
 
@@ -37,11 +41,7 @@ describe('CluesPage (12.1 to 12.5)', () => {
     const headings = screen
       .getAllByRole('heading', { level: 3 })
       .map((h) => h.textContent);
-    expect(headings).toEqual([
-      'Pinned clues',
-      copy.h.alarmLog,
-      copy.h.notes,
-    ]);
+    expect(headings).toEqual(['Pinned clues', copy.h.alarmLog, copy.h.notes]);
   });
 
   it('puts Term_Buttons for PLC and "latched and not acknowledged" beside the alarm log', () => {
@@ -76,9 +76,7 @@ describe('CluesPage (12.1 to 12.5)', () => {
     await user.click(
       within(notes).getByRole('button', { name: 'Pin EV-NOTE-2' }),
     );
-    expect(screen.getByTestId('pins').textContent).toBe(
-      'EV-ALM-1,EV-NOTE-2',
-    );
+    expect(screen.getByTestId('pins').textContent).toBe('EV-ALM-1,EV-NOTE-2');
     const board = panelOf('Pinned clues');
     expect(within(board).getAllByRole('listitem')).toHaveLength(2);
   });

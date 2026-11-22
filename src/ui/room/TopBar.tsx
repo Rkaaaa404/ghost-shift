@@ -3,6 +3,8 @@ import type { Ref } from 'react';
 import { SimulatedLabel } from '../components/SimulatedLabel';
 import { NOTEBOOK_ID } from '../constants';
 import { copy } from '../copy';
+import { useGuideTarget } from '../onboarding/GuideContext';
+import { GuideTag } from '../onboarding/GuideTag';
 import { useDispatch } from '../state/context';
 import type { EndpointState } from '../state/state';
 import { Menu } from './Menu';
@@ -18,6 +20,9 @@ interface TopBarProps {
   replayEnabled: boolean;
   onHint: () => void;
   onGlossary: () => void;
+  /** The popover each button opens is showing (aria-expanded). */
+  hintOpen?: boolean;
+  glossaryOpen?: boolean;
   /** The Menu button, so the room can return focus to it after a replay of the cold open. */
   menuRef?: Ref<HTMLButtonElement>;
 }
@@ -37,9 +42,12 @@ export const TopBar = memo(function TopBar({
   replayEnabled,
   onHint,
   onGlossary,
+  hintOpen = false,
+  glossaryOpen = false,
   menuRef,
 }: TopBarProps): React.JSX.Element {
   const dispatch = useDispatch();
+  const notebookGuide = useGuideTarget('notebook-button');
   const [menuOpen, setMenuOpen] = useState(false);
   return (
     <header className="gs-topbar">
@@ -54,6 +62,7 @@ export const TopBar = memo(function TopBar({
           type="button"
           aria-expanded={notebookOpen}
           aria-controls={NOTEBOOK_ID}
+          {...notebookGuide}
           onClick={() =>
             dispatch({
               type: notebookOpen ? 'notebookClosed' : 'notebookOpened',
@@ -62,10 +71,21 @@ export const TopBar = memo(function TopBar({
         >
           {copy.room.notebook}
         </button>
-        <button type="button" onClick={onHint}>
+        <GuideTag target="notebook-button" />
+        <button
+          type="button"
+          aria-expanded={hintOpen}
+          aria-haspopup="dialog"
+          onClick={onHint}
+        >
           {copy.room.hint}
         </button>
-        <button type="button" onClick={onGlossary}>
+        <button
+          type="button"
+          aria-expanded={glossaryOpen}
+          aria-haspopup="dialog"
+          onClick={onGlossary}
+        >
           {copy.room.glossary}
         </button>
         <div className="gs-menu-anchor">

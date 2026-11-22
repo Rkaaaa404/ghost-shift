@@ -35,7 +35,7 @@ const panel = (name: string): HTMLElement =>
     .closest('section') as HTMLElement;
 
 describe('AccusePage (13.1 to 13.7)', () => {
-  it('shows Incident report, Verdict and Coroner\'s report in order, the last two with the Simulated label', () => {
+  it("shows Incident report, Verdict and Coroner's report in order, the last two with the Simulated label", () => {
     setup(readyState(data, { cursor: 660 }));
     expect(
       screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent),
@@ -47,7 +47,9 @@ describe('AccusePage (13.1 to 13.7)', () => {
     for (const name of [copy.h.verdict, copy.h.coroner]) {
       expect(within(panel(name)).getByText(copy.simulated)).toBeDefined();
     }
-    expect(screen.getAllByRole('button', { name: copy.accuse.button })).toHaveLength(1);
+    expect(
+      screen.getAllByRole('button', { name: copy.accuse.button }),
+    ).toHaveLength(1);
   });
 
   it('asks "What stopped Line 3?" with a Cause_Line under each hypothesis, in the fixed order', () => {
@@ -91,12 +93,14 @@ describe('AccusePage (13.1 to 13.7)', () => {
     ).toBeDefined();
   });
 
-  it('a supported accusation gives the plain sentence, focuses the Verdict heading and shows the coroner\'s report', async () => {
+  it("a supported accusation gives the plain sentence, focuses the Verdict heading and shows the coroner's report", async () => {
     const { user } = setup(pinnedAt(380, SOLVING));
     await user.click(screen.getByRole('radio', { name: copy.hyp['H3-jam'] }));
     await user.click(screen.getByRole('button', { name: copy.accuse.button }));
     const verdict = panel(copy.h.verdict);
-    expect(within(verdict).getByText(copy.verdictPlain.supported)).toBeDefined();
+    expect(
+      within(verdict).getByText(copy.verdictPlain.supported),
+    ).toBeDefined();
     expect(within(verdict).getByText('Hints used: none')).toBeDefined();
     expect(document.activeElement).toBe(
       screen.getByRole('heading', { name: copy.h.verdict }),
@@ -107,7 +111,7 @@ describe('AccusePage (13.1 to 13.7)', () => {
     ).toBeDefined();
   });
 
-  it('a wrong accusation lists its contradicting IDs and shows no coroner\'s report', async () => {
+  it("a wrong accusation lists its contradicting IDs and shows no coroner's report", async () => {
     const { user } = setup(readyState(data, { cursor: 660 }));
     await user.click(
       screen.getByRole('radio', { name: copy.hyp['H1-motor-thermal'] }),
@@ -137,7 +141,7 @@ describe('AccusePage (13.1 to 13.7)', () => {
     ).toBeDefined();
   });
 
-  it('shows the coroner\'s report after Reveal following a wrong accusation', async () => {
+  it("shows the coroner's report after Reveal following a wrong accusation", async () => {
     const { user } = setup(readyState(data, { cursor: 660 }));
     await user.click(
       screen.getByRole('radio', { name: copy.hyp['H1-motor-thermal'] }),

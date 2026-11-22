@@ -3,6 +3,7 @@ import type { KeyboardEvent } from 'react';
 import { WITNESS_NAMES } from '../../engine';
 import type { Witness } from '../../sim';
 import { copy } from '../copy';
+import { useGuideTarget } from '../onboarding/GuideContext';
 import type { SceneViewModel } from '../scene-model';
 import {
   BACKDROP_HEIGHT,
@@ -256,6 +257,7 @@ export function Backdrop({
   showHotspots = true,
 }: BackdropProps): React.JSX.Element {
   const [roving, setRoving] = useState<Witness | null>(null);
+  const groupGuide = useGuideTarget('room-witness');
   const first = HOTSPOTS[0]?.witness;
   const stop = roving ?? model.selectedWitness ?? first;
 
@@ -296,6 +298,7 @@ export function Backdrop({
             role="group"
             aria-label={copy.room.witnessGroup}
             className="gs-hotspots"
+            {...groupGuide}
             onKeyDown={onKeyDown}
           >
             {HOTSPOTS.map((h) => {

@@ -14,3 +14,33 @@ export function fakeTicker(): Ticker {
     },
   };
 }
+
+/** A ticker a test steps by hand: one `advance(ms)` runs the one pending frame at the new time. */
+export interface ManualTicker {
+  ticker: Ticker;
+  /** Moves the clock forward and runs the pending frame, if any. Wrap it in `act`. */
+  advance(ms: number): void;
+}
+
+export function manualTicker(): ManualTicker {
+  let time = 0;
+  let pending: (() => void) | null = null;
+  return {
+    ticker: {
+      now: () => time,
+      request: (cb) => {
+        pending = cb;
+        return 1;
+      },
+      cancel: () => {
+        pending = null;
+      },
+    },
+    advance(ms) {
+      time += ms;
+      const frame = pending;
+      pending = null;
+      frame?.();
+    },
+  };
+}

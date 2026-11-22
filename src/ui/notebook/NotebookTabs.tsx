@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import type { KeyboardEvent, Ref } from 'react';
 import { copy } from '../copy';
+import { useGuideTarget } from '../onboarding/GuideContext';
 import { useDispatch } from '../state/context';
 import type { NotebookPage } from '../state/state';
 
@@ -37,6 +38,14 @@ export function NotebookTabs({
 }): React.JSX.Element {
   const dispatch = useDispatch();
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  const witnessesGuide = useGuideTarget('witnesses-tab');
+  const accuseGuide = useGuideTarget('accuse-tab');
+  const tabGuide: Readonly<
+    Partial<Record<NotebookPage, { 'data-guide-active'?: '' }>>
+  > = {
+    witnesses: witnessesGuide,
+    accuse: accuseGuide,
+  };
   const labels: Readonly<Record<NotebookPage, string>> = {
     machines: copy.notebook.machines,
     witnesses: copy.notebook.witnessesTab(witnessName),
@@ -101,6 +110,7 @@ export function NotebookTabs({
             className={selected ? 'gs-tab gs-tab-selected' : 'gs-tab'}
             onClick={() => dispatch({ type: 'pageSelected', page: p })}
             onKeyDown={(e) => onKeyDown(e, i)}
+            {...tabGuide[p]}
           >
             {labels[p]}
           </button>

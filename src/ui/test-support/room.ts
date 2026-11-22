@@ -1,7 +1,7 @@
 import { act, screen, within } from '@testing-library/react';
 import { expect } from 'vitest';
 import { copy } from '../copy';
-import type { NotebookPage } from '../state/state';
+import type { GuideProgress, NotebookPage } from '../state/state';
 import { createFakeFetch } from './fake-fetch';
 import type { FakeFetch } from './fake-fetch';
 import { memoryOnboarding, memoryPreferences, renderApp } from './render';
@@ -19,14 +19,18 @@ const TAB_NAMES: Readonly<Record<NotebookPage, string | RegExp>> = {
 
 /**
  * Renders the app with Séance offline on (by default), dismisses the Cold_Open
- * and waits for the Room_Screen. `guide: 'skip'` (the default) starts with
- * Guide_Progress `skipped`, so no foreman note is running; `'run'` starts a
- * fresh guide. The Notebook is closed, as in a real first visit.
+ * and waits for the Room_Screen. Both modes start from a fresh Guide_Progress
+ * store, so the guide starts at step 1. `guide: 'skip'` (the default) then
+ * presses "Skip guide" in the room, so no foreman note is running and focus is
+ * on Play/Pause; `'run'` leaves the guide running. The Notebook is closed, as
+ * in a real first visit.
  */
 export async function openRoom(
   options: {
     offline?: boolean;
     guide?: 'skip' | 'run';
+    /** Starts from this stored Guide_Progress and skips nothing. */
+    progress?: GuideProgress;
     fetch?: FakeFetch;
     sceneLoader?: () => Promise<unknown>;
     audio?: RenderAppOptions['audio'];
@@ -36,10 +40,7 @@ export async function openRoom(
 ) {
   const utils = renderApp({
     preferences: memoryPreferences(options.offline ?? true),
-    onboarding:
-      (options.guide ?? 'skip') === 'skip'
-        ? memoryOnboarding({ kind: 'skipped' })
-        : memoryOnboarding(),
+    onboarding: memoryOnboarding(options.progress),
     fetch: options.fetch ?? createFakeFetch({ kind: 'throw' }),
     ...(options.sceneLoader === undefined
       ? {}
@@ -52,6 +53,11 @@ export async function openRoom(
   });
   await utils.user.keyboard('{Enter}');
   await screen.findByRole('slider', { name: copy.scrub.label });
+  if (options.progress === undefined && (options.guide ?? 'skip') === 'skip') {
+    await utils.user.click(
+      screen.getByRole('button', { name: copy.foreman.skip }),
+    );
+  }
   return utils;
 }
 

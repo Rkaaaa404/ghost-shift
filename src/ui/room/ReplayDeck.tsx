@@ -7,6 +7,8 @@ import { PlayerTimeText } from '../components/PlayerTime';
 import { PLAYBACK_SPEEDS, WINDOW_END_T } from '../constants';
 import { copy } from '../copy';
 import type { LedgerIndex } from '../data/ledger-index';
+import { useGuideTarget } from '../onboarding/GuideContext';
+import { GuideTag } from '../onboarding/GuideTag';
 import { Scrubber } from '../panels/Scrubber';
 import { useDispatch } from '../state/context';
 import type { PlaybackState } from '../state/state';
@@ -27,11 +29,16 @@ interface ReplayDeckProps {
   playRef?: Ref<HTMLButtonElement>;
 }
 
-const SPEED_OPTIONS = PLAYBACK_SPEEDS.map((speed, i) => ({
-  value: String(speed),
-  label: copy.deck.speeds[i] ?? `${speed}x`,
-  data: { 'data-gs-speed': String(speed) } as const,
-}));
+function speedOptions(guided16: boolean) {
+  return PLAYBACK_SPEEDS.map((speed, i) => ({
+    value: String(speed),
+    label: copy.deck.speeds[i] ?? `${speed}x`,
+    data: {
+      'data-gs-speed': String(speed),
+      ...(guided16 && speed === 16 ? { 'data-guide-active': '' } : {}),
+    } as Readonly<Record<`data-${string}`, string>>,
+  }));
+}
 
 /**
  * The tape-deck controls (Requirement 5): transport, speed, Known_End jump,
@@ -50,6 +57,11 @@ export const ReplayDeck = memo(function ReplayDeck({
   const dispatch = useDispatch();
   const headingId = useId();
   usePlayback({ playback, cursor, dispatch, ticker });
+  const rewindGuide = useGuideTarget('rewind');
+  const playGuide = useGuideTarget('play');
+  const speedGuide = useGuideTarget('speed-16');
+  const backGuide = useGuideTarget('step-back');
+  const trackGuide = useGuideTarget('track');
 
   const atEnd = cursor >= WINDOW_END_T;
   const playing = playback.status === 'playing';
@@ -85,6 +97,7 @@ export const ReplayDeck = memo(function ReplayDeck({
         <button
           type="button"
           aria-label={copy.deck.rewindName}
+          {...rewindGuide}
           onClick={() => dispatch({ type: 'cursorSet', t: 0 })}
         >
           <span aria-hidden="true">⏮</span> {copy.deck.rewind}
@@ -92,19 +105,23 @@ export const ReplayDeck = memo(function ReplayDeck({
         <button
           type="button"
           aria-label={copy.deck.backName}
+          {...backGuide}
           onClick={() => dispatch({ type: 'cursorStepped', delta: -1 })}
         >
           <span aria-hidden="true">◀</span> {copy.deck.back}
         </button>
+        <GuideTag target="step-back" />
         <button
           ref={playRef}
           type="button"
           className="gs-deck-play"
           disabled={atEnd}
+          {...playGuide}
           onClick={toggle}
         >
           <span aria-hidden="true">{playGlyph}</span> {playText}
         </button>
+        <GuideTag target="play" />
         <button
           type="button"
           aria-label={copy.deck.forwardName}
@@ -132,7 +149,7 @@ export const ReplayDeck = memo(function ReplayDeck({
         </button>
         <RadioGroup
           label={copy.deck.speed}
-          options={SPEED_OPTIONS}
+          options={speedOptions('data-guide-active' in speedGuide)}
           value={String(playback.speed)}
           onChange={(v) => {
             const speed = PLAYBACK_SPEEDS.find((s) => String(s) === v);
@@ -151,7 +168,7 @@ export const ReplayDeck = memo(function ReplayDeck({
           <p className="gs-deck-window gs-muted gs-mono">{copy.deck.window}</p>
         </div>
       </div>
-      <div className="gs-deck-track">
+      <div className="gs-deck-track" {...trackGuide}>
         <Scrubber
           chrome="track"
           cursor={cursor}

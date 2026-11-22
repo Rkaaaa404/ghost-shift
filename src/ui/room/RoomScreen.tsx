@@ -15,13 +15,19 @@ import { copy } from '../copy';
 import type { CaseData } from '../data/load-case';
 import type { Ask } from '../narration/use-questions';
 import { Notebook } from '../notebook/Notebook';
+import { ForemanNote } from '../onboarding/ForemanNote';
+import { GlossaryPanel } from '../onboarding/GlossaryPanel';
+import { GuideContext } from '../onboarding/GuideContext';
+import { HintPopover } from '../onboarding/HintPopover';
+import { currentNote, highlightTargets } from '../onboarding/guide';
+import type { GuideTarget } from '../onboarding/guide';
 import { EvidenceDetail } from '../panels/EvidenceDetail';
 import { DEFAULT_SCENE_LOADER } from '../panels/SceneSlot';
 import type { SceneLoader } from '../panels/SceneSlot';
 import { PinStateContext } from '../state/context';
 import type { PinState } from '../state/context';
 import { knownEnd, visiblePins } from '../state/selectors';
-import type { UiState } from '../state/state';
+import type { GuideState, UiState } from '../state/state';
 import { objectiveInput, objectiveText } from './objective';
 import { ReplayDeck } from './ReplayDeck';
 import { RoomView } from './RoomView';
@@ -39,9 +45,6 @@ interface RoomScreenProps {
   /** Where focus goes when the screen mounts: Play/Pause, or the Menu button after a replay of the cold open (5.12). */
   initialFocus?: 'play' | 'menu';
 }
-
-// The Hint and Glossary popovers come with the onboarding UI (tasks 11.5, 11.6).
-const NOOP = (): void => undefined;
 
 /**
  * The Room_Screen (Requirement 1): the only investigation screen. A grid of
@@ -75,6 +78,62 @@ export function RoomScreen({
     }
     // Only at mount.
   }, []);
+
+  // Focus follows the guide (16.2, 16.6, 16.10). Starting or resuming it focuses
+  // "Got it" (step 1) or "Skip guide"; skipping or closing it focuses Play/Pause;
+  // a step that completes moves nothing, except that step 1's own button goes away.
+  const gotIt = useRef<HTMLButtonElement>(null);
+  const skip = useRef<HTMLButtonElement>(null);
+  const guide = state.guide;
+  const previousGuide = useRef<GuideState | null>(null);
+  useEffect(() => {
+    const before = previousGuide.current;
+    previousGuide.current = guide;
+    const focusPlay = (): void => {
+      if (play.current !== null && !play.current.disabled) play.current.focus();
+      else slider.current?.focus();
+    };
+    if (guide.status === 'running') {
+      const starts =
+        before === null ||
+        before.status !== 'running' ||
+        (guide.step === 1 && guide !== before);
+      if (starts) {
+        (guide.step === 1 ? gotIt : skip).current?.focus();
+      } else if (
+        before.step === 1 &&
+        guide.step === 2 &&
+        document.activeElement === document.body
+      ) {
+        focusPlay();
+      }
+    } else if (
+      guide.status === 'off' &&
+      before !== null &&
+      before.status !== 'off'
+    ) {
+      focusPlay();
+    }
+  }, [guide]);
+
+  // The guide's highlight targets; a first-pin target the open Page cannot show moves to the Notebook button (16.4).
+  const [pinMissing, setPinMissing] = useState(false);
+  const guideTargets = useMemo<ReadonlySet<GuideTarget>>(() => {
+    const targets = highlightTargets(guide, state.notebook);
+    return targets.has('first-pin') && pinMissing
+      ? new Set<GuideTarget>(['notebook-button'])
+      : targets;
+  }, [guide, state.notebook.open, pinMissing]);
+  const note =
+    guide.status === 'off' ? null : currentNote(guide, state, data.index);
+
+  const [hintOpen, setHintOpen] = useState(false);
+  const [glossaryOpen, setGlossaryOpen] = useState(false);
+  const toggleHint = useCallback(() => setHintOpen((open) => !open), []);
+  const toggleGlossary = useCallback(
+    () => setGlossaryOpen((open) => !open),
+    [],
+  );
 
   // A one-second step onto an alarm plays its cue (Should 23.1, 24.7).
   const { cue } = useContext(ShellContext);
@@ -120,7 +179,10 @@ export function RoomScreen({
   const [roomOpened, setRoomOpened] = useState(false);
   const notebookOpen = state.notebook.open;
   useEffect(() => {
-    if (!notebookOpen) setRoomOpened(false);
+    if (!notebookOpen) {
+      setRoomOpened(false);
+      setPinMissing(false);
+    }
   }, [notebookOpen]);
   const onRoomAsk = useCallback(() => setRoomOpened(true), []);
 
@@ -146,61 +208,85 @@ export function RoomScreen({
 
   return (
     <PinStateContext.Provider value={pinState}>
-      <div
-        ref={root}
-        className="gs-room"
-        data-notebook={notebookOpen ? 'open' : 'closed'}
-      >
-        <TopBar
-          objective={objective}
-          seanceOffline={state.seanceOffline}
-          endpoint={state.endpoint}
-          notebookOpen={notebookOpen}
-          replayEnabled={state.cursor >= REPLAY_MIN_CURSOR}
-          onHint={NOOP}
-          onGlossary={NOOP}
-          menuRef={menu}
-        />
-        <PanelBoundary heading={copy.room.title}>
-          <RoomView
-            state={state}
-            data={data}
-            ask={ask}
-            sceneLoader={sceneLoader}
-            onRoomAsk={onRoomAsk}
+      <GuideContext.Provider value={guideTargets}>
+        <div
+          ref={root}
+          className="gs-room"
+          data-notebook={notebookOpen ? 'open' : 'closed'}
+        >
+          <TopBar
+            objective={objective}
+            seanceOffline={state.seanceOffline}
+            endpoint={state.endpoint}
+            notebookOpen={notebookOpen}
+            replayEnabled={state.cursor >= REPLAY_MIN_CURSOR}
+            onHint={toggleHint}
+            onGlossary={toggleGlossary}
+            hintOpen={hintOpen}
+            glossaryOpen={glossaryOpen}
+            menuRef={menu}
           />
-        </PanelBoundary>
-        {/* Not rendered while closed, so a Cursor change touches nothing of it (25.3). */}
-        {notebookOpen ? (
-          <Notebook
-            state={state}
-            data={data}
-            ask={ask}
-            onAskMachine={onAskMachine}
-            moveFocus={!roomOpened}
-          />
-        ) : null}
-        <div ref={deckSlot} className="gs-deck-slot">
-          <PanelBoundary heading={copy.deck.heading}>
-            <ReplayDeck
-              cursor={state.cursor}
-              knownEnd={knownEnd(state)}
-              playback={state.playback}
-              index={data.index}
-              ticker={ticker}
-              sliderRef={slider}
-              playRef={play}
+          {hintOpen ? (
+            <HintPopover
+              state={state}
+              data={data}
+              onClose={() => setHintOpen(false)}
+            />
+          ) : null}
+          {glossaryOpen ? (
+            <GlossaryPanel onClose={() => setGlossaryOpen(false)} />
+          ) : null}
+          <PanelBoundary heading={copy.room.title}>
+            <RoomView
+              state={state}
+              data={data}
+              ask={ask}
+              sceneLoader={sceneLoader}
+              onRoomAsk={onRoomAsk}
             />
           </PanelBoundary>
+          {guide.status === 'off' || note === null ? null : (
+            <ForemanNote
+              guide={guide}
+              title={note.title}
+              text={note.text}
+              primaryRef={gotIt}
+              skipRef={skip}
+            />
+          )}
+          {/* Not rendered while closed, so a Cursor change touches nothing of it (25.3). */}
+          {notebookOpen ? (
+            <Notebook
+              state={state}
+              data={data}
+              ask={ask}
+              onAskMachine={onAskMachine}
+              moveFocus={!roomOpened}
+              onFirstPinMissing={setPinMissing}
+            />
+          ) : null}
+          <div ref={deckSlot} className="gs-deck-slot">
+            <PanelBoundary heading={copy.deck.heading}>
+              <ReplayDeck
+                cursor={state.cursor}
+                knownEnd={knownEnd(state)}
+                playback={state.playback}
+                index={data.index}
+                ticker={ticker}
+                sliderRef={slider}
+                playRef={play}
+              />
+            </PanelBoundary>
+          </div>
+          {state.detail === null ? null : (
+            <EvidenceDetail id={state.detail.id} cursor={state.cursor} />
+          )}
+          <LiveRegions
+            polite={state.announce.polite}
+            verdict={state.announce.verdict}
+          />
         </div>
-        {state.detail === null ? null : (
-          <EvidenceDetail id={state.detail.id} cursor={state.cursor} />
-        )}
-        <LiveRegions
-          polite={state.announce.polite}
-          verdict={state.announce.verdict}
-        />
-      </div>
+      </GuideContext.Provider>
     </PinStateContext.Provider>
   );
 }
