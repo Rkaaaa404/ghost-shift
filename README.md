@@ -125,6 +125,8 @@ docs/          physics notes and the Kiro session log
 
 All 3D geometry is built from code primitives, and the sound is synthesized with Web Audio. The project uses no third-party art, audio or fonts; text uses system fonts. Libraries: React, Vite, three.js, @react-three/fiber, @google/genai, Vitest and fast-check, under their own licenses.
 
+Development-only agent skills in `.kiro/skills/` come from [ponytail](https://github.com/DietrichGebert/ponytail), [mattpocock/skills](https://github.com/mattpocock/skills) and [pstack](https://github.com/backnotprop/pstack), all MIT, each with its license file. They are not part of the game. See [`.kiro/steering/skills.md`](.kiro/steering/skills.md).
+
 ## License
 
 [MIT](LICENSE)
