@@ -53,6 +53,10 @@ export default defineConfig(({ mode }) => ({
   plugins: [react(), devNarrateRoute(mode)],
   worker: { format: 'es' },
   test: {
+    // Full-app jsdom renders and the scene picking raster take 2-3 s alone and
+    // can pass 5 s when the whole suite runs in parallel. This raises the
+    // per-test time limit only; no assertion changes.
+    testTimeout: 20_000,
     projects: [
       {
         extends: true,
