@@ -315,7 +315,7 @@ A task is done when its own tests pass and `npm run typecheck` and `npm run lint
     - _Requirements: 12.4_
 
 - [ ] 11. Final verification
-  - [ ] 11.1 Run the full gate
+  - [x] 11.1 Run the full gate
     - `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario`, and `npm run build` (including `check-bundle`) all pass. Confirm `public/assets/scene/` is absent or empty (S7), so no `CREDITS.md` is needed (3.5); if any file was added there, `CREDITS.md` lists each file with pack, author, URL and CC0. Repeat the chunk check of task 9.5 on this build. Delete `dist/`.
     - _Requirements: 3.5, 12.2, 12.4, 12.7_
   - [ ] 11.2 Manual visual check (steps for the user to run and report)
@@ -332,7 +332,7 @@ A task is done when its own tests pass and `npm run typecheck` and `npm run lint
     11. Restart Chrome with `--disable-webgl` (or turn off "Use graphics acceleration when available"): no scene appears, and the case is solvable from the 2D panels.
     12. Give the results to whoever holds `docs/kiro-log.md` to record with date, browser and GPU.
     - _Requirements: 1.3, 3.1, 3.3, 3.4, 5.5, 7.2, 7.4, 7.7, 8.1, 8.2, 9.1, 9.3, 9.4, 10.1, 10.2, 10.5, 11.1, 11.2, 11.5, 11.6, 14.1, 14.2, 14.3_
-  - [ ] 11.3 Review coverage and close the spec
+  - [x] 11.3 Review coverage and close the spec
     - Confirm each requirement and property in the tables below has a passing test or a recorded manual result, check the 2.7 correspondence table in `design.md` against `mapping.ts` (every evidence-bearing field maps to one Model field), report any open item (for example a missing `data-gs-witness` or a check-bundle finding) to the user, and mark the spec complete.
     - _Requirements: 2.6, 2.7, 14.3_
 
