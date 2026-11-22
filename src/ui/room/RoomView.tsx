@@ -6,7 +6,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { Witness } from '../../sim';
 import { useReducedMotion } from '../a11y/use-reduced-motion';
 import { copy } from '../copy';
 import type { CaseData } from '../data/load-case';
@@ -14,10 +13,9 @@ import type { Ask } from '../narration/use-questions';
 import { DEFAULT_SCENE_LOADER, SceneSlot } from '../panels/SceneSlot';
 import type { SceneLoader } from '../panels/SceneSlot';
 import { deriveSceneViewModel } from '../scene-model';
-import { useDispatch } from '../state/context';
 import type { UiState } from '../state/state';
 import { Backdrop } from './Backdrop';
-import { roomAskDecision } from './room-ask';
+import { useRoomAsk } from './use-room-ask';
 
 interface RoomViewProps {
   state: UiState;
@@ -25,6 +23,8 @@ interface RoomViewProps {
   ask: Ask;
   /** Test-only scene loader; production code leaves it unset. */
   sceneLoader?: SceneLoader;
+  /** Called first on every room ask, so the room can note that the ask, not the player, opens the Notebook (D17). */
+  onRoomAsk?: () => void;
 }
 
 type SceneStatus = 'trying' | 'unavailable';
@@ -42,8 +42,8 @@ export function RoomView({
   data,
   ask,
   sceneLoader = DEFAULT_SCENE_LOADER,
+  onRoomAsk,
 }: RoomViewProps): React.JSX.Element {
-  const dispatch = useDispatch();
   const headingId = useId();
   const reducedMotion = useReducedMotion();
   const [sceneStatus, setSceneStatus] = useState<SceneStatus>(() =>
@@ -52,16 +52,6 @@ export function RoomView({
   const slotRef = useRef<HTMLDivElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
   const restoreFocus = useRef(false);
-
-  // The newest state, so the stable handlers below decide on current data.
-  const stateRef = useRef(state);
-  useLayoutEffect(() => {
-    stateRef.current = state;
-  });
-  const askRef = useRef(ask);
-  useLayoutEffect(() => {
-    askRef.current = ask;
-  });
 
   // The model is derived only while a scene could attach (16.7).
   const sceneModel = useMemo(
@@ -88,14 +78,7 @@ export function RoomView({
   );
 
   // Same handler for the scene's Witness_List and the Hotspots (2.2, D24). It moves no focus.
-  const onSelectWitness = useCallback(
-    (witness: Witness) => {
-      const reuse = roomAskDecision(stateRef.current, witness);
-      dispatch({ type: 'roomWitnessActivated', witness, reuse });
-      if (reuse === 'send') askRef.current({ intent: 'observe' }, witness);
-    },
-    [dispatch],
-  );
+  const onSelectWitness = useRoomAsk(state, ask, onRoomAsk);
 
   const onUnavailable = useCallback(() => {
     // Synchronous, before the scene moves focus (D9).

@@ -275,7 +275,7 @@ function applyAction(state: UiState, action: Action): UiState {
         next = withPolite(
           next,
           copy.conversation.shownAgain(WITNESS_NAMES[action.witness]),
-          { cursor: state.cursor },
+          { cursor: state.cursor, kind: 'shownAgain' },
         );
       }
       return next;

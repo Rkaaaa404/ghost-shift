@@ -119,6 +119,7 @@ export const copy = {
       signal: 'Signal',
       raw: 'Raw',
       value: 'Value',
+      pin: 'Pin',
     },
   },
 

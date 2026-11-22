@@ -127,13 +127,17 @@ function Conversation({
   const exchanges = shownConversation(state, witness);
   const items = useRef(new Map<number, HTMLLIElement>());
 
+  // Each room ask that shows the exchange again scrolls to it again, even when the player has scrolled away since:
+  // the announcement of that ask has a new `seq` each time, while `revealSeq` stays the same.
+  const polite = state.announce.polite;
+  const askSeq = polite?.kind === 'shownAgain' ? polite.seq : null;
   useEffect(() => {
     if (revealSeq === null) return;
     const el = items.current.get(revealSeq);
     if (el !== undefined && typeof el.scrollIntoView === 'function') {
       el.scrollIntoView({ block: 'nearest' });
     }
-  }, [revealSeq]);
+  }, [revealSeq, askSeq]);
 
   if (exchanges.length === 0 && !waiting) {
     return <p className="gs-muted">{copy.conversation.empty}</p>;

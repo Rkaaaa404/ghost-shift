@@ -1,4 +1,5 @@
 import { memo, useState } from 'react';
+import type { Ref } from 'react';
 import { SimulatedLabel } from '../components/SimulatedLabel';
 import { NOTEBOOK_ID } from '../constants';
 import { copy } from '../copy';
@@ -17,6 +18,8 @@ interface TopBarProps {
   replayEnabled: boolean;
   onHint: () => void;
   onGlossary: () => void;
+  /** The Menu button, so the room can return focus to it after a replay of the cold open. */
+  menuRef?: Ref<HTMLButtonElement>;
 }
 
 /**
@@ -34,6 +37,7 @@ export const TopBar = memo(function TopBar({
   replayEnabled,
   onHint,
   onGlossary,
+  menuRef,
 }: TopBarProps): React.JSX.Element {
   const dispatch = useDispatch();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -66,6 +70,7 @@ export const TopBar = memo(function TopBar({
         </button>
         <div className="gs-menu-anchor">
           <button
+            ref={menuRef}
             type="button"
             aria-expanded={menuOpen}
             aria-haspopup="dialog"

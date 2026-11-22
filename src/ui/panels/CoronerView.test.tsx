@@ -2,14 +2,8 @@ import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { copy } from '../copy';
 import { caseDataFor } from '../test-support/arbitraries';
-import {
-  accuse,
-  openLayer,
-  pin,
-  scrubTo,
-  section,
-} from '../test-support/layer';
-import type { LayerUser } from '../test-support/layer';
+import { accuse, openRoom, pin, scrubTo, section } from '../test-support/room';
+import type { RoomUser } from '../test-support/room';
 
 const data = caseDataFor();
 const coroner = (): HTMLElement => section(copy.h.coroner);
@@ -20,7 +14,14 @@ function bodyText(s: HTMLElement): string {
   return (s.textContent ?? '').replace(head, '');
 }
 
-async function solveAt380(user: LayerUser): Promise<void> {
+/** The step headings of the report. The panel's own heading is an h3 too since it sits on a Notebook page (D23). */
+function stepHeadings(c: HTMLElement): HTMLElement[] {
+  return within(c)
+    .getAllByRole('heading', { level: 3 })
+    .filter((h) => /^Step \d/.test(h.textContent ?? ''));
+}
+
+async function solveAt380(user: RoomUser): Promise<void> {
   await scrubTo(user, 370);
   await pin(user, 'EV-SPD-015610');
   await scrubTo(user, 371);
@@ -32,11 +33,11 @@ async function solveAt380(user: LayerUser): Promise<void> {
 
 describe('CoronerView (15.1 to 15.8)', () => {
   it('H3 at 01:56:20 with three pins is SUPPORTED with a report citing only t <= 380 (15.8)', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
     await solveAt380(user);
     expect(within(verdict()).getByText(/SUPPORTED/)).toBeDefined();
     const c = coroner();
-    const steps = within(c).getAllByRole('heading', { level: 3 });
+    const steps = stepHeadings(c);
     expect(steps.length).toBeGreaterThan(0);
     expect(steps[0]?.textContent).toMatch(/^Step 1 /);
     expect(
@@ -72,7 +73,7 @@ describe('CoronerView (15.1 to 15.8)', () => {
   });
 
   it('Reveal after a contradicted verdict shows the report "For reference" and moves focus to its heading', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
     await accuse(user, 'Motor overheated');
     expect(bodyText(coroner())).toBe('');
     await user.click(
@@ -83,9 +84,7 @@ describe('CoronerView (15.1 to 15.8)', () => {
     );
     const c = coroner();
     expect(within(c).getByText(copy.coroner.reference)).toBeDefined();
-    expect(
-      within(c).getAllByRole('heading', { level: 3 }).length,
-    ).toBeGreaterThan(0);
+    expect(stepHeadings(c).length).toBeGreaterThan(0);
     expect(within(c).queryByText(copy.coroner.yourPin)).toBeNull();
     expect(document.activeElement).toBe(
       screen.getByRole('heading', { name: copy.h.coroner }),
@@ -93,7 +92,7 @@ describe('CoronerView (15.1 to 15.8)', () => {
   });
 
   it('a new non-supported accusation removes the revealed report', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
     await accuse(user, 'Motor overheated');
     await user.click(
       within(verdict()).getByRole('button', { name: copy.reveal }),
@@ -109,7 +108,7 @@ describe('CoronerView (15.1 to 15.8)', () => {
   });
 
   it('hides the report after scrubbing earlier and shows it after scrubbing back', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
     await solveAt380(user);
     await scrubTo(user, 370);
     const c = coroner();
@@ -124,7 +123,7 @@ describe('CoronerView (15.1 to 15.8)', () => {
   });
 
   it('shows "Simulated incident" in the Verdict_Panel and the Coroner_View', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
     await solveAt380(user);
     expect(within(verdict()).getByText(copy.simulated)).toBeDefined();
     expect(within(coroner()).getByText(copy.simulated)).toBeDefined();

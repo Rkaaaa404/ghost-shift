@@ -22,7 +22,8 @@ import type { ShellSettings } from './components/ShellControls';
 import { INITIAL_CURSOR } from './constants';
 import { ColdOpenScene } from './panels/SceneSlot';
 import { ColdOpen } from './screens/ColdOpen';
-import { InvestigationLayer } from './screens/InvestigationLayer';
+import { RoomScreen } from './room/RoomScreen';
+import { browserTicker } from './room/ticker';
 import { CaseDataContext, DispatchContext } from './state/context';
 import { useQuestions } from './narration/use-questions';
 import { reducer } from './state/reducer';
@@ -49,6 +50,7 @@ export function App({ deps }: { deps: AppDeps }): React.JSX.Element {
   );
   const [attempt, setAttempt] = useState(0);
   const ask = useQuestions(state, dispatch, deps.fetch);
+  const ticker = useMemo(() => deps.ticker ?? browserTicker(), [deps]);
   const stored = useRef(state.seanceOffline);
 
   // Shell settings (Should 23). They are not part of the case state.
@@ -60,7 +62,7 @@ export function App({ deps }: { deps: AppDeps }): React.JSX.Element {
   const storedEffects = useRef(reduceEffects);
   const storedProgress = useRef(state.guideProgress);
   const [replaying, setReplaying] = useState(false);
-  /** True once a replay of the cold open has ended, so the layer returns focus to its button. */
+  /** True once a replay of the cold open has ended, so the room returns focus to the Menu button. */
   const [returnedFromReplay, setReturnedFromReplay] = useState(false);
 
   // Every toggle is stored at once (12.3); the initial value is not written back.
@@ -183,12 +185,13 @@ export function App({ deps }: { deps: AppDeps }): React.JSX.Element {
           load.status === 'ready' &&
           !replaying ? (
             <CaseDataContext.Provider value={load.data}>
-              <InvestigationLayer
+              <RoomScreen
                 state={state}
                 data={load.data}
                 ask={ask}
+                ticker={ticker}
                 sceneLoader={deps.sceneLoader}
-                initialFocus={returnedFromReplay ? 'replay' : 'scrubber'}
+                initialFocus={returnedFromReplay ? 'menu' : 'play'}
               />
             </CaseDataContext.Provider>
           ) : null}

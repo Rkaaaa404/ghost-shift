@@ -1,0 +1,138 @@
+import { act, screen, within } from '@testing-library/react';
+import { expect } from 'vitest';
+import { copy } from '../copy';
+import type { NotebookPage } from '../state/state';
+import { createFakeFetch } from './fake-fetch';
+import type { FakeFetch } from './fake-fetch';
+import { memoryOnboarding, memoryPreferences, renderApp } from './render';
+import type { RenderAppOptions } from './render';
+
+export type RoomUser = ReturnType<typeof renderApp>['user'];
+
+/** The Page tab names, in the Notebook's own words. */
+const TAB_NAMES: Readonly<Record<NotebookPage, string | RegExp>> = {
+  machines: copy.notebook.machines,
+  witnesses: /^Witnesses:/,
+  clues: /^Clues \(/,
+  accuse: copy.notebook.accuse,
+};
+
+/**
+ * Renders the app with Séance offline on (by default), dismisses the Cold_Open
+ * and waits for the Room_Screen. `guide: 'skip'` (the default) starts with
+ * Guide_Progress `skipped`, so no foreman note is running; `'run'` starts a
+ * fresh guide. The Notebook is closed, as in a real first visit.
+ */
+export async function openRoom(
+  options: {
+    offline?: boolean;
+    guide?: 'skip' | 'run';
+    fetch?: FakeFetch;
+    sceneLoader?: () => Promise<unknown>;
+    audio?: RenderAppOptions['audio'];
+    reduceEffects?: RenderAppOptions['reduceEffects'];
+    ticker?: RenderAppOptions['ticker'];
+  } = {},
+) {
+  const utils = renderApp({
+    preferences: memoryPreferences(options.offline ?? true),
+    onboarding:
+      (options.guide ?? 'skip') === 'skip'
+        ? memoryOnboarding({ kind: 'skipped' })
+        : memoryOnboarding(),
+    fetch: options.fetch ?? createFakeFetch({ kind: 'throw' }),
+    ...(options.sceneLoader === undefined
+      ? {}
+      : { sceneLoader: options.sceneLoader }),
+    ...(options.audio === undefined ? {} : { audio: options.audio }),
+    ...(options.reduceEffects === undefined
+      ? {}
+      : { reduceEffects: options.reduceEffects }),
+    ...(options.ticker === undefined ? {} : { ticker: options.ticker }),
+  });
+  await utils.user.keyboard('{Enter}');
+  await screen.findByRole('slider', { name: copy.scrub.label });
+  return utils;
+}
+
+/** Opens the Notebook if it is closed, then the named Page. */
+export async function openPage(
+  user: RoomUser,
+  page: NotebookPage,
+): Promise<void> {
+  if (screen.queryByRole('tablist', { name: copy.room.notebook }) === null) {
+    await user.click(
+      screen.getByRole('button', { name: copy.room.notebook, expanded: false }),
+    );
+  }
+  const tab = screen.getByRole('tab', { name: TAB_NAMES[page] });
+  if (tab.getAttribute('aria-selected') !== 'true') await user.click(tab);
+  expect(
+    screen
+      .getByRole('tab', { name: TAB_NAMES[page] })
+      .getAttribute('aria-selected'),
+  ).toBe('true');
+}
+
+/** Moves the cursor to `t` on the Track with the keyboard only (Home, then Page Up, Shift+Right and Right). */
+export async function scrubTo(user: RoomUser, t: number): Promise<void> {
+  const slider = screen.getByRole('slider', { name: copy.scrub.label });
+  act(() => slider.focus());
+  await user.keyboard('{Home}');
+  let c = 0;
+  while (t - c >= 60) {
+    await user.keyboard('{PageUp}');
+    c += 60;
+  }
+  while (t - c >= 10) {
+    await user.keyboard('{Shift>}{ArrowRight}{/Shift}');
+    c += 10;
+  }
+  while (t > c) {
+    await user.keyboard('{ArrowRight}');
+    c += 1;
+  }
+  expect(slider.getAttribute('aria-valuenow')).toBe(String(t));
+}
+
+/**
+ * The panel section with the given heading: the section that the heading names.
+ * A Page heading may repeat the text of its panel's heading ("Incident report"),
+ * and only the panel's heading names a section.
+ */
+export function section(heading: string): HTMLElement {
+  for (const h of screen.getAllByRole('heading', { name: heading })) {
+    const owner = h.closest('section');
+    if (owner !== null && owner.getAttribute('aria-labelledby') === h.id) {
+      return owner;
+    }
+  }
+  throw new Error(`No section is named by a heading "${heading}"`);
+}
+/**
+ * Pins an entry through its first visible Pin control. When the open Page has
+ * none, it tries the Machines page (the readings) and then the Clues page (the
+ * alarm and note Printouts), where the controls for case evidence live.
+ */
+export async function pin(user: RoomUser, id: string): Promise<void> {
+  const find = (): HTMLElement | undefined =>
+    screen.queryAllByRole('button', { name: `Pin ${id}` })[0];
+  for (const page of [null, 'machines', 'clues'] as const) {
+    if (page !== null) await openPage(user, page);
+    const button = find();
+    if (button !== undefined) {
+      await user.click(button);
+      return;
+    }
+  }
+  throw new Error(`No Pin control for ${id}`);
+}
+/** On the Accuse page: chooses a hypothesis by its label and presses Accuse. */
+export async function accuse(user: RoomUser, label: string): Promise<void> {
+  await openPage(user, 'accuse');
+  const page = screen.getByRole('tabpanel');
+  await user.click(within(page).getByRole('radio', { name: label }));
+  await user.click(
+    within(page).getByRole('button', { name: copy.accuse.button }),
+  );
+}

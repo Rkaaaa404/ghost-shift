@@ -2,6 +2,7 @@ import { memo, useEffect, useId, useRef, useState } from 'react';
 import { wallClock } from '../../engine';
 import { decodeResponse } from '../../sim';
 import type { WorkerRequest, WorkerResponse } from '../../sim';
+import { PinControl } from '../components/PinControl';
 import { copy } from '../copy';
 import type { LedgerIndex } from '../data/ledger-index';
 import {
@@ -224,9 +225,12 @@ export const WireTapPanel = memo(function WireTapPanel({
   cursor,
   index,
   worker,
+  pins = false,
 }: {
   cursor: number;
   index: LedgerIndex;
+  /** Adds a Pin_Control to each register row, for the sample the poll read (Under_The_Hood, 12.4). */
+  pins?: boolean;
   /** The PLC worker; the probe is offered only when it exists (Should 25). */
   worker?: Worker | undefined;
 }): React.JSX.Element {
@@ -258,17 +262,30 @@ export const WireTapPanel = memo(function WireTapPanel({
                 <th scope="col">{copy.tap.head.signal}</th>
                 <th scope="col">{copy.tap.head.raw}</th>
                 <th scope="col">{copy.tap.head.value}</th>
+                {pins ? <th scope="col">{copy.tap.head.pin}</th> : null}
               </tr>
             </thead>
             <tbody>
-              {decoded.rows.map((row) => (
-                <tr key={row.address}>
-                  <td className="gs-mono">{row.address}</td>
-                  <td className="gs-mono">{row.code}</td>
-                  <td className="gs-mono">{row.raw}</td>
-                  <td className="gs-mono">{row.value}</td>
-                </tr>
-              ))}
+              {decoded.rows.map((row) => {
+                const sample = pins
+                  ? index.sampleAt(row.code, record.t)
+                  : undefined;
+                return (
+                  <tr key={row.address}>
+                    <td className="gs-mono">{row.address}</td>
+                    <td className="gs-mono">{row.code}</td>
+                    <td className="gs-mono">{row.raw}</td>
+                    <td className="gs-mono">{row.value}</td>
+                    {pins ? (
+                      <td>
+                        {sample === undefined ? null : (
+                          <PinControl id={sample.id} />
+                        )}
+                      </td>
+                    ) : null}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </>

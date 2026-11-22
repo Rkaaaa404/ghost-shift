@@ -1,12 +1,19 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { WITNESS_NAMES, wallClock } from '../engine';
-import { copy } from './copy';
-import { caseDataFor } from './test-support/arbitraries';
-import { accuse, openLayer, pin, scrubTo, section } from './test-support/layer';
-import type { LayerUser } from './test-support/layer';
+import { wallClock } from '../../engine';
+import { copy } from '../copy';
+import { caseDataFor } from '../test-support/arbitraries';
+import {
+  accuse,
+  openPage,
+  openRoom,
+  pin,
+  scrubTo,
+  section,
+} from '../test-support/room';
+import type { RoomUser } from '../test-support/room';
 
-/** Investigation conveniences (Should 24.2 to 24.7), through the whole layer. */
+/** Investigation conveniences (Should 24.2 to 24.7), through the whole room. */
 // Each test scrubs and types key by key, so a loaded machine needs more than 5 s.
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -15,47 +22,57 @@ const slider = (): HTMLElement =>
   screen.getByRole('slider', { name: copy.scrub.label });
 const polite = (): string =>
   document.querySelector('[data-live="polite"]')?.textContent ?? '';
+const deck = (): HTMLElement =>
+  screen.getByRole('region', { name: copy.deck.heading });
 
-describe('Return to (Should 24.2)', () => {
-  it('is hidden while the cursor is at the furthest second visited', async () => {
-    await openLayer();
-    expect(screen.queryByRole('button', { name: /^Return to/ })).toBeNull();
+/** Pins an entry from its Machine_Card, the place a sample's Pin_Control lives. */
+async function pinFromMachines(user: RoomUser, id: string): Promise<void> {
+  await openPage(user, 'machines');
+  await pin(user, id);
+}
+
+describe('Jump to Known_End (replaces Return to, Should 24.2; 5.6, R3)', () => {
+  const jump = (name: string | RegExp): HTMLElement =>
+    within(deck()).getByRole('button', { name });
+
+  it('is disabled while the cursor is at the furthest second visited', async () => {
+    await openRoom();
+    expect(jump(/^Jump to/)).toBeDisabled();
   });
 
   it('names the furthest second, marks it as a time the player chose, and jumps to it', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
     await scrubTo(user, 400);
-    const button = screen.getByRole('button', {
-      name: copy.returnTo(wallClock(660)),
-    });
+    const button = jump(copy.deck.jumpTo(wallClock(660)));
+    expect(button).toBeEnabled();
     expect(button.querySelector('time[data-player-time]')?.textContent).toBe(
       wallClock(660),
     );
     await user.click(button);
     expect(slider().getAttribute('aria-valuenow')).toBe('660');
-    expect(screen.queryByRole('button', { name: /^Return to/ })).toBeNull();
-    // Focus does not fall to the page when the button leaves.
+    // The button stays in the deck and is disabled again; focus moves to the Track instead of falling to the page.
+    expect(jump(/^Jump to/)).toBeDisabled();
     expect(document.activeElement).toBe(slider());
   });
 
   it('follows the furthest second as the player goes on, and not a later seek back', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
     await scrubTo(user, 800);
     await scrubTo(user, 100);
-    await user.click(
-      screen.getByRole('button', { name: copy.returnTo(wallClock(800)) }),
-    );
+    await user.click(jump(copy.deck.jumpTo(wallClock(800))));
     expect(slider().getAttribute('aria-valuenow')).toBe('800');
   });
 });
 
-describe('Testimony history (Should 24.3)', () => {
+describe('Conversation_Log history (replaces Testimony history, Should 24.3; 11.6, 11.7)', () => {
   const witnessPanel = (): HTMLElement => section(copy.h.witnesses);
   const testimony = (): HTMLElement => section(copy.h.testimony);
-  const labelOf = (t: number): string =>
-    copy.testimonyLabel(WITNESS_NAMES.belt, wallClock(t));
+  const askedAt = (t: number): string =>
+    copy.conversation.askedAt(wallClock(t));
+  const exchanges = (): HTMLElement[] =>
+    Array.from(testimony().querySelectorAll<HTMLElement>('ol > li'));
 
-  async function askBeltAt(user: LayerUser, t: number): Promise<void> {
+  async function askBeltAt(user: RoomUser, t: number): Promise<void> {
     await scrubTo(user, t);
     await user.click(
       within(witnessPanel()).getByRole('radio', { name: /The Belt/ }),
@@ -63,55 +80,65 @@ describe('Testimony history (Should 24.3)', () => {
     await user.click(
       within(witnessPanel()).getByRole('button', { name: copy.intent.observe }),
     );
-    await within(testimony()).findByText(labelOf(t));
+    await within(testimony()).findByText(askedAt(t));
   }
 
-  it('lists the last three answers newest first, each labelled with its cursor', async () => {
-    const { user } = await openLayer();
+  it('lists every answer so far oldest first, each labelled with its cursor', async () => {
+    const { user } = await openRoom();
+    await openPage(user, 'witnesses');
     for (const t of [370, 371, 372, 373]) await askBeltAt(user, t);
-    await waitFor(() =>
-      expect(testimony().querySelectorAll('ol > li')).toHaveLength(3),
-    );
-    const items = [...testimony().querySelectorAll('ol > li')];
-    expect(items.map((li) => li.querySelector('strong')?.textContent)).toEqual([
-      labelOf(373),
-      labelOf(372),
-      labelOf(371),
-    ]);
-    // The oldest of the four is dropped.
-    expect(testimony().textContent).not.toContain(labelOf(370));
+    await waitFor(() => expect(exchanges()).toHaveLength(4));
+    // Four answers all stay: the log keeps up to 20 per witness (11.7), and the old cap of three no longer applies.
+    expect(
+      exchanges().map((li) => li.querySelector('.gs-muted')?.textContent),
+    ).toEqual([370, 371, 372, 373].map(askedAt));
+    for (const li of exchanges()) {
+      expect(
+        within(li).getByText(copy.intent.observe),
+        'each exchange shows its question',
+      ).toBeDefined();
+    }
   });
 
-  it('hides each answer from a later time on its own, and shows it again on return', async () => {
-    const { user } = await openLayer();
+  it('hides later answers behind one marker, and shows them again on return', async () => {
+    const { user } = await openRoom();
+    await openPage(user, 'witnesses');
     for (const t of [370, 371, 372]) await askBeltAt(user, t);
     await scrubTo(user, 371);
-    const items = [...testimony().querySelectorAll('ol > li')];
-    expect(items).toHaveLength(3);
-    // Newest (372) is hidden; 371 and 370 still show.
-    expect(items[0]?.textContent).toBe(copy.testimony.hidden);
-    expect(items[1]?.textContent).toContain(labelOf(371));
-    expect(items[2]?.textContent).toContain(labelOf(370));
-    expect(testimony().textContent).not.toContain(labelOf(372));
+    // 372 is later than the cursor: one marker replaces it and shows nothing from it.
+    expect(exchanges().map((li) => li.textContent)).toEqual([
+      expect.stringContaining(askedAt(370)),
+      expect.stringContaining(askedAt(371)),
+      copy.conversation.hidden,
+    ]);
+    expect(testimony().textContent).not.toContain(askedAt(372));
 
     await scrubTo(user, 370);
-    const early = [...testimony().querySelectorAll('ol > li')];
-    expect(early.map((li) => li.textContent === copy.testimony.hidden)).toEqual(
-      [true, true, false],
-    );
+    expect(exchanges().map((li) => li.textContent)).toEqual([
+      expect.stringContaining(askedAt(370)),
+      copy.conversation.hidden,
+    ]);
+    // One marker for both later answers, not one per answer.
+    expect(
+      testimony().textContent?.split(copy.conversation.hidden).length,
+    ).toBe(2);
+    expect(testimony().textContent).not.toContain(askedAt(371));
+    expect(testimony().textContent).not.toContain(askedAt(372));
+
     await scrubTo(user, 372);
-    expect(testimony().textContent).toContain(labelOf(372));
+    expect(testimony().textContent).toContain(askedAt(372));
+    expect(exchanges()).toHaveLength(3);
   });
 });
 
-describe('Reveal confirmation (Should 24.4)', () => {
+describe('Reveal confirmation (Should 24.4), on the Accuse page', () => {
   const verdict = (): HTMLElement => section(copy.h.verdict);
   const coroner = (): HTMLElement => section(copy.h.coroner);
   const reveal = (): HTMLElement =>
     within(verdict()).getByRole('button', { name: copy.reveal });
 
   it('asks first, and Cancel reveals nothing and returns focus to Reveal', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
     await accuse(user, 'Motor overheated');
     await user.click(reveal());
     const dialog = screen.getByRole('dialog');
@@ -124,16 +151,20 @@ describe('Reveal confirmation (Should 24.4)', () => {
   });
 
   it('Escape cancels too', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
     await accuse(user, 'Motor overheated');
     await user.click(reveal());
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(coroner().querySelector('ol')).toBeNull();
+    // Escape closed the confirmation only, not the Notebook behind it (D20).
+    expect(
+      screen.getByRole('region', { name: copy.room.notebook }),
+    ).toBeInTheDocument();
   });
 
   it('"Show it" reveals the report and moves focus to its heading', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
     await accuse(user, 'Motor overheated');
     await user.click(reveal());
     await user.click(
@@ -147,23 +178,26 @@ describe('Reveal confirmation (Should 24.4)', () => {
   });
 });
 
-describe('Clear all pins (Should 24.5)', () => {
+describe('Clear all pins (Should 24.5), on the Clues page', () => {
   const board = (): HTMLElement => section(copy.h.board);
   const clear = (): HTMLElement =>
     within(board()).getByRole('button', { name: copy.clearPins });
 
   it('is offered only while a pin exists', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
+    await openPage(user, 'clues');
     expect(
       within(board()).queryByRole('button', { name: copy.clearPins }),
     ).toBeNull();
-    await pin(user, 'EV-SPD-020100');
+    await pinFromMachines(user, 'EV-SPD-020100');
+    await openPage(user, 'clues');
     expect(clear()).toBeInTheDocument();
   });
 
   it('asks first; Cancel keeps every pin', async () => {
-    const { user } = await openLayer();
-    await pin(user, 'EV-SPD-020100');
+    const { user } = await openRoom();
+    await pinFromMachines(user, 'EV-SPD-020100');
+    await openPage(user, 'clues');
     await user.click(clear());
     expect(screen.getByText(copy.clearPinsConfirm)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: copy.cancel }));
@@ -172,14 +206,15 @@ describe('Clear all pins (Should 24.5)', () => {
   });
 
   it('empties the whole pin set, hidden pins included, and moves focus to the board heading', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
     await scrubTo(user, 380);
-    await pin(user, 'EV-SPD-015620');
+    await pinFromMachines(user, 'EV-SPD-015620');
     await scrubTo(user, 370);
-    await pin(user, 'EV-SPD-015610');
+    await pinFromMachines(user, 'EV-SPD-015610');
     await scrubTo(user, 371);
-    await pin(user, 'EV-SPD-015611');
+    await pinFromMachines(user, 'EV-SPD-015611');
     await scrubTo(user, 370);
+    await openPage(user, 'clues');
     expect(board().textContent).toContain(copy.hiddenPins(2, wallClock(370)));
     await user.click(clear());
     await user.click(
@@ -198,10 +233,11 @@ describe('Clear all pins (Should 24.5)', () => {
   });
 
   it('clears a pin that is hidden only, so the button is still offered', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
     await scrubTo(user, 380);
-    await pin(user, 'EV-SPD-015620');
+    await pinFromMachines(user, 'EV-SPD-015620');
     await scrubTo(user, 100);
+    await openPage(user, 'clues');
     expect(board().textContent).toContain(copy.hiddenPins(1, wallClock(100)));
     await user.click(clear());
     await user.click(
@@ -214,14 +250,28 @@ describe('Clear all pins (Should 24.5)', () => {
   });
 });
 
-describe('Keyboard pinning on trend charts (Should 24.6)', () => {
+describe('Keyboard pinning on trend charts (Should 24.6), under "Last 8 hours" on the Machines page', () => {
   const board = (): HTMLElement => section(copy.h.board);
   const picker = (): HTMLElement =>
     screen.getByRole('slider', { name: copy.trendPoint(copy.trend.VIB) });
   const entries = data.index.trend.VIB.entries;
 
+  /** The Machines page with the Vibration card's "Last 8 hours" open; the card keeps it only while mounted. */
+  async function openVibrationTrend(user: RoomUser): Promise<void> {
+    await openPage(user, 'machines');
+    const card = screen.getByRole('article', { name: /Vibration/ });
+    const toggle = within(card).getByRole('button', {
+      name: copy.machines.last8h,
+    });
+    if (toggle.getAttribute('aria-expanded') !== 'true') {
+      await user.click(toggle);
+    }
+    expect(picker()).toBeInTheDocument();
+  }
+
   it('pins trend points with the keyboard alone', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
+    await openVibrationTrend(user);
     picker().focus();
     // The picker starts at the newest point; the Pin control follows it in tab order.
     const last = entries[entries.length - 1];
@@ -231,7 +281,7 @@ describe('Keyboard pinning on trend charts (Should 24.6)', () => {
     );
     await user.keyboard('{Tab}{Enter}');
     expect(
-      within(board()).getByText(last?.id ?? 'missing'),
+      screen.getByRole('button', { name: `Unpin ${last?.id ?? 'missing'}` }),
     ).toBeInTheDocument();
 
     picker().focus();
@@ -239,7 +289,9 @@ describe('Keyboard pinning on trend charts (Should 24.6)', () => {
     expect(picker()).toHaveAttribute('aria-valuenow', '0');
     await user.keyboard('{Tab}{Enter}');
     expect(
-      within(board()).getByText(entries[0]?.id ?? 'missing'),
+      screen.getByRole('button', {
+        name: `Unpin ${entries[0]?.id ?? 'missing'}`,
+      }),
     ).toBeInTheDocument();
 
     picker().focus();
@@ -248,11 +300,20 @@ describe('Keyboard pinning on trend charts (Should 24.6)', () => {
     await user.keyboard('{Tab}{Enter}');
     const at71 = entries[71]?.id ?? 'missing';
     expect(at71).toMatch(/^EV-TRD-VIB-\d{4}$/);
-    expect(within(board()).getByText(at71)).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: `Unpin ${at71}` }),
+    ).toBeInTheDocument();
+
+    // All three are on the clue board.
+    await openPage(user, 'clues');
+    for (const id of [last?.id, entries[0]?.id, at71]) {
+      expect(within(board()).getByText(id ?? 'missing')).toBeInTheDocument();
+    }
   });
 
   it('stays within the series at both ends', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
+    await openVibrationTrend(user);
     picker().focus();
     await user.keyboard('{End}{ArrowRight}{PageUp}');
     expect(picker()).toHaveAttribute(
@@ -264,15 +325,23 @@ describe('Keyboard pinning on trend charts (Should 24.6)', () => {
   });
 
   it('unpins from the same control, and the trend points stay pinned at any cursor', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
+    await openVibrationTrend(user);
     picker().focus();
     await user.keyboard('{Tab}{Enter}');
     const id = entries[entries.length - 1]?.id ?? 'missing';
     await scrubTo(user, 0);
+    await openPage(user, 'clues');
     expect(within(board()).getByText(id)).toBeInTheDocument();
     expect(
       screen.getAllByRole('button', { name: `Unpin ${id}` }).length,
     ).toBeGreaterThan(0);
+    // The same control unpins it.
+    await user.click(
+      within(board()).getAllByRole('button', { name: `Unpin ${id}` })[0] ??
+        document.body,
+    );
+    expect(within(board()).queryByText(id)).toBeNull();
   });
 });
 
@@ -280,7 +349,7 @@ describe('Alarm crossing announcement (Should 24.7)', () => {
   const alarm = data.ledger.byId('EV-ALM-1');
 
   it('announces the alarm when a one-second step lands on it', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
     expect(alarm?.t).toBe(380);
     await scrubTo(user, 379);
     expect(polite()).not.toContain(alarm?.summary ?? 'missing');
@@ -290,7 +359,7 @@ describe('Alarm crossing announcement (Should 24.7)', () => {
   });
 
   it('does not announce it for a ten-second step or a jump across it', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
     await scrubTo(user, 370);
     await user.keyboard('{Shift>}{ArrowRight}{/Shift}');
     expect(slider().getAttribute('aria-valuenow')).toBe('380');
@@ -300,7 +369,7 @@ describe('Alarm crossing announcement (Should 24.7)', () => {
   });
 
   it('does not announce it when stepping back off it, and drops it when the cursor goes before it', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
     await scrubTo(user, 379);
     await user.keyboard('{ArrowRight}');
     await waitFor(() => expect(polite()).toBe(alarm?.summary));

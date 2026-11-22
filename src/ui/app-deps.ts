@@ -6,6 +6,7 @@ import type { CaseData } from './data/load-case';
 import { createPlcWorker } from './data/plc-worker';
 import { browserAudioFactory, createAudioEngine } from './audio/audio-engine';
 import type { AudioEngine } from './audio/audio-engine';
+import type { Ticker } from './room/ticker';
 import type { GuideProgress } from './state/state';
 import {
   createOnboardingStore,
@@ -38,6 +39,8 @@ export interface AppDeps {
   audio?: AudioEngine;
   /** Test-only override for the scene module; production code leaves it unset. */
   sceneLoader?: () => Promise<unknown>;
+  /** The playback clock and frames (D3); the browser ticker when absent. */
+  ticker?: Ticker;
 }
 
 /** Resolves after the loading state has had a chance to paint. */

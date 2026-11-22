@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { formatValue, wallClock } from '../../../engine';
 import { copy } from '../../copy';
 import { caseDataFor } from '../../test-support/arbitraries';
-import { openLayer, section } from '../../test-support/layer';
+import { openPage, openRoom } from '../../test-support/room';
 import { renderPanel } from '../../test-support/render';
 import { SignalChart } from './SignalChart';
 import { timeAtPointer } from './geometry';
@@ -126,11 +126,13 @@ describe('SignalChart hover and click (Should 24.1)', () => {
     });
   });
 
-  it('opens the detail dialog of the hovered sample in the layer', async () => {
-    await openLayer();
-    const chart = section(copy.h.signals).querySelectorAll('svg')[2];
-    // The signals panel lists CUR, TMP, SPD, VIB in order of CHART_CODES.
-    expect(chart).toBeDefined();
+  it('opens the detail dialog of the hovered sample on a Machine_Card Sparkline', async () => {
+    const { user } = await openRoom();
+    await openPage(user, 'machines');
+    // The Belt speed card is the third of the four charted machines (CUR, TMP, SPD, VIB).
+    const card = screen.getByRole('article', { name: copy.machines.name.SPD });
+    const chart = card.querySelector('svg');
+    expect(chart).not.toBeNull();
     const svg = boxed(chart as Element);
     fireEvent.mouseMove(svg, { clientX: 10 + 100 });
     fireEvent.click(svg);

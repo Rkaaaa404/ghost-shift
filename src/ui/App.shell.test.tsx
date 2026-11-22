@@ -1,14 +1,15 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAudioEngine } from './audio/audio-engine';
 import type { AudioContextLike } from './audio/audio-engine';
 import { copy } from './copy';
 import { createReduceEffectsStore } from './storage';
-import { openLayer, pin, scrubTo } from './test-support/layer';
 import { memoryPreferences, renderApp } from './test-support/render';
+import { openPage, openRoom, pin, scrubTo } from './test-support/room';
+import type { RoomUser } from './test-support/room';
 import type { SceneProps } from './scene-model';
 
-// Each test opens the whole layer and scrubs key by key, so a loaded machine needs more than 5 s.
+// Each test opens the whole room and scrubs key by key, so a loaded machine needs more than 5 s.
 vi.setConfig({ testTimeout: 30_000 });
 
 /** Shell settings and extras: sound, replay of the cold open, Reduce effects, About (Should 23, 27). */
@@ -63,6 +64,11 @@ const coldOpenButton = (): HTMLElement =>
   screen.getByRole('button', { name: copy.coldOpen.open });
 const slider = (): HTMLElement =>
   screen.getByRole('slider', { name: copy.scrub.label });
+/** The shell controls live in the Menu once the room is shown (1.4). */
+async function openMenu(user: RoomUser): Promise<HTMLElement> {
+  await user.click(screen.getByRole('button', { name: copy.room.menu }));
+  return screen.getByRole('dialog', { name: copy.room.menu });
+}
 
 describe('sound (Should 23.1)', () => {
   it('stays silent and touches no audio API before a user gesture', async () => {
@@ -101,7 +107,8 @@ describe('sound (Should 23.1)', () => {
 
   it('plays a cue when a one-second step crosses an alarm, and not on other steps', async () => {
     const { log, engine } = stubAudio();
-    const { user } = await openLayer({ audio: engine });
+    const { user } = await openRoom({ audio: engine });
+    await openMenu(user);
     await user.click(screen.getByRole('button', { name: copy.unmute }));
     await scrubTo(user, 379);
     const before = log.oscillators;
@@ -114,13 +121,14 @@ describe('sound (Should 23.1)', () => {
 
   it('plays nothing while muted, even when stepping across an alarm', async () => {
     const { log, engine } = stubAudio();
-    const { user } = await openLayer({ audio: engine });
+    const { user } = await openRoom({ audio: engine });
     // Never unmuted: no context, no sound.
     await scrubTo(user, 379);
     await user.keyboard('{ArrowRight}');
     expect(log.contexts).toBe(0);
     expect(log.oscillators).toBe(0);
     // Unmuted and muted again: the context exists, but nothing plays.
+    await openMenu(user);
     await user.click(screen.getByRole('button', { name: copy.unmute }));
     await user.click(screen.getByRole('button', { name: copy.mute }));
     const before = log.oscillators;
@@ -161,11 +169,14 @@ describe('sound (Should 23.1)', () => {
 
 describe('Replay cold open (Should 23.2)', () => {
   it('is disabled at 604 and enabled at 605', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
     await scrubTo(user, 604);
+    await openMenu(user);
     expect(
       screen.getByRole('button', { name: copy.replayColdOpen }),
     ).toBeDisabled();
+    // The Menu took focus, so the Track needs it back for the next key.
+    act(() => slider().focus());
     await user.keyboard('{ArrowRight}');
     expect(slider().getAttribute('aria-valuenow')).toBe('605');
     expect(
@@ -173,10 +184,12 @@ describe('Replay cold open (Should 23.2)', () => {
     ).toBeEnabled();
   });
 
-  it('shows the cold open, then restores the cursor, the pins and focus', async () => {
-    const { user } = await openLayer();
+  it('shows the cold open, then restores the cursor, the pins and focus on the Menu button', async () => {
+    const { user } = await openRoom();
     await scrubTo(user, 700);
+    await openPage(user, 'machines');
     await pin(user, 'EV-SPD-020140');
+    await openMenu(user);
     const replay = screen.getByRole('button', { name: copy.replayColdOpen });
     await user.click(replay);
 
@@ -188,14 +201,14 @@ describe('Replay cold open (Should 23.2)', () => {
     await user.keyboard('{Enter}');
     expect(slider().getAttribute('aria-valuenow')).toBe('700');
     expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: copy.replayColdOpen }),
+      screen.getByRole('button', { name: copy.room.menu }),
     );
+    await openPage(user, 'clues');
     const board = screen
       .getByRole('heading', { name: copy.h.board })
       .closest('section') as HTMLElement;
     expect(within(board).getByText('EV-SPD-020140')).toBeInTheDocument();
   });
-
   it('is not offered on the first cold open', () => {
     renderApp();
     expect(
@@ -237,8 +250,9 @@ describe('Reduce effects (Should 23.3)', () => {
     expect(document.documentElement.dataset['effects']).toBe('reduced');
   });
 
-  it('works in the layer too, and a second press turns it off', async () => {
-    const { user } = await openLayer();
+  it('works in the room too, and a second press turns it off', async () => {
+    const { user } = await openRoom();
+    await openMenu(user);
     await user.click(reduce());
     expect(reduce()).toHaveAttribute('aria-checked', 'true');
     await user.click(reduce());
@@ -250,7 +264,8 @@ describe('Reduce effects (Should 23.3)', () => {
     const throwing = createReduceEffectsStore(() => {
       throw new Error('denied');
     });
-    const { user } = await openLayer({ reduceEffects: throwing });
+    const { user } = await openRoom({ reduceEffects: throwing });
+    await openMenu(user);
     await user.click(reduce());
     expect(reduce()).toHaveAttribute('aria-checked', 'true');
     expect(throwing.read()).toBe(true);
@@ -267,11 +282,12 @@ describe('Reduce effects (Should 23.3)', () => {
       seen.push(model.reducedMotion);
       return <div data-testid="scene" />;
     }
-    const { user } = await openLayer({
+    const { user } = await openRoom({
       sceneLoader: () => Promise.resolve({ Scene }),
     });
     await screen.findByTestId('scene');
     expect(seen[seen.length - 1]).toBe(false);
+    await openMenu(user);
     await user.click(reduce());
     expect(seen[seen.length - 1]).toBe(true);
   });
@@ -279,7 +295,8 @@ describe('Reduce effects (Should 23.3)', () => {
 
 describe('About (Should 27)', () => {
   it('opens a notice with focus inside, and Escape returns focus to About', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
+    await openMenu(user);
     const about = screen.getByRole('button', { name: copy.about });
     await user.click(about);
     const dialog = screen.getByRole('dialog', { name: copy.about });
@@ -290,24 +307,31 @@ describe('About (Should 27)', () => {
       /not industrial control, safety, or diagnostic/,
     );
     await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('dialog', { name: copy.about })).toBeNull();
+    // Escape closed the notice only; the Menu behind it stays open (D20).
+    expect(
+      screen.getByRole('dialog', { name: copy.room.menu }),
+    ).toBeInTheDocument();
     expect(document.activeElement).toBe(about);
   });
 
   it('closes with its Close button and returns focus to About', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
+    await openMenu(user);
     const about = screen.getByRole('button', { name: copy.about });
     await user.click(about);
     await user.click(screen.getByRole('button', { name: copy.close }));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('dialog', { name: copy.about })).toBeNull();
     expect(document.activeElement).toBe(about);
   });
 
   it('keeps the Simulated label and gives no safety advice', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
+    await openMenu(user);
     await user.click(screen.getByRole('button', { name: copy.about }));
     expect(screen.getAllByText(copy.simulated).length).toBeGreaterThan(0);
-    const text = screen.getByRole('dialog').textContent ?? '';
+    const text =
+      screen.getByRole('dialog', { name: copy.about }).textContent ?? '';
     expect(text).not.toMatch(
       /\b(should|must|ensure|always|never|lock ?out|shut ?down|wear|evacuate)\b/i,
     );

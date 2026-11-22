@@ -89,8 +89,11 @@ export interface Announcement {
   cursor: number;
   /** Times the player chose that appear in `text`; the live region marks each as such (20.4, D5). */
   playerTimes?: readonly string[];
-  /** Set for the alarm announced by a one-second step across it (Should 24.7); the shell plays its cue. */
-  kind?: 'alarm';
+  /**
+   * 'alarm': announced by a one-second step across it (Should 24.7); the shell plays its cue.
+   * 'shownAgain': a room ask showed an existing exchange (D24); the Conversation_Log scrolls to it again.
+   */
+  kind?: 'alarm' | 'shownAgain';
 }
 
 export type LoadState =

@@ -1,13 +1,13 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { CASE_1_ENGINE, narrate } from '../engine';
-import type { Narration } from '../engine';
-import { LIVE_TIMEOUT_MS } from './constants';
-import { copy } from './copy';
-import { caseDataFor } from './test-support/arbitraries';
-import { createFakeFetch } from './test-support/fake-fetch';
-import type { FakeFetch, FetchScript } from './test-support/fake-fetch';
-import { memoryPreferences, renderApp } from './test-support/render';
+import { CASE_1_ENGINE, narrate } from '../../engine';
+import type { Narration } from '../../engine';
+import { LIVE_TIMEOUT_MS } from '../constants';
+import { copy } from '../copy';
+import { caseDataFor } from '../test-support/arbitraries';
+import { createFakeFetch } from '../test-support/fake-fetch';
+import type { FakeFetch, FetchScript } from '../test-support/fake-fetch';
+import { openPage, openRoom } from '../test-support/room';
 
 const data = caseDataFor();
 const PROBE_OK: FetchScript = {
@@ -44,28 +44,35 @@ const testimony = (): HTMLElement =>
     .getByRole('heading', { name: copy.h.testimony })
     .closest('section') as HTMLElement;
 
+/** The Top_Bar carries the séance-unreachable text (1.6). */
+const bar = (): HTMLElement => screen.getByRole('banner');
+
+/** Online (Séance offline off) with the Witnesses page open on The Belt. */
 async function openOnline(f: FakeFetch) {
-  const utils = renderApp({ preferences: memoryPreferences(false), fetch: f });
-  await utils.user.keyboard('{Enter}');
-  await screen.findByRole('slider', { name: copy.scrub.label });
+  const utils = await openRoom({ offline: false, fetch: f });
+  await openPage(utils.user, 'witnesses');
   await utils.user.click(screen.getByRole('radio', { name: 'The Belt' }));
   return utils;
 }
 
-async function askObserve(user: ReturnType<typeof renderApp>['user']) {
+async function askObserve(user: Awaited<ReturnType<typeof openRoom>>['user']) {
   await user.click(screen.getByRole('button', { name: copy.intent.observe }));
 }
-
 const sourceName = {
   live: 'séance (live model)',
   cache: 'casebook (cached testimony)',
   template: 'template (built-in text)',
 } as const;
 
-async function expectLocalShown(): Promise<void> {
-  await within(testimony()).findAllByText(/The Belt at 02:01:00/);
-  // The Testimony_View keeps the last three answers, newest first (Should 24.3).
-  const newest = testimony().querySelector('ol > li') as HTMLElement;
+async function expectLocalShown(exchanges = 1): Promise<void> {
+  await waitFor(() =>
+    expect(testimony().querySelectorAll('ol > li')).toHaveLength(exchanges),
+  );
+  // The Conversation_Log lists the exchanges oldest first, so the newest is last.
+  const all = testimony().querySelectorAll('ol > li');
+  const newest = all[all.length - 1] as HTMLElement;
+  expect(within(newest).getByText(copy.intent.observe)).toBeDefined();
+  expect(within(newest).getByText(/^asked at 02:01:00/)).toBeDefined();
   for (const claim of local.claims) {
     expect(newest.textContent).toContain(claim.text);
   }
@@ -75,8 +82,7 @@ async function expectLocalShown(): Promise<void> {
   expect(screen.queryByText(copy.panelError)).toBeNull();
   expect(screen.queryByText(copy.noAnswer)).toBeNull();
 }
-
-describe('InvestigationLayer online (11.2, 11.5, 11.9, 12.5)', () => {
+describe('RoomScreen online (11.2, 11.5, 11.9, 12.5)', () => {
   it('a 405 JSON probe makes the layer online, and a valid reply is shown with its source', async () => {
     const liveClaims = [
       {
@@ -98,7 +104,7 @@ describe('InvestigationLayer online (11.2, 11.5, 11.9, 12.5)', () => {
     });
     const { user } = await openOnline(f);
     await waitFor(() =>
-      expect(screen.queryByText(copy.seance.unreachable)).toBeNull(),
+      expect(within(bar()).queryByText(copy.seance.unreachable)).toBeNull(),
     );
     await askObserve(user);
     expect(
@@ -133,7 +139,7 @@ describe('InvestigationLayer online (11.2, 11.5, 11.9, 12.5)', () => {
     });
     const { user } = await openOnline(f);
     await waitFor(() =>
-      expect(screen.queryByText(copy.seance.unreachable)).toBeNull(),
+      expect(within(bar()).queryByText(copy.seance.unreachable)).toBeNull(),
     );
     await askObserve(user);
     await expectLocalShown();
@@ -144,7 +150,7 @@ describe('InvestigationLayer online (11.2, 11.5, 11.9, 12.5)', () => {
     const f = createFakeFetch(PROBE_OK, { kind: 'throw' });
     const { user } = await openOnline(f);
     await waitFor(() =>
-      expect(screen.queryByText(copy.seance.unreachable)).toBeNull(),
+      expect(within(bar()).queryByText(copy.seance.unreachable)).toBeNull(),
     );
     await askObserve(user);
     await expectLocalShown();
@@ -159,7 +165,7 @@ describe('InvestigationLayer online (11.2, 11.5, 11.9, 12.5)', () => {
     const f = createFakeFetch(PROBE_OK, { kind: 'hang-deaf' });
     const { user } = await openOnline(f);
     await waitFor(() =>
-      expect(screen.queryByText(copy.seance.unreachable)).toBeNull(),
+      expect(within(bar()).queryByText(copy.seance.unreachable)).toBeNull(),
     );
     await askObserve(user);
     expect(
@@ -176,18 +182,20 @@ describe('InvestigationLayer online (11.2, 11.5, 11.9, 12.5)', () => {
     const f = createFakeFetch(PROBE_OK, { kind: 'throw' });
     const { user } = await openOnline(f);
     await waitFor(() =>
-      expect(screen.queryByText(copy.seance.unreachable)).toBeNull(),
+      expect(within(bar()).queryByText(copy.seance.unreachable)).toBeNull(),
     );
     await askObserve(user);
-    await within(testimony()).findAllByText(/The Belt at 02:01:00/);
-    expect(screen.queryByText(copy.seance.unreachable)).toBeNull();
+    await within(testimony()).findAllByText(/asked at 02:01:00/);
+    expect(within(bar()).queryByText(copy.seance.unreachable)).toBeNull();
     await user.click(
       screen.getByRole('button', { name: copy.intent.baseline }),
     );
     await waitFor(() => expect(f.calls).toHaveLength(3));
-    expect(await screen.findByText(copy.seance.unreachable)).toBeDefined();
+    expect(
+      await within(bar()).findByText(copy.seance.unreachable),
+    ).toBeDefined();
     await askObserve(user);
-    await expectLocalShown();
+    await expectLocalShown(3);
     expect(f.calls).toHaveLength(3);
   });
 
@@ -199,7 +207,9 @@ describe('InvestigationLayer online (11.2, 11.5, 11.9, 12.5)', () => {
       body: '<!doctype html><title>vite</title>',
     });
     const { user } = await openOnline(f);
-    expect(await screen.findByText(copy.seance.unreachable)).toBeDefined();
+    expect(
+      await within(bar()).findByText(copy.seance.unreachable),
+    ).toBeDefined();
     expect(f.calls).toHaveLength(1);
     await askObserve(user);
     await expectLocalShown();

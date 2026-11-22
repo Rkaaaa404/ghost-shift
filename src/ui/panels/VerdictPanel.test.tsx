@@ -9,11 +9,12 @@ import {
 } from '../test-support/arbitraries';
 import {
   accuse,
-  openLayer,
+  openPage,
+  openRoom,
   pin,
   scrubTo,
   section,
-} from '../test-support/layer';
+} from '../test-support/room';
 import { renderPanel } from '../test-support/render';
 import { VerdictPanel } from './VerdictPanel';
 import { VERDICT_TEXT } from './verdict-copy';
@@ -31,7 +32,8 @@ function coronerBody(): string {
 
 describe('VerdictPanel (14.1 to 14.13)', () => {
   it('H1 at 02:01:00 with no pins is CONTRADICTED with three unpinned IDs (14.12)', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
+    await openPage(user, 'accuse');
     expect(within(verdict()).getByText(copy.verdict.none)).toBeDefined();
     await accuse(user, 'Motor overheated');
 
@@ -62,7 +64,7 @@ describe('VerdictPanel (14.1 to 14.13)', () => {
   });
 
   it('moves focus to the Verdict heading and announces the verdict', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
     await accuse(user, 'Motor overheated');
     expect(document.activeElement).toBe(
       screen.getByRole('heading', { name: copy.h.verdict }),
@@ -75,7 +77,7 @@ describe('VerdictPanel (14.1 to 14.13)', () => {
   });
 
   it('marks contradicting IDs that are Visible_Pins as pinned', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
     await scrubTo(user, 380);
     await pin(user, 'EV-STS-015620-B1');
     await accuse(user, 'Motor overheated');
@@ -91,7 +93,7 @@ describe('VerdictPanel (14.1 to 14.13)', () => {
   });
 
   it('H2 at 02:01:00 is contradicted with the trend line', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
     await accuse(user, 'Bearing seized');
     expect(within(verdict()).getByText(/CONTRADICTED/)).toBeDefined();
     expect(within(verdict()).getByText(VERDICT_TEXT.h2Trend)).toBeDefined();
@@ -101,7 +103,7 @@ describe('VerdictPanel (14.1 to 14.13)', () => {
   });
 
   it('H1 at 01:56:10 is insufficient with the fixed text', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
     await scrubTo(user, 370);
     await accuse(user, 'Motor overheated');
     expect(within(verdict()).getByText(/INSUFFICIENT/)).toBeDefined();
@@ -114,7 +116,7 @@ describe('VerdictPanel (14.1 to 14.13)', () => {
   });
 
   it('H3 at 01:56:20 with two pins shows only hint (c), and EV-SPD-015610 only after Show me (14.13)', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
     await scrubTo(user, 371);
     await pin(user, 'EV-SPD-015611');
     await scrubTo(user, 380);
@@ -157,7 +159,7 @@ describe('VerdictPanel (14.1 to 14.13)', () => {
   });
 
   it('accusing again replaces the result', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
     await accuse(user, 'Motor overheated');
     expect(within(verdict()).getByText(/CONTRADICTED/)).toBeDefined();
     await scrubTo(user, 370);
@@ -168,7 +170,7 @@ describe('VerdictPanel (14.1 to 14.13)', () => {
   });
 
   it('shows only the hidden message after scrubbing earlier, and the verdict again after scrubbing back', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
     await accuse(user, 'Motor overheated');
     await scrubTo(user, 370);
     const v = verdict();
@@ -184,7 +186,7 @@ describe('VerdictPanel (14.1 to 14.13)', () => {
   });
 
   it('renders the stored result: the words and IDs equal check()', async () => {
-    const { user } = await openLayer();
+    const { user } = await openRoom();
     await scrubTo(user, 605);
     await accuse(user, 'Bearing seized');
     const r = check(data.ledger, {
@@ -266,7 +268,10 @@ describe('VerdictPanel plain sentence and Hint_Record (13.3, 18.8)', () => {
   it('shows the tiers recorded with the accusation', () => {
     const base = accusedAt(660, 'H1-motor-thermal');
     if (base.current === null) throw new Error('setup');
-    const state = { ...base, current: { ...base.current, hintRecord: [1, 2, 3] as const } };
+    const state = {
+      ...base,
+      current: { ...base.current, hintRecord: [1, 2, 3] as const },
+    };
     renderPanel(<VerdictPanel state={state} pins={[]} />, { state, data });
     expect(screen.getByText('Hints used: 1, 2, 3')).toBeDefined();
     expect(screen.queryByText('Hints used: none')).toBeNull();

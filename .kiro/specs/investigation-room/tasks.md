@@ -366,44 +366,44 @@ Order: every group ends in a checkpoint at which `npm run typecheck`, `npm run l
     - Done 2026-11-22: typecheck and lint clean, `npm test -- --maxWorkers=6` 177 files and 1829 tests pass, and `Backdrop.pbt.test.tsx` passed three runs (plus three more after the last edit). The scene stub reports through `onUnavailable` first and moves focus second, as the real `failOnce` does, because the room must record where focus was before it moves; the placeholder is `<Backdrop showHotspots={false} />` (design updated).
     - _Requirements: 26.6_
 
-- [ ] 10. Room screen assembly and test migration
-  - [ ] 10.1 Implement `src/ui/room/RoomScreen.tsx` and the room layout in `src/ui/theme/app.css`
+- [x] 10. Room screen assembly and test migration
+  - [x] 10.1 Implement `src/ui/room/RoomScreen.tsx` and the room layout in `src/ui/theme/app.css`
     - Same props as `InvestigationLayer` (`state`, `data`, `ask`, `sceneLoader?`, `initialFocus?`) plus `ticker` (D1). Providers (`PinStateContext` keyed by the content of Visible_Pins, as today), the `.gs-room` grid with `data-notebook`, `TopBar`, `RoomView`, the guide row (empty until group 11), `Notebook`, `ReplayDeck`, `EvidenceDetail`, `LiveRegions`; the alarm cue effect moved from `InvestigationLayer`; a `PanelBoundary` around the Room_View, the deck and each Page (1.8); `--gs-deck-height` from a `ResizeObserver` on the deck; the Machine_Card `onAsk` wiring of task 6.6 (focus to the Witnesses tab, D17).
     - Focus after the cold open: Play/Pause (5.12); the Foreman_Note branch of 16.2 comes in task 11.2. After a Replay of the cold open, the Menu button.
     - `app.css`: the design's layout rules (grid rows and areas, the ≥ 1280 px second column `min(50vw, 44rem)`, the covering Notebook below 1280 px, page scroll, deck and guide row limits, backdrop box, the 160 ms Notebook entrance with no width transition). Remove the temporary rule of task 4.7.
     - _Requirements: 1.1, 1.2, 1.7, 1.8, 2.1, 2.5, 5.12, 8.2, 23.3, 24.1, 24.2, 24.3, 24.4, 24.5, D1, D7, D17, D23_
-  - [ ] 10.2 Switch `src/ui/App.tsx` to the Room_Screen
+  - [x] 10.2 Switch `src/ui/App.tsx` to the Room_Screen
     - Render `RoomScreen` in the investigation phase; `AppDeps.ticker?: Ticker` (default `browserTicker()`) passed through. `InvestigationLayer.tsx` stays in the tree, unused, until task 10.9.
     - _Requirements: 1.1, 1.2, D1, D3_
-  - [ ] 10.3 Implement `src/ui/test-support/room.ts`
+  - [x] 10.3 Implement `src/ui/test-support/room.ts`
     - `openRoom({ guide?: 'skip' | 'run' })` renders the App with an in-memory onboarding store, dismisses the Cold_Open, and for `'skip'` (default) starts with progress `skipped` (task 11.8 changes this to pressing "Skip guide"); `openPage(user, page)`, `scrubTo` on the Track, `pin`, `accuse` on the Accuse page, `section` unchanged. `layer.ts` stays until task 10.9.
     - _Requirements: 27.1, 27.5_
-  - [ ] 10.4 Tests in `src/ui/room/RoomScreen.test.tsx`
+  - [x] 10.4 Tests in `src/ui/room/RoomScreen.test.tsx`
     - Landmarks and headings (1.7); "Simulated incident" visible with the Notebook closed and on every Page (1.5); the Top_Bar parts (1.3); the séance text (1.6); a throwing part shows the panel error and the rest works (1.8); the scene container fills the Room_View; at 1280 px with the Notebook open, `data-notebook="open"` and the computed `grid-template-areas` put the Notebook in its own column, and below 1280 px it shares the room area (2.5, 24.2, 24.3); the deck and Top_Bar stay operable while the Notebook is open (8.2); only one "Accuse" button (13.6); the old panel layout is absent (1.2).
     - _Requirements: 1.2, 1.3, 1.5, 1.6, 1.7, 1.8, 2.1, 2.5, 8.2, 13.6, 24.2, 24.3_
-  - [ ] 10.5 Room ask and pin-everywhere tests
+  - [x] 10.5 Room ask and pin-everywhere tests
     - `src/ui/room/room-ask.test.tsx`: the design's cases with a counting `ask` spy and a counting `fetch` stub (Cursor 660: one Question from the room; after the reply, no new Question from the room, a Hotspot or the Machine_Card "Ask", the existing exchange shown and marked, `shownAgain` announced once each time; none while pending; a new one after a step to 661; the Witnesses page button still sends; in live mode the repeat makes no `/api/narrate` request).
     - `src/ui/notebook/pin-everywhere.test.tsx`: a Pin_Control on Machine_Cards, Under_The_Hood readouts, Evidence_Chips, alarm and note Printouts and the Evidence_Detail, each changing the same Pin_Set (12.4, 12.5).
     - _Requirements: 2.2, 9.7, 12.4, 12.5, D17, D24_
-  - [ ] 10.6 Rewrite `InvestigationLayer.nofuture.pbt.test.tsx` as `src/ui/room/RoomScreen.nofuture.pbt.test.tsx` (P11, P12)
+  - [x] 10.6 Rewrite `InvestigationLayer.nofuture.pbt.test.tsx` as `src/ui/room/RoomScreen.nofuture.pbt.test.tsx` (P11, P12)
     - P11: for generated cursors and room states reachable at c (Notebook open on each Page, Under_The_Hood open or closed, playback paused, scene stub or Backdrop, Hidden_Pins), the RoomScreen DOM from the Ledger equals the DOM from `truncated(c)`. 15 runs plus the 15 `BOUNDARY_CURSORS` as examples; 180 s.
     - P12: after generated action sequences (scrub, play, pause, ticks, Notebook open and close, Page switch, pin, unpin, ask, repeated room and Machine_Card asks at the same Cursor, accuse, Reveal), the DOM has no ID of an entry with t > c and no Future-only token, comma-grouped numbers read as one token. 15 runs; 180 s.
     - Task 12.2 adds the Guide and Hint states. Vacuity guards: Notebook pages and the scene/Backdrop choice each from dedicated weighted arbitraries, counted. Delete the old file in this task, only after the new one passes; run the new file three times.
     - _Requirements: 20.1, 20.2, 20.3, 20.4, 20.5, 27.1, 27.2_
-  - [ ] 10.7 Rewrite the other `InvestigationLayer.*` test files
+  - [x] 10.7 Rewrite the other `InvestigationLayer.*` test files
     - `InvestigationLayer.online.test.tsx` → `room/RoomScreen.online.test.tsx`: same fake-`fetch` cases asked from the Witnesses page; the unreachable text in the Top_Bar.
     - `InvestigationLayer.render-count.test.tsx` → `room/RoomScreen.render-count.test.tsx`: `TrendChart` (Machines page, "Last 8 hours" open), the witness list (Witnesses page) and `SeanceSwitch` (Menu open) do not re-render over 10 cursor steps; plus 25.3 (Top_Bar shell, Menu and a closed Notebook do not re-render; the Objective_Tracker only when its text changes).
     - `InvestigationLayer.should.test.tsx` → `room/RoomScreen.should.test.tsx`: Return to → Jump to Known_End cases; testimony history → Conversation_Log cases; Reveal confirmation on the Accuse page; Clear all pins on the Clues page.
     - Each old file is deleted in this task only after its replacement passes.
     - _Requirements: 1.6, 5.6, 11.7, 21.5, 25.1, 25.3, 27.1_
-  - [ ] 10.8 Rewrite `src/ui/case-1.solve.scenario.test.tsx` in place for the room
+  - [x] 10.8 Rewrite `src/ui/case-1.solve.scenario.test.tsx` in place for the room
     - Séance offline stored `on`, a `fetch` stub that fails the test if called, an onboarding store at `skipped` (task 11.8 adds the "Skip guide" press), keyboard only with `tabTo`. Steps: Enter on the Cold_Open; open the Notebook, Accuse tab, "Motor overheated", Accuse, "CONTRADICTED" at 660; on the Track Page Down ×5 and Right ×10 to 370; Machines tab, pin `EV-SPD-015610`; Right to 371, pin `EV-SPD-015611`; Right ×9 to 380, Clues tab, pin `EV-STS-015620-B1` in the alarm Printouts; Tab to the Room_Witness_Control (Backdrop Hotspots in jsdom), arrow to The Belt, Enter, read The Belt's reply in the Conversation_Log; Accuse tab, "Conveyor jammed", Accuse, "SUPPORTED"; the three coroner step labels. Timeout 120 s.
     - _Requirements: 4.9, 21.3, 22.1, 27.3_
-  - [ ] 10.9 Adapt the remaining old-layout tests, then delete `InvestigationLayer.tsx` and `layer.ts`
+  - [x] 10.9 Adapt the remaining old-layout tests, then delete `InvestigationLayer.tsx` and `layer.ts`
     - Per the design's Test migration table: `App.test.tsx` (focus on Play/Pause with progress `skipped`, room landmarks, Simulated labels on the Accuse page); `App.shell.test.tsx` (open the Menu first; focus back on the Menu button after a replay); `panels/SeanceSwitch.test.tsx` (open the Menu); `panels/VerdictPanel.test.tsx` and `panels/CoronerView.test.tsx` (`openRoom`, `openPage('accuse')`); `panels/EvidenceBoard.test.tsx` (pin from a Machine_Card and an alarm Printout); `panels/charts/SignalChart.hover.test.tsx` (hover on a Sparkline); `panels/WitnessPanel.test.tsx` (`renderApp` cases open the Witnesses page); `panels/SceneSlot.test.tsx` (layer cases through `openRoom`); `panels/Scrubber.test.tsx` (the button and help cases move to `room/ReplayDeck.test.tsx`).
     - Then delete `src/ui/screens/InvestigationLayer.tsx` and `src/ui/test-support/layer.ts`; a search finds no import of either. No other test file is deleted. The property file count in `src/ui` is unchanged by this group.
     - _Requirements: 1.2, 5.12, 27.1, 27.2, D1_
-  - [ ] 10.10 Checkpoint: run `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario`, and `npm run build`; all pass
+  - [x] 10.10 Checkpoint: run `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario`, and `npm run build`; all pass
     - `build` checks that the room code stays in the entry chunk and the scene chunk still loads lazily; delete `dist/` afterwards. The `no-future-knowledge-review` hook runs on each `.tsx` edit in this group; address any finding before the checkpoint.
     - _Requirements: 26.4, 26.6_
 

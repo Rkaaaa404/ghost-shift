@@ -11,11 +11,12 @@ import { caseDataFor, readyState } from '../test-support/arbitraries';
 import { createFakeFetch } from '../test-support/fake-fetch';
 import {
   accuse,
-  openLayer,
+  openPage,
+  openRoom,
   pin,
   scrubTo,
   section,
-} from '../test-support/layer';
+} from '../test-support/room';
 import { renderWithReducer } from '../test-support/render';
 import { AlarmLog } from './AlarmLog';
 import { EvidenceBoard } from './EvidenceBoard';
@@ -102,9 +103,12 @@ describe('EvidenceBoard (13.1, 13.3 to 13.8)', () => {
     expect(first.textContent).toContain('Alarm 1: TORQUE WARNING');
     // Order (12.2): witness name, time, summary, then the ID.
     const text = first.textContent ?? '';
-    const at = ['The Logbook', '01:56:20', 'Alarm 1: TORQUE WARNING', 'EV-ALM-1'].map(
-      (part) => text.indexOf(part),
-    );
+    const at = [
+      'The Logbook',
+      '01:56:20',
+      'Alarm 1: TORQUE WARNING',
+      'EV-ALM-1',
+    ].map((part) => text.indexOf(part));
     expect(at.every((i) => i >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
   });
@@ -214,11 +218,12 @@ describe('EvidenceBoard (13.1, 13.3 to 13.8)', () => {
       { kind: 'reply', status: 405, body: { error: 'Method not allowed' } },
       { kind: 'reply', status: 500, body: { error: 'down' } },
     );
-    const { user } = await openLayer({ offline: false, fetch: f });
+    const { user } = await openRoom({ offline: false, fetch: f });
     await scrubTo(user, 380);
     await pin(user, later);
     await scrubTo(user, 370);
-    const accusePanel = section(copy.h.accuse);
+    await openPage(user, 'accuse');
+    const accusePanel = section(copy.notebook.pageHeadings.accuse);
     expect(
       within(accusePanel).getByText('Evidence attached: 0 pin(s)'),
     ).toBeDefined();
@@ -239,9 +244,12 @@ describe('EvidenceBoard (13.1, 13.3 to 13.8)', () => {
     expect(stored.ok && stored.value.pins).toEqual([]);
 
     vi.mocked(narrate).mockClear();
+    await openPage(user, 'witnesses');
     await user.click(screen.getByRole('radio', { name: 'The Belt' }));
     await user.click(screen.getByRole('button', { name: copy.intent.observe }));
-    await within(section(copy.h.testimony)).findByText(/The Belt at 01:56:10/);
+    await within(section(copy.h.testimony)).findByText(
+      copy.conversation.askedAt('01:56:10'),
+    );
     const posted = f.calls.find((c) => c.method === 'POST');
     expect(posted).toBeDefined();
     const body = JSON.parse(posted?.body ?? '{}') as {
@@ -262,10 +270,14 @@ describe('EvidenceBoard (13.1, 13.3 to 13.8)', () => {
     expect(document.body.outerHTML).not.toContain(later);
 
     await scrubTo(user, 380);
+    await openPage(user, 'clues');
     expect(boardItems()).toHaveLength(1);
     expect(boardItems()[0]?.textContent).toContain(later);
+    await openPage(user, 'accuse');
     expect(
-      within(section(copy.h.accuse)).getByText('Evidence attached: 1 pin(s)'),
+      within(section(copy.notebook.pageHeadings.accuse)).getByText(
+        'Evidence attached: 1 pin(s)',
+      ),
     ).toBeDefined();
   });
 });

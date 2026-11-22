@@ -115,7 +115,15 @@ export const ReplayDeck = memo(function ReplayDeck({
         <button
           type="button"
           disabled={cursor === knownEnd}
-          onClick={() => dispatch({ type: 'knownEndJump' })}
+          onClick={(e) => {
+            dispatch({ type: 'knownEndJump' });
+            // The button disables itself at Known_End, so focus moves to the
+            // Track and does not fall to the page, as "Return to" did.
+            e.currentTarget
+              .closest('.gs-deck')
+              ?.querySelector<HTMLElement>('[role="slider"]')
+              ?.focus();
+          }}
         >
           <PlayerTimeText
             template={copy.deck.jumpTo}

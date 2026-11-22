@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CaseData } from './data/load-case';
 import { copy } from './copy';
 import { caseDataFor } from './test-support/arbitraries';
-import { renderApp } from './test-support/render';
+import { memoryOnboarding, renderApp } from './test-support/render';
+import { openPage } from './test-support/room';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -26,30 +27,13 @@ function deferred(): {
   return { promise, resolve, reject };
 }
 
-const REGIONS = [
-  copy.h.timeline,
-  copy.h.events,
-  copy.h.signals,
-  copy.h.trend,
-  copy.h.wireTap,
-  copy.h.alarmLog,
-  copy.h.status,
-  copy.h.notes,
-  copy.h.witnesses,
-  copy.h.testimony,
-  copy.h.board,
-  copy.h.accuse,
-  copy.h.verdict,
-  copy.h.coroner,
-];
-
 describe('App: loading (2.1, 2.4, 2.5, 2.7)', () => {
   it('uses only the injected loadCase and creates no worker (2.7)', async () => {
     const WorkerSpy = vi.fn();
     vi.stubGlobal('Worker', WorkerSpy);
     const { deps, user } = renderApp();
     await user.click(open());
-    await screen.findByRole('region', { name: copy.h.timeline });
+    await screen.findByRole('region', { name: copy.deck.heading });
     expect(deps.loadCase).toHaveBeenCalled();
     expect(WorkerSpy).not.toHaveBeenCalled();
   });
@@ -80,22 +64,24 @@ describe('App: loading (2.1, 2.4, 2.5, 2.7)', () => {
     await user.click(open());
     await user.click(await screen.findByRole('button', { name: 'Retry' }));
     expect(
-      await screen.findByRole('region', { name: copy.h.timeline }),
+      await screen.findByRole('region', { name: copy.deck.heading }),
     ).toBeInTheDocument();
     expect(loadCase).toHaveBeenCalledTimes(2);
   });
 });
 
-describe('App: cold open to investigation (3.3, 3.4)', () => {
-  it('shows the layer with focus on the Scrubber target when the ledger is ready', async () => {
-    const { user } = renderApp();
+describe('App: cold open to investigation (3.3, 3.4, 5.12)', () => {
+  it('shows the room with focus on Play/Pause when the ledger is ready and the guide is skipped', async () => {
+    const { user } = renderApp({
+      onboarding: memoryOnboarding({ kind: 'skipped' }),
+    });
     await waitFor(() => expect(open()).toBeInTheDocument());
     await act(async () => {
       await Promise.resolve();
     });
     await user.click(open());
     const slider = await screen.findByRole('slider', { name: 'Scrub time' });
-    expect(slider).toHaveFocus();
+    expect(screen.getByRole('button', { name: copy.deck.play })).toHaveFocus();
     expect(slider).toHaveAttribute('aria-valuenow', '660');
     expect(slider).toHaveAttribute('aria-valuetext', '02:01:00');
     expect(
@@ -105,7 +91,10 @@ describe('App: cold open to investigation (3.3, 3.4)', () => {
 
   it('shows the loading status first, then the layer, when dismissed while loading (3.4)', async () => {
     const pending = deferred();
-    const { user } = renderApp({ loadCase: () => pending.promise });
+    const { user } = renderApp({
+      loadCase: () => pending.promise,
+      onboarding: memoryOnboarding({ kind: 'skipped' }),
+    });
     await user.click(open());
     expect(screen.getByRole('status')).toHaveTextContent(copy.loading);
     expect(screen.queryAllByRole('region')).toHaveLength(0);
@@ -113,9 +102,8 @@ describe('App: cold open to investigation (3.3, 3.4)', () => {
       pending.resolve(caseDataFor());
       await pending.promise;
     });
-    expect(
-      await screen.findByRole('slider', { name: 'Scrub time' }),
-    ).toHaveFocus();
+    await screen.findByRole('slider', { name: 'Scrub time' });
+    expect(screen.getByRole('button', { name: copy.deck.play })).toHaveFocus();
     expect(screen.queryByText(copy.loading)).toBeNull();
   });
 
@@ -123,7 +111,7 @@ describe('App: cold open to investigation (3.3, 3.4)', () => {
     const { user } = renderApp();
     await user.keyboard('{Escape}');
     expect(
-      await screen.findByRole('region', { name: copy.h.timeline }),
+      await screen.findByRole('region', { name: copy.deck.heading }),
     ).toBeInTheDocument();
   });
 });
@@ -139,33 +127,82 @@ describe('App: Simulated label and regions (1.1, 1.2)', () => {
       pending.resolve(caseDataFor());
       await pending.promise;
     });
-    await screen.findByRole('region', { name: copy.h.timeline });
+    await screen.findByRole('region', { name: copy.deck.heading });
     expect(screen.getAllByText(copy.simulated).length).toBeGreaterThanOrEqual(
       1,
     );
   });
 
-  it('shows the label in the Verdict and Coroner regions', async () => {
-    const { user } = renderApp();
+  it('shows the label in the Verdict and Coroner regions of the Accuse page', async () => {
+    const { user } = renderApp({
+      onboarding: memoryOnboarding({ kind: 'skipped' }),
+    });
     await user.click(open());
+    await screen.findByRole('region', { name: copy.deck.heading });
+    await openPage(user, 'accuse');
     for (const name of [copy.h.verdict, copy.h.coroner]) {
       const region = await screen.findByRole('region', { name });
       expect(within(region).getByText(copy.simulated)).toBeVisible();
     }
   });
 
-  it('has every region with a heading and a region role', async () => {
-    const { user } = renderApp();
+  it('has the room landmarks, and every panel of each Page as a region with a heading', async () => {
+    const { user } = renderApp({
+      onboarding: memoryOnboarding({ kind: 'skipped' }),
+    });
     await user.click(open());
-    await screen.findByRole('region', { name: copy.h.timeline });
-    for (const name of REGIONS) {
-      const region = screen.getByRole('region', { name });
-      expect(within(region).getByRole('heading', { name })).toBeInTheDocument();
-    }
+    await screen.findByRole('region', { name: copy.deck.heading });
+    // The banner, the main landmark "Line 3", and the deck (the old Timeline) (1.7).
     expect(screen.getByRole('banner')).toBeInTheDocument();
-    expect(screen.getByRole('main')).toBeInTheDocument();
+    const main = screen.getByRole('main', { name: copy.room.title });
+    expect(
+      within(main).getByRole('heading', { name: copy.room.title }),
+    ).toBeInTheDocument();
+    const deck = screen.getByRole('region', { name: copy.deck.heading });
+    expect(
+      within(deck).getByRole('heading', { name: copy.deck.heading }),
+    ).toBeInTheDocument();
+    // The old panels live on the Pages: one region with a heading each.
+    const regionsOf: Readonly<Record<string, readonly string[]>> = {
+      witnesses: [copy.h.witnesses, copy.h.testimony],
+      clues: [copy.h.board, copy.h.alarmLog, copy.h.notes],
+      accuse: [
+        copy.notebook.pageHeadings.accuse,
+        copy.h.verdict,
+        copy.h.coroner,
+      ],
+    };
+    for (const [page, names] of Object.entries(regionsOf)) {
+      await openPage(user, page as 'witnesses' | 'clues' | 'accuse');
+      for (const name of names) {
+        const region = screen.getByRole('region', { name });
+        expect(
+          within(region).getByRole('heading', { name }),
+          `${page}: ${name}`,
+        ).toBeInTheDocument();
+      }
+    }
+    // The Machines page holds the signal, trend, status and wire tap panels as cards and a disclosure.
+    await openPage(user, 'machines');
+    for (const name of [
+      copy.machines.name.CUR,
+      copy.machines.name.TMP,
+      copy.machines.name.SPD,
+      copy.machines.name.VIB,
+    ]) {
+      expect(
+        within(screen.getByRole('article', { name })).getByRole('heading', {
+          name,
+        }),
+      ).toBeInTheDocument();
+    }
+    expect(
+      screen.getByRole('button', { name: copy.machines.underTheHood }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: copy.room.notebook }),
+    ).toBeInTheDocument();
   });
-
   it('injects every colour token as a custom property', async () => {
     renderApp();
     const css = document.querySelector('style')?.textContent ?? '';
@@ -178,7 +215,7 @@ describe('App: live regions', () => {
   it('renders the polite and verdict regions once the layer is shown', async () => {
     const { user, container } = renderApp();
     await user.click(open());
-    await screen.findByRole('region', { name: copy.h.timeline });
+    await screen.findByRole('region', { name: copy.deck.heading });
     expect(container.querySelector('[data-live="polite"]')).toBeInTheDocument();
     expect(
       container.querySelector('[data-live="verdict"]'),

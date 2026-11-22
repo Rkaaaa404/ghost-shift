@@ -10,6 +10,7 @@ import type { AppDeps, OnboardingStore, PreferenceStore } from '../app-deps';
 import type { AudioEngine } from '../audio/audio-engine';
 import { MAX_PINS } from '../constants';
 import { buildLedgerIndex } from '../data/ledger-index';
+import type { Ticker } from '../room/ticker';
 import type { CaseData } from '../data/load-case';
 import {
   CaseDataContext,
@@ -41,6 +42,8 @@ export interface RenderAppOptions {
   loadCase?: () => Promise<CaseData>;
   /** Test scene module loader; production code never passes one. */
   sceneLoader?: () => Promise<unknown>;
+  /** The playback ticker; a test that plays passes a fake one (D3). */
+  ticker?: Ticker;
 }
 
 export function memoryPreferences(
@@ -99,6 +102,7 @@ export function renderApp(options: RenderAppOptions = {}) {
     ...(options.sceneLoader === undefined
       ? {}
       : { sceneLoader: options.sceneLoader }),
+    ...(options.ticker === undefined ? {} : { ticker: options.ticker }),
   };
   const user = userEvent.setup();
   const utils = render(<App deps={deps} />);

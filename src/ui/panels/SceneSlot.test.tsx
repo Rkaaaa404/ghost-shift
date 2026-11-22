@@ -7,8 +7,8 @@ import { deriveSceneViewModel } from '../scene-model';
 import type { SceneProps } from '../scene-model';
 import { caseDataFor } from '../test-support/arbitraries';
 import { defaultLedger } from '../test-support/ledgers';
-import { openLayer, section } from '../test-support/layer';
 import { renderApp } from '../test-support/render';
+import { openPage, openRoom, section } from '../test-support/room';
 import { ColdOpenScene, DEFAULT_SCENE_LOADER, SceneSlot } from './SceneSlot';
 
 const MODEL = deriveSceneViewModel(defaultLedger(), 660, {
@@ -82,36 +82,53 @@ describe('SceneSlot (16.7, 16.8)', () => {
     expect(onSelect).toHaveBeenCalledWith('belt');
   });
 
-  it('renders nothing when the loader rejects, and the layer still works', async () => {
+  it('renders nothing when the loader rejects, and the room still works with the Backdrop', async () => {
     stubWebgl2(true);
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    await openLayer({ sceneLoader: () => Promise.reject(new Error('no')) });
+    const { user } = await openRoom({
+      sceneLoader: () => Promise.reject(new Error('no')),
+    });
     await waitFor(() => expect(screen.queryByTestId('test-scene')).toBeNull());
     expect(
       screen.getByRole('slider', { name: copy.scrub.label }),
     ).toBeDefined();
+    await waitFor(() =>
+      expect(
+        screen.getByRole('group', { name: copy.room.witnessGroup }),
+      ).toBeDefined(),
+    );
+    await openPage(user, 'witnesses');
     expect(section(copy.h.witnesses)).toBeDefined();
   });
 
   it('renders nothing when the module has no Scene export', async () => {
     stubWebgl2(true);
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    await openLayer({ sceneLoader: () => Promise.resolve({}) });
+    const { user } = await openRoom({
+      sceneLoader: () => Promise.resolve({}),
+    });
     await waitFor(() => expect(screen.queryByTestId('test-scene')).toBeNull());
+    await waitFor(() =>
+      expect(
+        screen.getByRole('group', { name: copy.room.witnessGroup }),
+      ).toBeDefined(),
+    );
+    await openPage(user, 'witnesses');
     expect(section(copy.h.witnesses)).toBeDefined();
   });
 
   it('selecting The Belt from the scene asks observe and leaves focus where it was', async () => {
     stubWebgl2(true);
-    const { user } = await openLayer({ sceneLoader: testSceneLoader });
+    const { user } = await openRoom({ sceneLoader: testSceneLoader });
     const part = await screen.findByRole('button', { name: 'scene belt' });
     act(() => part.focus());
     await user.keyboard('{Enter}');
+    // The room ask opens the Notebook on the Witnesses page (2.2).
     const belt = screen.getByRole('radio', { name: 'The Belt' });
     expect(belt.getAttribute('aria-checked')).toBe('true');
     expect(
       await within(section(copy.h.testimony)).findByText(
-        copy.testimonyLabel('The Belt', '02:01:00'),
+        copy.conversation.askedAt('02:01:00'),
       ),
     ).toBeDefined();
     expect(document.activeElement).toBe(part);
@@ -169,7 +186,8 @@ describe('ColdOpenScene (3.8, 16.7)', () => {
 
 describe('Witness_Panel scene hook (11.3)', () => {
   it('marks each witness radio with data-gs-witness', async () => {
-    await openLayer();
+    const { user } = await openRoom();
+    await openPage(user, 'witnesses');
     const radios = within(section(copy.h.witnesses)).getAllByRole('radio');
     expect(radios.map((r) => r.getAttribute('data-gs-witness'))).toEqual([
       ...WITNESSES,

@@ -7,6 +7,11 @@ import type { TokenName } from './tokens';
 const css = readFileSync(new URL('./app.css', import.meta.url), 'utf8');
 const noComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
 
+/** Layout lengths app.css uses beside the colour tokens; each needs a default declared in app.css. */
+const LAYOUT_VARIABLES: readonly string[] = ['--gs-deck-height'];
+/** The one animation allowed to be shorter than a second: it plays once as the Notebook opens. */
+const ENTRANCE_ANIMATION = 'gs-notebook-in';
+
 interface Rule {
   selector: string;
   body: string;
@@ -154,13 +159,21 @@ describe('app.css', () => {
   });
 
   it('declares every --gs-* variable it uses', () => {
-    const declared = new Set(TOKEN_NAMES.map(cssVar));
-    const used = new Set(noComments.match(/--gs-[A-Za-z0-9]+/g) ?? []);
+    const declared = new Set<string>(TOKEN_NAMES.map(cssVar));
+    const used = new Set(
+      noComments.match(/--gs-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*/g) ?? [],
+    );
     expect(used.size).toBeGreaterThan(0);
-    for (const name of used)
+    for (const name of used) {
+      if (LAYOUT_VARIABLES.includes(name)) {
+        // A layout variable is a length, not a colour token: app.css gives it a default,
+        // and the room sets it from a size it measures.
+        expect(noComments, name).toMatch(new RegExp(`${name}\\s*:`));
+        continue;
+      }
       expect(declared.has(name as never), name).toBe(true);
+    }
   });
-
   it('injects every token as a custom property', () => {
     const root = tokensToCss();
     for (const name of TOKEN_NAMES) {
@@ -168,22 +181,30 @@ describe('app.css', () => {
     }
   });
 
-  it('has no animation shorter than one second', () => {
+  it('has no animation shorter than one second, except the one-shot Notebook entrance of at most 200 ms', () => {
     const periods: number[] = [];
+    let entrances = 0;
     for (const rule of rules()) {
       for (const { property, value } of declarations(rule.body)) {
         if (property !== 'animation' && property !== 'animation-duration')
           continue;
-        for (const m of value.matchAll(/(\d+(?:\.\d+)?)(ms|s)\b/g)) {
-          const n = Number(m[1]);
-          periods.push(m[2] === 'ms' ? n / 1000 : n);
+        const lengths = [...value.matchAll(/(\d+(?:\.\d+)?)(ms|s)\b/g)].map(
+          (m) => (m[2] === 'ms' ? Number(m[1]) / 1000 : Number(m[1])),
+        );
+        if (value.includes(ENTRANCE_ANIMATION)) {
+          // Opacity and a small slide, played once as the Notebook appears (D7, 23.1).
+          entrances += 1;
+          expect(value, 'the entrance does not loop').not.toMatch(/infinite/);
+          for (const n of lengths) expect(n).toBeLessThanOrEqual(0.2);
+          continue;
         }
+        periods.push(...lengths);
       }
     }
+    expect(entrances).toBe(1);
     expect(periods.length).toBeGreaterThan(0);
     for (const p of periods) expect(p).toBeGreaterThanOrEqual(1);
   });
-
   it('has a prefers-reduced-motion block that turns off animation, transition and smooth scroll', () => {
     const at = noComments.indexOf('@media (prefers-reduced-motion: reduce)');
     expect(at).toBeGreaterThanOrEqual(0);

@@ -43,7 +43,7 @@ export function UnderTheHood({
               <TermButton term="PLC" />
               <TermButton term="Modbus register" />
             </p>
-            <WireTapPanel cursor={cursor} index={index} worker={worker} />
+            <WireTapPanel cursor={cursor} index={index} worker={worker} pins />
           </>
         ) : null}
       </div>

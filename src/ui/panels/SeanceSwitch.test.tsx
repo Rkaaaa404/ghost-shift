@@ -10,11 +10,19 @@ import {
   renderPanel,
 } from '../test-support/render';
 import { createPreferenceStore } from '../storage';
+import { openPage } from '../test-support/room';
 import { SeanceSwitch } from './SeanceSwitch';
 
-async function openLayer(user: ReturnType<typeof renderApp>['user']) {
+/** Dismisses the cold open and shows the room; the switch is in the Menu, so it stays closed until a test opens it. */
+async function openRoom(user: ReturnType<typeof renderApp>['user']) {
   await user.keyboard('{Enter}');
   await screen.findByRole('slider', { name: copy.scrub.label });
+}
+
+/** The room with the Menu open, where the Séance offline switch lives (1.4). */
+async function openMenu(user: ReturnType<typeof renderApp>['user']) {
+  await openRoom(user);
+  await user.click(screen.getByRole('button', { name: copy.room.menu }));
 }
 
 const seanceSwitch = (): HTMLElement =>
@@ -34,7 +42,7 @@ describe('SeanceSwitch (12.1 to 12.6)', () => {
     const prefs = memoryPreferences(null);
     const write = vi.spyOn(prefs, 'write');
     const { user } = renderApp({ preferences: prefs });
-    await openLayer(user);
+    await openMenu(user);
     const sw = seanceSwitch();
     expect(sw.getAttribute('aria-checked')).toBe('false');
     act(() => sw.focus());
@@ -58,7 +66,7 @@ describe('SeanceSwitch (12.1 to 12.6)', () => {
     );
     const fetchFn = createFakeFetch({ kind: 'throw' });
     const { user } = renderApp({ preferences: prefs, fetch: fetchFn });
-    await openLayer(user);
+    await openMenu(user);
     expect(seanceSwitch().getAttribute('aria-checked')).toBe('true');
     // Offline from the start: no probe (U5).
     expect(fetchFn.calls).toHaveLength(0);
@@ -78,7 +86,7 @@ describe('SeanceSwitch (12.1 to 12.6)', () => {
     const prefs = createPreferenceStore(() => throwing);
     const fetchFn = createFakeFetch({ kind: 'throw' });
     const { user } = renderApp({ preferences: prefs, fetch: fetchFn });
-    await openLayer(user);
+    await openMenu(user);
     const sw = seanceSwitch();
     expect(sw.getAttribute('aria-checked')).toBe('false');
     await user.click(sw);
@@ -86,12 +94,13 @@ describe('SeanceSwitch (12.1 to 12.6)', () => {
     expect(prefs.read()).toBe(true);
 
     const calls = fetchFn.calls.length;
+    await openPage(user, 'witnesses');
     await user.click(screen.getByRole('button', { name: copy.intent.observe }));
     const testimony = screen
       .getByRole('heading', { name: copy.h.testimony })
       .closest('section') as HTMLElement;
     expect(
-      await within(testimony).findByText(/The Drive at 02:01:00/),
+      await within(testimony).findByText(copy.conversation.askedAt('02:01:00')),
     ).toBeDefined();
     expect(fetchFn.calls.length).toBe(calls);
     expect(screen.queryByText(copy.panelError)).toBeNull();
@@ -118,8 +127,17 @@ describe('SeanceSwitch (12.1 to 12.6)', () => {
 
   it('shows the unreachable text after a failed probe and removes it when the probe succeeds', async () => {
     const failing = renderApp({ fetch: createFakeFetch({ kind: 'throw' }) });
-    await openLayer(failing.user);
-    expect(await screen.findByText(copy.seance.unreachable)).toBeDefined();
+    await openRoom(failing.user);
+    // The Top_Bar carries it with the Menu closed (1.6) ...
+    const bar = (): HTMLElement => screen.getByRole('banner');
+    expect(
+      await within(bar()).findByText(copy.seance.unreachable),
+    ).toBeDefined();
+    // ... and the switch repeats it beside itself when the Menu is open.
+    await failing.user.click(
+      screen.getByRole('button', { name: copy.room.menu }),
+    );
+    expect(screen.getAllByText(copy.seance.unreachable)).toHaveLength(2);
     failing.unmount();
 
     const ok = renderApp({
@@ -129,7 +147,7 @@ describe('SeanceSwitch (12.1 to 12.6)', () => {
         body: { error: 'Method not allowed' },
       }),
     });
-    await openLayer(ok.user);
+    await openRoom(ok.user);
     await vi.waitFor(() =>
       expect(screen.queryByText(copy.seance.unreachable)).toBeNull(),
     );

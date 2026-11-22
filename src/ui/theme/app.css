@@ -221,62 +221,6 @@ a,
   margin: 0;
 }
 
-/* Investigation layer. */
-.gs-layer {
-  padding: 0.75rem;
-}
-
-.gs-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem 1rem;
-  margin-bottom: 0.75rem;
-}
-
-.gs-main {
-  display: grid;
-  gap: 0 0.75rem;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-}
-
-.gs-top {
-  grid-column: 1 / -1;
-}
-
-.gs-col {
-  min-width: 0;
-  padding: 4px;
-}
-
-@media (min-width: 760px) {
-  .gs-main {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .gs-col-c {
-    grid-column: 1 / -1;
-  }
-}
-
-@media (min-width: 1180px) {
-  .gs-main {
-    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
-  }
-
-  .gs-col-c {
-    grid-column: auto;
-  }
-}
-
-@media (min-width: 1280px) {
-  .gs-col {
-    max-height: calc(100vh - 12rem);
-    overflow-y: auto;
-  }
-}
-
 /* Timeline: slider track, thumb and event list. */
 .gs-scrub-time {
   margin: 0;
@@ -716,12 +660,6 @@ a,
   max-height: min(45vh, 480px);
 }
 
-/* Temporary: the old layer keeps a 16:9 box until the Room_Screen replaces it (removed in investigation-room 10.1). */
-.gs-main > .gs-scene {
-  aspect-ratio: 16 / 9;
-  max-height: min(45vh, 480px);
-}
-
 /* Should items: shell controls, probe, hover, trend points, history. */
 .gs-shell-controls {
   display: flex;
@@ -887,7 +825,7 @@ html[data-effects='reduced'] *::after {
   left: 0;
   min-width: 14rem;
   max-width: 22rem;
-  max-height: calc(100dvh - 48px - 8rem);
+  max-height: calc(100dvh - 48px - var(--gs-deck-height, 8rem));
   overflow-y: auto;
   padding: 0.6rem 0.8rem;
   background: var(--gs-raised);
@@ -1118,4 +1056,158 @@ html[data-effects='reduced'] *::after {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/*
+ * Room screen (investigation-room 1, 2, 8, 24). Four grid rows: the top bar,
+ * the room, the foreman note row and the replay deck. The page never scrolls;
+ * only a Notebook page does (24.5).
+ */
+.gs-room {
+  --gs-deck-height: 8rem;
+  position: relative;
+  display: grid;
+  height: 100dvh;
+  overflow: hidden;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(48px, auto) minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'top'
+    'room'
+    'guide'
+    'deck';
+}
+
+.gs-room > .gs-topbar {
+  grid-area: top;
+}
+
+.gs-room-view {
+  grid-area: room;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--gs-shedBg);
+}
+
+.gs-room-slot {
+  width: 100%;
+  height: 100%;
+}
+
+/* The scene fills the Room_View whatever size the Notebook leaves it (2.1). */
+.gs-room-view .gs-scene {
+  width: 100%;
+  height: 100%;
+}
+
+.gs-room > .gs-deck-slot {
+  grid-area: deck;
+  min-width: 0;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.gs-room > .gs-guide-row {
+  grid-area: guide;
+  max-height: 96px;
+  overflow-y: auto;
+}
+
+/* Below 1280 px the Notebook covers the room, on a higher layer. */
+.gs-notebook {
+  grid-area: room;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--gs-panel);
+  border-left: 2px solid var(--gs-border);
+  animation: gs-notebook-in 160ms ease-out;
+}
+
+/* At 1280 px and wider it is a second column and the room takes the rest.
+   The column appears at once, so the canvas resizes once (D7). */
+@media (min-width: 1280px) {
+  .gs-room[data-notebook='open'] {
+    grid-template-columns: minmax(0, 1fr) min(50vw, 44rem);
+    grid-template-areas:
+      'top top'
+      'room notebook'
+      'guide guide'
+      'deck deck';
+  }
+
+  .gs-room[data-notebook='open'] > .gs-notebook {
+    grid-area: notebook;
+  }
+}
+
+@keyframes gs-notebook-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+
+.gs-notebook-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0.6rem 0;
+  border-bottom: 1px solid var(--gs-border);
+}
+
+.gs-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.gs-tab {
+  border-bottom-width: 3px;
+}
+
+/* The selected tab has a solid underline and bold text, never colour alone (22.8). */
+.gs-tab-selected {
+  font-weight: 700;
+  border-bottom: 3px solid var(--gs-text);
+  background: var(--gs-panel);
+}
+
+.gs-notebook-page {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.6rem 0.8rem;
+}
+
+.gs-page-heading {
+  margin-bottom: 0.5rem;
+}
+
+.gs-machines {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.gs-machine-card {
+  padding: 0.5rem 0.7rem;
+  background: var(--gs-raised);
+  border: 1px solid var(--gs-border);
+}
+
+.gs-machine-title {
+  font-size: 1rem;
+}
+
+.gs-reading {
+  font-weight: 700;
+}
+
+.gs-deck-play {
+  min-width: 6rem;
 }
