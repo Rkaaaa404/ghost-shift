@@ -120,9 +120,9 @@ export const EvidenceBoard = memo(function EvidenceBoard({
                 }}
                 onKeyDown={(e) => onKeyDown(e, id)}
               >
-                <span className="gs-mono">{wallClock(entry.t)}</span>{' '}
                 <span>{WITNESS_NAMES[entry.witness]}</span>{' '}
-                <EvidenceLink id={id} /> <span>{entry.summary}</span>{' '}
+                <span className="gs-mono">{wallClock(entry.t)}</span>{' '}
+                <span>{entry.summary}</span> <EvidenceLink id={id} />{' '}
                 <button
                   type="button"
                   className="gs-pin"

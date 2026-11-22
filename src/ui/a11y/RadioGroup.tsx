@@ -6,6 +6,8 @@ export interface RadioOption<T extends string> {
   label: string;
   /** Secondary text, exposed as the accessible description. */
   description?: string;
+  /** A short label shown above the description and read with it (D25). */
+  descriptionLabel?: string;
   /** Extra data-* attributes for the button, for example to find it from outside. */
   data?: Readonly<Record<`data-${string}`, string>>;
 }
@@ -96,6 +98,15 @@ export function RadioGroup<T extends string>({
                 id={descriptionId}
                 className="gs-muted gs-radio-description"
               >
+                {/* The space stays outside the label span: a trailing space inside
+                    a nested span is dropped from the computed description. */}
+                {option.descriptionLabel === undefined ? null : (
+                  <>
+                    <span className="gs-radio-expect">
+                      {option.descriptionLabel}:
+                    </span>{' '}
+                  </>
+                )}
                 {option.description}
               </span>
             )}

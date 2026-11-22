@@ -100,6 +100,19 @@ describe('EvidenceBoard (13.1, 13.3 to 13.8)', () => {
     expect(first.textContent).toContain('01:56:20');
     expect(first.textContent).toContain('The Logbook');
     expect(first.textContent).toContain('Alarm 1: TORQUE WARNING');
+    // Order (12.2): witness name, time, summary, then the ID.
+    const text = first.textContent ?? '';
+    const at = ['The Logbook', '01:56:20', 'Alarm 1: TORQUE WARNING', 'EV-ALM-1'].map(
+      (part) => text.indexOf(part),
+    );
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+  });
+
+  it('is headed "Pinned clues"', () => {
+    setup(380);
+    expect(copy.h.board).toBe('Pinned clues');
+    expect(screen.getByRole('heading', { name: 'Pinned clues' })).toBeDefined();
   });
 
   it('unpins from the board, and the Readout control goes back to Pin', async () => {

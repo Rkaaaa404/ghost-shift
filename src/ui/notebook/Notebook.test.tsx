@@ -105,7 +105,10 @@ describe('Notebook (8.3 to 8.9)', () => {
       }),
     ).toBeNull();
     expect(
-      screen.getByRole('heading', { name: copy.notebook.pageHeadings.accuse }),
+      screen.getByRole('heading', {
+        name: copy.notebook.pageHeadings.accuse,
+        level: 2,
+      }),
     ).toBeInTheDocument();
   });
 
@@ -209,7 +212,12 @@ describe('Notebook (8.3 to 8.9)', () => {
       screen.getByRole('heading', { name: copy.h.notes, level: 3 }),
     ).toBeInTheDocument();
     await user.click(tab('Accuse'));
-    for (const h of [copy.h.accuse, copy.h.verdict, copy.h.coroner]) {
+    // The Incident_Report panel (task 8.7) is "Incident report", like the page.
+    for (const h of [
+      copy.notebook.pageHeadings.accuse,
+      copy.h.verdict,
+      copy.h.coroner,
+    ]) {
       expect(
         screen.getByRole('heading', { name: h, level: 3 }),
       ).toBeInTheDocument();

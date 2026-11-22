@@ -2,7 +2,7 @@ import { render } from '@testing-library/react';
 import fc from 'fast-check';
 import { useRef } from 'react';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { wallClock } from '../../engine';
+import { WITNESS_NAMES, wallClock } from '../../engine';
 import type { Narration } from '../../engine';
 import { LiveRegions } from '../a11y/LiveRegions';
 import { Panel } from '../components/Panel';
@@ -105,6 +105,24 @@ describe('P13: hidden-pin privacy and board no-future', () => {
         try {
           for (const id of hidden) expect(a.html).not.toContain(id);
           expect(b.html).toBe(a.html);
+          // Heading and item order (12.2): witness name, time, summary, ID.
+          expect(a.board).toContain(`>${copy.h.board}<`);
+          for (const id of visiblePins(last, full.index)) {
+            const entry = full.ledger.byId(id);
+            if (entry === undefined) continue;
+            const item = Array.from(
+              document.querySelectorAll<HTMLElement>('.gs-board-item'),
+            ).find((li) => li.textContent?.includes(id) === true);
+            const text = item?.textContent ?? '';
+            const at = [
+              WITNESS_NAMES[entry.witness],
+              wallClock(entry.t),
+              entry.summary,
+              id,
+            ].map((part) => text.indexOf(part));
+            expect(at.every((i) => i >= 0)).toBe(true);
+            expect([...at].sort((x, y) => x - y)).toEqual(at);
+          }
           const n = hiddenPinCount(last, full.index);
           expect(n).toBe(hidden.length);
           const notice = copy.hiddenPins(n, wallClock(c));

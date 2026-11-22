@@ -24,7 +24,9 @@ import type { HintInput, HintView } from './hints';
 
 const data = caseDataFor();
 const { ledger, index } = data;
-const NUM_RUNS = 200;
+// A weight-2 branch of 16 averages 50 runs at 400, far above the "> 10"
+// coverage checks; at 200 it averaged 25 and drew 9 about once in 200 runs.
+const NUM_RUNS = 400;
 let ctx: StepContext;
 
 beforeAll(async () => {

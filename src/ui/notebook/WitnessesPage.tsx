@@ -19,7 +19,11 @@ export function WitnessesPage({
         <WitnessPanel selected={state.selectedWitness} ask={ask} />
       </Panel>
       <Panel heading={copy.h.testimony} level={3}>
-        <TestimonyView state={state} />
+        <TestimonyView
+          state={state}
+          mode="conversation"
+          revealSeq={state.notebook.revealSeq}
+        />
       </Panel>
     </>
   );

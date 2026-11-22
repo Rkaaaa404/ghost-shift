@@ -906,3 +906,61 @@ html[data-effects='reduced'] *::after {
 .gs-sparkline .gs-chart-svg {
   max-height: 5rem;
 }
+
+/* Conversation log and evidence chips (investigation-room 7.2, 7.3). */
+.gs-conversation > li + li {
+  margin-top: 0.75rem;
+  padding-top: 0.5rem;
+  border-top: 1px dotted var(--gs-border);
+}
+
+.gs-question {
+  margin: 0;
+}
+
+.gs-shown-again {
+  border: 1px solid var(--gs-border);
+  padding: 0 0.35rem;
+  font-weight: bold;
+}
+
+.gs-chip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+/* Clues page printouts (investigation-room 8.2, 8.3, 12.3). */
+.gs-log-printouts {
+  list-style: none;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.gs-printout {
+  padding: 0.4rem 0.6rem;
+  background: var(--gs-paper);
+  color: var(--gs-paperInk);
+  border: 1px solid var(--gs-paperEdge);
+  border-top: 2px dotted var(--gs-paperEdge);
+}
+
+.gs-printouts .gs-note {
+  border: 1px solid var(--gs-paperEdge);
+  border-top: 2px dotted var(--gs-paperEdge);
+}
+
+.gs-terms {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+/* Cause lines in the incident report (investigation-room 8.5, D25). */
+.gs-radio-expect {
+  display: block;
+  font-size: 0.85rem;
+}

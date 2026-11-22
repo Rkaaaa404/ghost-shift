@@ -200,3 +200,83 @@ describe('VerdictPanel (14.1 to 14.13)', () => {
     }
   });
 });
+
+describe('VerdictPanel plain sentence and Hint_Record (13.3, 18.8)', () => {
+  function accusedAt(
+    cursor: number,
+    hypothesis: 'H1-motor-thermal' | 'H2-bearing' | 'H3-jam',
+    pins: string[] = [],
+  ) {
+    return applyActions(
+      readyState(data, { cursor: 380 }),
+      ...pins.map((id) => ({ type: 'pin' as const, id })),
+      { type: 'cursorSet', t: cursor },
+      { type: 'hypothesisSelected', hypothesis },
+      { type: 'accused' },
+    );
+  }
+
+  const cases = [
+    {
+      verdict: 'contradicted' as const,
+      state: () => accusedAt(660, 'H1-motor-thermal'),
+    },
+    {
+      verdict: 'insufficient' as const,
+      state: () => accusedAt(370, 'H1-motor-thermal'),
+    },
+    {
+      verdict: 'supported' as const,
+      state: () =>
+        accusedAt(380, 'H3-jam', [
+          'EV-SPD-015610',
+          'EV-SPD-015611',
+          'EV-STS-015620-B1',
+        ]),
+    },
+  ];
+
+  it.each(cases)(
+    '$verdict: the verdict word is followed by its plain sentence',
+    ({ verdict: word, state: make }) => {
+      const state = make();
+      expect(state.current?.result.verdict).toBe(word);
+      const { container } = renderPanel(
+        <VerdictPanel state={state} pins={[]} />,
+        { state, data },
+      );
+      const sentence = screen.getByText(copy.verdictPlain[word]);
+      const wordEl = container.querySelector('.gs-verdict-word');
+      expect(wordEl?.textContent).toContain(copy.verdict.word[word]);
+      expect(
+        wordEl !== null &&
+          wordEl.compareDocumentPosition(sentence) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    },
+  );
+
+  it('shows "Hints used: none" when no hint was opened before accusing', () => {
+    const state = accusedAt(660, 'H1-motor-thermal');
+    expect(state.current?.hintRecord).toEqual([]);
+    renderPanel(<VerdictPanel state={state} pins={[]} />, { state, data });
+    expect(screen.getByText('Hints used: none')).toBeDefined();
+  });
+
+  it('shows the tiers recorded with the accusation', () => {
+    const base = accusedAt(660, 'H1-motor-thermal');
+    if (base.current === null) throw new Error('setup');
+    const state = { ...base, current: { ...base.current, hintRecord: [1, 2, 3] as const } };
+    renderPanel(<VerdictPanel state={state} pins={[]} />, { state, data });
+    expect(screen.getByText('Hints used: 1, 2, 3')).toBeDefined();
+    expect(screen.queryByText('Hints used: none')).toBeNull();
+  });
+
+  it('shows no plain sentence or Hint_Record while the verdict is hidden', () => {
+    const base = accusedAt(660, 'H1-motor-thermal');
+    const state = applyActions(base, { type: 'cursorSet', t: 300 });
+    renderPanel(<VerdictPanel state={state} pins={[]} />, { state, data });
+    expect(screen.queryByText(copy.verdictPlain.contradicted)).toBeNull();
+    expect(screen.queryByText(/Hints used/)).toBeNull();
+  });
+});

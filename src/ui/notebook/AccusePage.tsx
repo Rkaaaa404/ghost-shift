@@ -7,7 +7,11 @@ import { CoronerView } from '../panels/CoronerView';
 import { VerdictPanel } from '../panels/VerdictPanel';
 import type { UiState } from '../state/state';
 
-/** The Accuse page: the incident report, the verdict and the coroner's report. */
+/**
+ * The Accuse page (13.1 to 13.7): the Incident_Report, the verdict and the
+ * coroner's report, each verdict panel with the Simulated label. Its "Accuse"
+ * button is the only one in the room (13.6).
+ */
 export function AccusePage({
   state,
   pins,
@@ -20,12 +24,13 @@ export function AccusePage({
   const coronerHeading = useRef<HTMLHeadingElement>(null);
   return (
     <>
-      <Panel heading={copy.h.accuse} level={3}>
+      <Panel heading={copy.notebook.pageHeadings.accuse} level={3}>
         <AccusationPanel
           selected={state.selectedHypothesis}
           pins={pins}
           resultSeq={state.current?.seq ?? null}
           verdictHeadingRef={verdictHeading}
+          hintRecord={state.hints.record}
         />
       </Panel>
       <Panel

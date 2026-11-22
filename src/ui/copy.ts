@@ -43,7 +43,7 @@ export const copy = {
     notes: 'Shift notes',
     witnesses: 'Witnesses',
     testimony: 'Testimony',
-    board: 'Evidence board',
+    board: 'Pinned clues',
     accuse: 'Accusation',
     verdict: 'Verdict',
     coroner: "Coroner's report",
@@ -148,13 +148,13 @@ export const copy = {
   },
 
   source: {
-    drive: 'Motor current · 40001',
-    stator: 'Winding temperature · 40002',
-    belt: 'Belt speed · 40003',
-    logbook: 'Status bits · 40004',
-    bearing: 'Vibration · 40005',
-    'day-shift': 'shift note',
-    'night-watch': 'shift note',
+    drive: 'Motor current sensor',
+    stator: 'Winding temperature sensor',
+    belt: 'Belt speed sensor',
+    logbook: 'PLC status and alarms',
+    bearing: 'Vibration sensor',
+    'day-shift': 'Shift note',
+    'night-watch': 'Shift notes',
   } as Readonly<Record<Witness, string>>,
   intent: {
     observe: 'What do you see now?',
@@ -208,9 +208,19 @@ export const copy = {
   close: 'Close',
 
   accuse: {
-    legend: 'Choose a root cause',
+    legend: 'What stopped Line 3?',
     button: 'Accuse',
+    expectLabel: 'What you would expect to see',
   },
+  /** One Cause_Line per hypothesis (13.7 to 13.11), worded from the checker rules. */
+  causeLine: {
+    'H1-motor-thermal':
+      'The winding heats up first. Current, speed and alarms change only after the heat.',
+    'H2-bearing':
+      'Vibration creeps up over the hours before. Friction then slows the line gradually, not all at once.',
+    'H3-jam':
+      'The belt slows first. The motor then strains and draws more current to push it.',
+  } as Readonly<Record<HypothesisId, string>>,
   hyp: {
     'H1-motor-thermal': 'Motor overheated',
     'H2-bearing': 'Bearing seized',

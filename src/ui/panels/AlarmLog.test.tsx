@@ -82,3 +82,64 @@ describe('AlarmLog and StatusPanel (7.1 to 7.5)', () => {
     expect(status?.textContent).toContain(copy.glyph.status);
   });
 });
+
+describe('AlarmLog printout variant (12.3)', () => {
+  function printouts(cursor: number) {
+    const out = renderPanel(
+      <AlarmLog cursor={cursor} index={data.index} variant="printout" />,
+      { data },
+    );
+    const slips = Array.from(
+      out.container.querySelectorAll<HTMLElement>('.gs-printout'),
+    );
+    return { ...out, slips };
+  }
+
+  it('shows nothing but the empty line before any alarm or status change', () => {
+    const { slips } = printouts(0);
+    expect(slips).toHaveLength(0);
+    expect(screen.getByText(copy.log.empty)).toBeDefined();
+  });
+
+  it('at 380 renders one slip per row with time, shape, summary, latched tag, ID and Pin, in that order', () => {
+    const { slips, container } = printouts(380);
+    expect(container.querySelector('table')).toBeNull();
+    const rows = data.index.logRowsUpTo(380);
+    expect(slips).toHaveLength(rows.length);
+    const alarm = slips.find((s) => s.textContent?.includes('EV-ALM-1'));
+    if (alarm === undefined) throw new Error('no EV-ALM-1 slip');
+    const text = alarm.textContent ?? '';
+    const entry = rows.find((r) => r.id === 'EV-ALM-1');
+    const at = [
+      '01:56:20',
+      copy.glyph.alarm,
+      entry?.summary ?? 'missing',
+      copy.latched,
+      'EV-ALM-1',
+    ].map((part) => text.indexOf(part));
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(
+      within(alarm).getByRole('button', { name: 'Pin EV-ALM-1' }),
+    ).toBeDefined();
+    const change = slips.find((s) =>
+      s.textContent?.includes('EV-STS-015620-B1'),
+    );
+    expect(change?.textContent).toContain(copy.glyph.status);
+    expect(change?.textContent).not.toContain(copy.latched);
+  });
+
+  it('at 379 has no EV-ALM-1 slip and no latched tag', () => {
+    const { container } = printouts(379);
+    expect(container.textContent).not.toContain('EV-ALM-1');
+    expect(container.textContent).not.toContain(copy.latched);
+  });
+
+  it('at 605 keeps the rows in time order', () => {
+    const { slips } = printouts(605);
+    const ids = data.index.logRowsUpTo(605).map((r) => r.id);
+    expect(slips.map((s) => ids.find((id) => s.textContent?.includes(id)))).toEqual(
+      ids,
+    );
+  });
+});

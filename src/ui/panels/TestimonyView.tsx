@@ -1,9 +1,11 @@
+import { useEffect, useRef } from 'react';
 import { WITNESS_NAMES, wallClock } from '../../engine';
 import type { Narration } from '../../engine';
 import { VisuallyHidden } from '../a11y/VisuallyHidden';
+import { EvidenceChip } from '../components/EvidenceChip';
 import { EvidenceLink } from '../components/EvidenceLink';
 import { copy } from '../copy';
-import { shownTestimony } from '../state/selectors';
+import { shownConversation, shownTestimony } from '../state/selectors';
 import type { TestimonyRecord, UiState } from '../state/state';
 
 /** The old layer shows the newest three records per witness (D12). */
@@ -35,16 +37,25 @@ function SourceLine({
   );
 }
 
-function Body({ record }: { record: TestimonyRecord }): React.JSX.Element {
+function Body({
+  record,
+  conversation = false,
+}: {
+  record: TestimonyRecord;
+  /** In the Conversation_Log the question line carries the time, and IDs are Evidence_Chips. */
+  conversation?: boolean;
+}): React.JSX.Element {
   const name = WITNESS_NAMES[record.witness];
   const time = wallClock(record.cursor);
   const body = record.body;
   if (body.kind === 'no-answer') {
     return (
       <>
-        <p className="gs-testimony-label">
-          <strong>{copy.testimonyLabel(name, time)}</strong>
-        </p>
+        {conversation ? null : (
+          <p className="gs-testimony-label">
+            <strong>{copy.testimonyLabel(name, time)}</strong>
+          </p>
+        )}
         <p>{copy.noAnswer}</p>
       </>
     );
@@ -54,9 +65,11 @@ function Body({ record }: { record: TestimonyRecord }): React.JSX.Element {
   }
   return (
     <>
-      <p className="gs-testimony-label">
-        <strong>{copy.testimonyLabel(name, time)}</strong>
-      </p>
+      {conversation ? null : (
+        <p className="gs-testimony-label">
+          <strong>{copy.testimonyLabel(name, time)}</strong>
+        </p>
+      )}
       {body.unsupported ? (
         <p>
           <span className="gs-stamp">
@@ -72,7 +85,11 @@ function Body({ record }: { record: TestimonyRecord }): React.JSX.Element {
             {claim.text}{' '}
             {claim.evidence_ids.map((id) => (
               <span key={id}>
-                <EvidenceLink id={id} />{' '}
+                {conversation ? (
+                  <EvidenceChip id={id} />
+                ) : (
+                  <EvidenceLink id={id} />
+                )}{' '}
               </span>
             ))}
           </li>
@@ -83,17 +100,105 @@ function Body({ record }: { record: TestimonyRecord }): React.JSX.Element {
   );
 }
 
+/** The question line of an exchange: the intent's label or the player's own words (plain text). */
+function questionText(record: TestimonyRecord): string {
+  return record.question.kind === 'intent'
+    ? copy.intent[record.question.intent]
+    : record.question.text;
+}
+
 /**
- * The selected witness's last testimonies, newest first, at most
- * LATEST_SHOWN (9.4 to 9.10, Should 24.3). Each record is labelled
- * with the cursor it was asked at. A record from a later time than the cursor
- * is replaced by a placeholder that carries nothing from it.
+ * The Conversation_Log (11.2, 11.6, 11.7): the selected witness's exchanges,
+ * oldest first. Each shows the question, "asked at {time}" and the reply. A
+ * record from a later time than the Cursor is replaced by one marker. The
+ * exchange named by `revealSeq` is scrolled into view and tagged, and focus
+ * stays where it was (D24).
+ */
+function Conversation({
+  state,
+  revealSeq,
+}: {
+  state: UiState;
+  revealSeq: number | null;
+}): React.JSX.Element {
+  const witness = state.selectedWitness;
+  const name = WITNESS_NAMES[witness];
+  const waiting = state.pending !== null && state.pending.witness === witness;
+  const exchanges = shownConversation(state, witness);
+  const items = useRef(new Map<number, HTMLLIElement>());
+
+  useEffect(() => {
+    if (revealSeq === null) return;
+    const el = items.current.get(revealSeq);
+    if (el !== undefined && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ block: 'nearest' });
+    }
+  }, [revealSeq]);
+
+  if (exchanges.length === 0 && !waiting) {
+    return <p className="gs-muted">{copy.conversation.empty}</p>;
+  }
+  return (
+    <div>
+      <ol className="gs-history gs-conversation">
+        {exchanges.map((shown) =>
+          shown.hidden ? (
+            <li key="hidden">
+              <p className="gs-muted">{copy.conversation.hidden}</p>
+            </li>
+          ) : (
+            <li
+              key={shown.record.seq}
+              ref={(el) => {
+                if (el === null) items.current.delete(shown.record.seq);
+                else items.current.set(shown.record.seq, el);
+              }}
+            >
+              {questionText(shown.record) === '' ? null : (
+                <p className="gs-question">
+                  <strong>{questionText(shown.record)}</strong>
+                </p>
+              )}
+              <p className="gs-muted">
+                {copy.conversation.askedAt(wallClock(shown.record.cursor))}
+                {shown.record.seq === revealSeq ? (
+                  <>
+                    {' '}
+                    <span className="gs-shown-again">
+                      {copy.conversation.shownAgainTag}
+                    </span>
+                  </>
+                ) : null}
+              </p>
+              <Body record={shown.record} conversation />
+            </li>
+          ),
+        )}
+      </ol>
+      {waiting ? <p>{copy.pending(name)}</p> : null}
+    </div>
+  );
+}
+
+/**
+ * `latest` (default): the selected witness's last testimonies, newest first,
+ * at most LATEST_SHOWN (9.4 to 9.10, Should 24.3). `conversation`: the
+ * Conversation_Log of the Witnesses page. In both, a record from a later time
+ * than the cursor is replaced by a placeholder that carries nothing from it.
  */
 export function TestimonyView({
   state,
+  mode = 'latest',
+  revealSeq = null,
 }: {
   state: UiState;
+  mode?: 'latest' | 'conversation';
+  /** Seq of the exchange shown again by a room ask (conversation mode only). */
+  revealSeq?: number | null;
 }): React.JSX.Element {
+  if (mode === 'conversation') {
+    return <Conversation state={state} revealSeq={revealSeq} />;
+  }
   const witness = state.selectedWitness;
   const name = WITNESS_NAMES[witness];
   const waiting = state.pending !== null && state.pending.witness === witness;

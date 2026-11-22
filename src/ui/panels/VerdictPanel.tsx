@@ -74,10 +74,13 @@ function Details({
   result,
   pins,
   hintsShown,
+  hintRecord,
 }: {
   result: CheckerResult;
   pins: ReadonlySet<string>;
   hintsShown: UiState['hintsShown'];
+  /** The Hint_Record when the player accused (18.8). */
+  hintRecord: readonly number[];
 }): React.JSX.Element {
   const { index } = useCaseData();
   const dispatch = useDispatch();
@@ -88,6 +91,9 @@ function Details({
       <p>
         <span className={`gs-verdict-word gs-verdict-${result.verdict}`}>
           <span aria-hidden="true">{ICON[result.verdict]}</span> {word}
+        </span>{' '}
+        <span className="gs-verdict-plain">
+          {copy.verdictPlain[result.verdict]}
         </span>
       </p>
       <p>
@@ -96,6 +102,7 @@ function Details({
           wallClock(result.cursor),
         )}
       </p>
+      <p className="gs-muted">{copy.hintsUsed(hintRecord)}</p>
       {verdictLines(result, index).map((line) => (
         <p key={line}>{line}</p>
       ))}
@@ -209,6 +216,7 @@ export function VerdictPanel({
         result={current.result}
         pins={new Set(pins)}
         hintsShown={state.hintsShown}
+        hintRecord={current.hintRecord}
       />
       {error}
     </div>

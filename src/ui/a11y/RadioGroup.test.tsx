@@ -44,6 +44,34 @@ describe('RadioGroup', () => {
     expect(radio('Apple')).toHaveAccessibleDescription('Red');
   });
 
+  it('renders a description label above the description and links both by aria-describedby (D25)', () => {
+    render(
+      <RadioGroup
+        label="Causes"
+        options={[
+          {
+            value: 'a',
+            label: 'Cause A',
+            description: 'First this, then that.',
+            descriptionLabel: 'Expect',
+          },
+          { value: 'b', label: 'Cause B' },
+        ]}
+        value={null}
+        onChange={() => undefined}
+      />,
+    );
+    const a = radio('Cause A');
+    expect(a).toHaveAccessibleName('Cause A');
+    expect(a).toHaveAccessibleDescription('Expect: First this, then that.');
+    const describedBy = a.getAttribute('aria-describedby') ?? '';
+    const description = document.getElementById(describedBy);
+    expect(description?.querySelector('.gs-radio-expect')?.textContent).toBe(
+      'Expect:',
+    );
+    expect(radio('Cause B')).not.toHaveAttribute('aria-describedby');
+  });
+
   it('puts the first radio in the tab order when nothing is selected', () => {
     render(<Harness />);
     expect(radio('Apple')).toHaveAttribute('tabindex', '0');

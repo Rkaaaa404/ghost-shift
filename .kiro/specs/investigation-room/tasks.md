@@ -267,64 +267,67 @@ Order: every group ends in a checkpoint at which `npm run typecheck`, `npm run l
   - [x] 6.10 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 26.6_
 
-- [ ] 7. Witnesses page and conversation log
-  - [ ] 7.1 Plain sources and the `WitnessPanel` question label
+- [x] 7. Witnesses page and conversation log
+  - [x] 7.1 Plain sources and the `WitnessPanel` question label
     - Change `copy.source` to the plain descriptions of the design ("Belt speed sensor", "Shift note", …) (D22). `WitnessPanel`'s `ask` passes the question label (D12); free text stays in component state until sent; every witness option keeps `data-gs-witness`.
     - Adapt `panels/WitnessPanel.test.tsx`: plain sources instead of register numbers; its `TestimonyView` `latest` cases still show three. Its `renderApp` cases keep working on the old layer until task 10.9.
     - _Requirements: 11.1, 11.5, 19.4, D12, D22_
-  - [ ] 7.2 Implement `src/ui/components/EvidenceChip.tsx` with `src/ui/components/EvidenceChip.test.tsx`
+  - [x] 7.2 Implement `src/ui/components/EvidenceChip.tsx` with `src/ui/components/EvidenceChip.test.tsx`
     - A plain label "{witness name}, {time}" that opens the Evidence_Detail, then the evidence ID, then a `PinControl` (11.4). The label is built from the entry, which is always visible when a chip is shown.
     - Tests: label text, activation opens the detail, Pin toggles, accessible names.
     - _Requirements: 11.4, 12.4_
-  - [ ] 7.3 Conversation mode of `src/ui/panels/TestimonyView.tsx`
+  - [x] 7.3 Conversation mode of `src/ui/panels/TestimonyView.tsx`
     - `mode?: 'latest' | 'conversation'`. Conversation: the `shownConversation` list oldest first, up to 20; each exchange shows the question (intent label or the player's text, as plain text), "asked at {time}" and the reply (silent text, claims with Evidence_Chips, the "UNSUPPORTED" stamp, "does not answer", source label, as `investigation-ui` 9.6–9.9); one "Later conversation is hidden." marker; "Waiting for {name}…" at the end while pending.
     - `revealSeq?: number`: that exchange is scrolled into view (`block: 'nearest'`) and tagged "Shown again" in text, without moving focus (D24). `latest` mode is unchanged.
     - Only validated claims are shown (11.9); nothing is rendered as HTML (`no-html.test.ts` still passes).
     - _Requirements: 11.2, 11.3, 11.6, 11.7, 11.8, 11.9, 2.2_
-  - [ ] 7.4 Complete `src/ui/notebook/WitnessesPage.tsx`
+  - [x] 7.4 Complete `src/ui/notebook/WitnessesPage.tsx`
     - `WitnessPanel` (seven witnesses, plain sources, Intent_Buttons and the free-text field with its 200-character count) then `TestimonyView mode="conversation" revealSeq={notebook.revealSeq}`. The page's own intent buttons and free text always send a Question (D24). Other controls stay usable while pending (11.8).
     - _Requirements: 11.1, 11.2, 11.5, 11.8, D24_
-  - [ ] 7.5 Tests in `src/ui/notebook/WitnessesPage.test.tsx`
+  - [x] 7.5 Tests in `src/ui/notebook/WitnessesPage.test.tsx`
     - Plain sources and `data-gs-witness`; exchange order, question labels and "asked at" times; Evidence_Chip label, open and Pin; the hidden marker once after scrubbing back; the pending text; plain-text rendering of a question containing `<b>`; 21 questions to one witness keep the newest 20 in order; `revealSeq` marks exactly one exchange "Shown again"; "What do you see now?" on this page sends even when an exchange exists at the Cursor.
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.6, 11.7, 11.8, 11.9, D24_
-  - [ ] 7.6 Property test P5 in `src/ui/notebook/ConversationLog.pbt.test.tsx`
+  - [x] 7.6 Property test P5 in `src/ui/notebook/ConversationLog.pbt.test.tsx`
     - For all action sequences with questions (intents, free text from letters and spaces, and repeated room asks of the same witness at the same Cursor) and every resulting cursor c: the Conversation_Log render from the Ledger equals the render from `truncated(c)`; it shows no exchange with cursor > c; the hidden marker at most once; at most 20 exchanges; at most one "Shown again", and only on an exchange with cursor = c; no later ID. `numRuns` 100.
     - Vacuity guards: dedicated weighted arbitraries for "asked late, then scrubbed back" (hidden marker shown), "repeat room ask at the same Cursor" (Shown again), and "more than 20 questions to one witness" (cap reached), each counted. Run the file three times.
+    - Done: `ConversationLog.pbt.test.tsx` run three times in a row, 1 of 1 passing each time. The three branches are each counted, and each reached its goal (marker shown, "Shown again" shown, cap of 20 reached). A mutation check (`shownConversation` adding a marker for every hidden record) made it fail with seed 2118119060, so the guard bites.
     - _Requirements: 2.2, 11.6, 11.7, 11.9, 20.6_
-  - [ ] 7.7 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 7.7 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+    - Done: typecheck and lint clean; `npm test` 133 files, 1493 tests passed. The run printed Vitest's "Resolve unhandled errors" warning; its details could not be read because the shell stopped starting processes right after (see group 8).
     - _Requirements: 26.6_
 
-- [ ] 8. Clues and Accuse pages, cause lines
-  - [ ] 8.1 Pinned clues order in `src/ui/panels/EvidenceBoard.tsx`
+- [x] 8. Clues and Accuse pages, cause lines
+  - [x] 8.1 Pinned clues order in `src/ui/panels/EvidenceBoard.tsx`
     - `copy.h.board` becomes "Pinned clues". Each item shows witness name, Wall_Clock_Label and summary, then the ID (12.2). Hidden-pin notice, Unpin and Delete key unchanged.
     - Adapt `EvidenceBoard.test.tsx` (item order) and `EvidenceBoard.pbt.test.tsx` (`investigation-ui` P13, heading constant and item order); run the property file three times.
     - _Requirements: 12.1, 12.2, 12.5, 27.2_
-  - [ ] 8.2 Printout variant of `src/ui/panels/AlarmLog.tsx`
+  - [x] 8.2 Printout variant of `src/ui/panels/AlarmLog.tsx`
     - `variant?: 'table' | 'printout'`. Printout renders each row as a paper slip: time, ▲/◆, summary, latched tag, ID and Pin_Control, with a solid `paperEdge` border and a dotted top edge (12.3).
     - `AlarmLog.test.tsx` gains printout cases; `AlarmLog.pbt.test.tsx` (`investigation-ui` P11) gains the printout as a second render mode from its own weighted arbitrary; run it three times.
     - _Requirements: 12.1, 12.3, 12.4, 20.6, 22.8, 27.2_
-  - [ ] 8.3 Complete `src/ui/notebook/CluesPage.tsx`
+  - [x] 8.3 Complete `src/ui/notebook/CluesPage.tsx`
     - In order: `Panel` "Pinned clues" (`EvidenceBoard`); `Panel` "Alarm log" with Term_Buttons for PLC and "latched and not acknowledged" (`AlarmLog variant="printout"`, then `EventList`); `Panel` "Shift notes" (`NotesPanel` in `.gs-printouts`, verbatim with authors). Panels at level 3.
     - Tests in `src/ui/notebook/CluesPage.test.tsx`: order, Term_Buttons, a Pin on an alarm Printout and a note Printout, hidden-pin notice after scrubbing back.
     - _Requirements: 12.1, 12.3, 12.4, 12.5, 17.6_
-  - [ ] 8.4 Cause lines in `copy.ts` and `src/ui/cause-lines.test.ts`
+  - [x] 8.4 Cause lines in `copy.ts` and `src/ui/cause-lines.test.ts`
     - `copy.causeLine` with the three lines of the design, keyed by hypothesis, and `copy.accuse.legend` "What stopped Line 3?" (update any old test that reads the legend by text, including the solve scenario if it does).
     - `cause-lines.test.ts` (Node): each line has at most 25 words, no `/EV-[A-Z]+-/`, no `/\d{1,2}:\d{2}/`, no digit; exactly one line per key of `copy.hyp`; the longest has at most 1.5 times the words of the shortest; no line contains a hypothesis label, a ranking word (`likely|probably|most|best|real|true`) or the safety regex.
     - _Requirements: 13.7, 13.8, 13.9, 13.11, A6_
-  - [ ] 8.5 Cause lines on the form: `RadioGroup` description and `AccusationPanel`
+  - [x] 8.5 Cause lines on the form: `RadioGroup` description and `AccusationPanel`
     - `a11y/RadioGroup.tsx`: optional per-option `description`, rendered under the label and linked by `aria-describedby`; `RadioGroup.test.tsx` gains a case.
     - `panels/AccusationPanel.tsx`: legend from `copy.accuse.legend`; each hypothesis in the D8 order with its Cause_Line under "What you would expect to see"; attached clues with witness name and time beside each ID and their count; new `hintRecord` prop shown as the Hint_Record line. The verdict-heading focus effect stays (13.4).
     - _Requirements: 13.1, 13.4, 13.7, 13.8, 13.10, 18.8, D25_
-  - [ ] 8.6 Plain verdict sentence and hints used in `src/ui/panels/VerdictPanel.tsx`
+  - [x] 8.6 Plain verdict sentence and hints used in `src/ui/panels/VerdictPanel.tsx`
     - After the verdict word, `copy.verdictPlain[verdict]`; "Hints used: none" or "Hints used: 1, 2, 3" from `current.hintRecord` (18.8). Everything else unchanged.
     - `VerdictPanel.test.tsx` gains the three sentences and both Hint_Record lines; `VerdictPanel.pbt.test.tsx` (P6, P7) still passes with its dedicated `resultBranchesArb`; run it three times.
     - _Requirements: 13.2, 13.3, 18.8, 27.2_
-  - [ ] 8.7 Complete `src/ui/notebook/AccusePage.tsx` with `src/ui/notebook/AccusePage.test.tsx`
+  - [x] 8.7 Complete `src/ui/notebook/AccusePage.tsx` with `src/ui/notebook/AccusePage.test.tsx`
     - In order: `Panel` "Incident report" (`AccusationPanel` with `hintRecord`), `Panel` "Verdict" with `SimulatedLabel` (`VerdictPanel`), `Panel` "Coroner's report" with `SimulatedLabel` (`CoronerView`). The only "Accuse" button in the app once the room replaces the layer (13.6).
     - Tests: Incident_Report parts, a Cause_Line under each hypothesis in D8 order with `aria-describedby`, plain verdict sentences, Hint_Record lines, focus to the verdict heading, Simulated labels, the coroner's report only after supported or Reveal, a wrong accusation listing its contradicting IDs.
     - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 21.5, 21.6_
-  - [ ] 8.8 Checkpoint: run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run test:scenario`; all pass
+  - [x] 8.8 Checkpoint: run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run test:scenario`; all pass
     - `test:scenario` is included because the legend and board heading changed under the old solve test.
+    - Done 2026-11-22: typecheck and lint clean, `npm test` 172 files and 1792 tests pass, `npm run test:scenario` 14 tests pass, and the changed property files (EvidenceBoard, AlarmLog, VerdictPanel, ConversationLog) passed three runs each. Kiro wrote 8.1 to 8.7, but its shell stopped starting processes (0xC0000142) before it could run them; the checks were run after the run ended.
     - _Requirements: 26.6_
 
 - [ ] 9. Room parts: backdrop, room view, top bar and menu

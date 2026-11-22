@@ -58,8 +58,11 @@ describe('WitnessPanel and TestimonyView (9.1 to 9.13)', () => {
       WITNESSES.map((w) => `${WITNESS_NAMES[w]}${copy.source[w]}`),
     );
     expect(radios[0]).toHaveAccessibleName('The Drive');
-    expect(radios[0]).toHaveAccessibleDescription('Motor current · 40001');
-    expect(radios[6]).toHaveAccessibleDescription('shift note');
+    expect(radios[0]).toHaveAccessibleDescription('Motor current sensor');
+    expect(radios[5]).toHaveAccessibleDescription('Shift note');
+    expect(radios[6]).toHaveAccessibleDescription('Shift notes');
+    // Plain sources: no register number in the list (19.4, D22).
+    for (const r of radios) expect(r.textContent).not.toMatch(/4000\d/);
     expect(radios[0]?.getAttribute('aria-checked')).toBe('true');
 
     act(() => radios[0]?.focus());
