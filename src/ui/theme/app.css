@@ -710,6 +710,18 @@ a,
   grid-column: 1 / -1;
 }
 
+/* The scene fills its container, so the container sets the box. The cold open keeps its old size. */
+.gs-cold-open > .gs-scene {
+  aspect-ratio: 16 / 9;
+  max-height: min(45vh, 480px);
+}
+
+/* Temporary: the old layer keeps a 16:9 box until the Room_Screen replaces it (removed in investigation-room 10.1). */
+.gs-main > .gs-scene {
+  aspect-ratio: 16 / 9;
+  max-height: min(45vh, 480px);
+}
+
 /* Should items: shell controls, probe, hover, trend points, history. */
 .gs-shell-controls {
   display: flex;

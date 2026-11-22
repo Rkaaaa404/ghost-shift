@@ -136,3 +136,83 @@ describe('Scene failure', () => {
     expect(again.container.innerHTML).toBe('');
   });
 });
+
+describe('Scene onUnavailable (R11)', () => {
+  function withCallback(
+    model: SceneViewModel,
+    onUnavailable: () => void,
+  ): SceneProps {
+    return { model, onSelectWitness: vi.fn(), onUnavailable };
+  }
+
+  it('is called once without WebGL 2, and not again on a rerender', async () => {
+    const { Scene } = await load(false);
+    const onUnavailable = vi.fn();
+    const model = makeModel();
+    const view = render(createElement(Scene, withCallback(model, onUnavailable)));
+    expect(onUnavailable).toHaveBeenCalledTimes(1);
+    view.rerender(
+      createElement(Scene, withCallback({ ...model, cursor: 101 }, onUnavailable)),
+    );
+    expect(onUnavailable).toHaveBeenCalledTimes(1);
+  });
+
+  it('is called once on a failure, before focus moves to the 2D panel', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { Scene } = await load(true);
+    const outside = document.createElement('div');
+    outside.innerHTML = '<input data-gs-witness="stator">';
+    document.body.appendChild(outside);
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+
+    const focusAtCall: (Element | null)[] = [];
+    const onUnavailable = vi.fn(() => {
+      focusAtCall.push(document.activeElement);
+    });
+    const model = makeModel({ selectedWitness: 'stator' });
+    const view = render(createElement(Scene, withCallback(model, onUnavailable)), {
+      container: host,
+    });
+    const button = view.container.querySelector('button') as HTMLButtonElement;
+    button.focus();
+    expect(onUnavailable).not.toHaveBeenCalled();
+
+    control.throwInContent = true;
+    view.rerender(
+      createElement(Scene, withCallback({ ...model, cursor: 101 }, onUnavailable)),
+    );
+
+    expect(onUnavailable).toHaveBeenCalledTimes(1);
+    // The callback ran while focus was still on the scene's own button.
+    expect(focusAtCall[0]).toBe(button);
+    expect(document.activeElement?.getAttribute('data-gs-witness')).toBe('stator');
+  });
+
+  it('is never called on a healthy render, a rerender or a normal unmount', async () => {
+    const { Scene } = await load(true);
+    const onUnavailable = vi.fn();
+    const model = makeModel();
+    const view = render(createElement(Scene, withCallback(model, onUnavailable)));
+    view.rerender(
+      createElement(Scene, withCallback({ ...model, cursor: 101 }, onUnavailable)),
+    );
+    view.unmount();
+    expect(onUnavailable).not.toHaveBeenCalled();
+  });
+
+  it('works without a callback', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const off = await load(false);
+    expect(() =>
+      render(createElement(off.Scene, props(makeModel()))),
+    ).not.toThrow();
+    cleanup();
+    const on = await load(true);
+    const view = render(createElement(on.Scene, props(makeModel())));
+    control.throwInContent = true;
+    expect(() =>
+      view.rerender(createElement(on.Scene, props(makeModel({ cursor: 101 })))),
+    ).not.toThrow();
+  });
+});

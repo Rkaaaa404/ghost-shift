@@ -198,6 +198,13 @@ describe('P19: the DOM shows nothing from after the cursor', () => {
     { kind: 'ask', pick: 2, reply: 'fresh', live: 'skipped' },
     { kind: 'cursor', t: 370 },
   ];
+  // Found by this property: the guide's fixed total ("step n of 7") was not
+  // counted as static text, so it read as a later reading's value at 339.
+  const guideReplayAsk: Step[] = [
+    { kind: 'cursor', t: 339 },
+    { kind: 'guide', mode: 'replay' },
+    { kind: 'askText', pick: 0, text: 'aaaaaa aaaaaa', reply: 'none' },
+  ];
   const lateAccusation: Step[] = [
     { kind: 'cursor', t: 380 },
     { kind: 'pin', mode: 'visible', pick: 7 },
@@ -213,7 +220,7 @@ describe('P19: the DOM shows nothing from after the cursor', () => {
         const findings = futureOnlyTokens(tokens, FULL.ledger, state.cursor);
         expect(findings, `cursor ${state.cursor}`).toEqual([]);
       }),
-      { numRuns: 15, examples: [[scrubBack], [lateAccusation]] },
+      { numRuns: 15, examples: [[scrubBack], [lateAccusation], [guideReplayAsk]] },
     );
   }, 180_000);
 });

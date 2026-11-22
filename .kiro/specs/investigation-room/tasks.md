@@ -100,85 +100,90 @@ Order: every group ends in a checkpoint at which `npm run typecheck`, `npm run l
   - [x] 2.10 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 26.6_
 
-- [ ] 3. Onboarding logic: guide, hints, objective and progress store
-  - [ ] 3.1 Implement `src/ui/onboarding/guide.ts` and the guide actions
+- [x] 3. Onboarding logic: guide, hints, objective and progress store
+  - [x] 3.1 Implement `src/ui/onboarding/guide.ts` and the guide actions
     - The step table with titles and completion predicates exactly as in the design (step 2 on paused → playing; step 4 on a Manual_Cursor_Action that changes the Cursor and, when `baselineT` is set, goes below it; step 5 on an added record or a `roomWitnessActivated` with `'reuse-exchange'`; step 6 on a new pin; step 7 on a new `current.seq`).
     - `advanceGuide(prev, next, action, data)` as the reducer post-step: completes the active step only when its predicate holds, starts the next step, sets `baselineT = index.alarmsUpTo(cursor)[0]?.t ?? null` when step 4 starts or resumes, moves to `closing` with the verdict word after step 7, and writes `guideProgress` whenever `guide` changes. Use the same data access `moveCursor` already uses. No predicate reads a clock (16.3).
     - When a step begins, one polite announcement "Night foreman, step {n} of 7: {title}. {text}" with cursor `cursorRef` (16.5).
     - `foremanNoteFor(step, state, index)` returning `{ title, text, cursorRef }`: step 4 gives the alarm variant only while an alarm entry is visible, with `cursorRef` its t. `highlightTargets(guide, notebook)` as in the step table, with the closed-Notebook redirects.
     - Actions `guideAcknowledged`, `guideSkipped`, `guideReplayed` (keeps pins, testimony, verdicts and Cursor, R7), and the start or resume in `coldOpenDismissed` (16.1). `progressToStorage` and `progressFromStorage` for `step-1` … `step-7`, `done`, `skipped`.
     - _Requirements: 15.1, 15.2, 15.3, 15.4, 15.5, 16.1, 16.3, 16.5, 16.6, 16.7, R7, R8_
-  - [ ] 3.2 Example tests for the guide logic in `src/ui/state/reducer.test.ts` (new `describe('guide')`)
+  - [x] 3.2 Example tests for the guide logic in `src/ui/state/reducer.test.ts` (new `describe('guide')`)
     - Each step completes only on its action; the 15.5 examples (at 660, `baselineT` is 380, moving to 500 or 604 does not complete step 4 and 379 does; at 300 a manual step completes it and a `playbackTick` does not); step 5 completes on a reused exchange; closing notes per verdict word; Skip and Replay keep the case state; one announcement per step start; resume at a stored step.
     - _Requirements: 15.1, 15.2, 15.5, 16.1, 16.3, 16.5, 16.6, 16.7_
-  - [ ] 3.3 Implement `src/ui/onboarding/hint-table.ts` and `hints.ts`
+  - [x] 3.3 Implement `src/ui/onboarding/hint-table.ts` and `hints.ts`
     - `CASE_1_ANSWER = 'H3-jam'` and the static tier table from the design (situations `solved`, `not-visible`, `find-change`, `find-normal`, `find-strain`, `ready`).
     - `chooseHint(input)`: steps 1–4 of the design, with candidates only from `check(ledger, { hypothesis: CASE_1_ANSWER, pins: visiblePins, cursor })`; missing conditions in story order a, c, b; tier 3 lists candidate chips per missing condition, "Already pinned." for met ones, and the not-visible text with `{known}` as a Player_Time when any missing condition has no visible candidate. If `check()` returns an error, only tier 1 is offered (Error handling). No network, no narrator (R14).
     - _Requirements: 18.1, 18.2, 18.3, 18.4, 18.5, 18.6, 18.7, 21.1, 21.4, R10, R14_
-  - [ ] 3.4 Hint actions and examples
+  - [x] 3.4 Hint actions and examples
     - `hintTierOpened { tier: 1 | 2 }` applied only when it is the next tier for the current situation; `hintAnswerConfirmed` as tier 3 (dispatched only from the confirmation dialog in task 11.6). Both append to `hints.record`.
     - Example tests (Node, `src/ui/onboarding/hints.test.ts`): the 18.11 examples (at 300 with no pins, `not-visible`, and no tier mentions belt speed, current, torque, a jam or a value; at 660 with no pins, `find-change`, and tier 3 names "Conveyor jammed" and lists `EV-SPD-015611`, a current-rise ID or `EV-STS-015620-B1` as `check()` returns it, and `EV-SPD-015610`); tiers open in order; a skipped tier is ignored; `solved` after a supported verdict.
     - _Requirements: 18.1, 18.4, 18.8, 18.11, R10_
-  - [ ] 3.5 Implement `src/ui/room/objective.ts`
+  - [x] 3.5 Implement `src/ui/room/objective.ts`
     - Selector `objectiveInput(state, index)` and pure `objectiveText(input)` giving "Guide {n}/7: {title}", "Find what stopped Line 3" with "Clues: {n} · Reports filed: {n}", or "Case solved" with the Hint_Record line. Built only from Static_Text, the guide state, counts and the Effective_Verdict (14.5).
     - Example tests in `src/ui/room/objective.test.ts`: the three texts and the seven guide texts in the step order.
     - _Requirements: 14.2, 14.3, 14.4, 14.5_
-  - [ ] 3.6 Guide progress store
+  - [x] 3.6 Guide progress store
     - `createOnboardingStore(getStorage?)` in `src/ui/storage.ts` with `read()` and `write()`, every access in try/catch; invalid or missing values and a throwing storage read as `not-started` (or the in-memory value after a write), with no error (16.8).
     - `App.tsx`: `AppDeps.onboarding?: OnboardingStore` (default `createOnboardingStore()`), read once into `createInitialState`, written from an effect when `guideProgress` changes, like the séance preference. `test-support/render.tsx` passes an in-memory store by default so tests never share `localStorage` progress.
     - Tests in `src/ui/onboarding/onboarding-store.test.ts`: valid values, invalid → not started, storage that throws on get, on read and on write. Adapt any existing storage-spy assertion (`storage.test.ts`, `App.shell.test.tsx`) to allow the onboarding key.
     - The old layer ignores the guide state, so the app behaves as before.
     - _Requirements: 16.1, 16.8_
-  - [ ] 3.7 Hint and guide steps in `src/ui/test-support/arbitraries.ts`
+  - [x] 3.7 Hint and guide steps in `src/ui/test-support/arbitraries.ts`
     - Add `hint` (tier 1, tier 2, or the confirmed tier 3) and `guide` (acknowledge, skip, replay), mapped in `stepActions`. Existing properties still pass.
     - _Requirements: 20.4, 27.6_
-  - [ ] 3.8 Property tests P7 and P8 in `src/ui/onboarding/guide.pbt.test.ts`
+  - [x] 3.8 Property tests P7 and P8 in `src/ui/onboarding/guide.pbt.test.ts`
     - P7: for all steps (1–7 and the three closing notes) and all c in [0, 900] plus `BOUNDARY_CURSORS`, `foremanNoteFor` on the Ledger equals the result on `truncated(c)`; its text has no evidence ID, no value token and no wall-clock time; the step 4 alarm variant appears only when an alarm with t ≤ c exists. `numRuns` 200.
     - P8: for all action sequences, the step changes only on an action whose predicate holds; `playbackTick`, `speedSet`, `hintTierOpened` and `detailOpened` never complete a step; step 4 completes only below the baseline, or on a manual cursor change when there was none; skip and replay keep `pinSet`, `testimony`, `current` and `cursor`. `numRuns` 200.
     - Vacuity guards: dedicated weighted arbitraries for step 4 started with an alarm visible and with none, and for a skip and a replay mid-guide, each counted. Run the file three times.
+    - Done: `guide.pbt.test.ts` run three times in a row, 3 of 3 tests passing each time. Every branch is counted (step 4 with an alarm, step 4 with none, skip and replay mid-guide, each more than 10 runs). A mutation check (step 4 ignoring the baseline) made P8 fail. P7 strips the line's name Line 3 before scanning for value tokens.
     - _Requirements: 15.1, 15.3, 15.4, 15.5, 16.3, 16.7, 20.6, R7_
-  - [ ] 3.9 Property tests P6 (pure part) and P10 in `src/ui/onboarding/hints.pbt.test.ts`
+  - [x] 3.9 Property tests P6 (pure part) and P10 in `src/ui/onboarding/hints.pbt.test.ts`
     - P6: for all c, Pin_Sets drawn from entries visible at c and from later entries (Hidden_Pins), and Effective_Verdicts, `chooseHint` on the Ledger deep-equals `chooseHint` on `truncated(c)` (situation, every tier's text and chips), and no chip or text holds an ID of an entry with t > c. `numRuns` 200.
     - P10: for all states, `objectiveText` says "Case solved" iff the Effective_Verdict is supported; no tier 1 or 2 text and no foreman note contains a hypothesis label; tier 3 contains `copy.hyp[CASE_1_ANSWER]` only in `find-*` and `ready`, and only after `hintAnswerConfirmed`; no onboarding function changes `current`. `numRuns` 200.
     - Vacuity guards: one dedicated weighted arbitrary per Hint_Situation (six), built to reach it (for example `ready` from the three solving pins at c ≥ 380), each counted; and one each for tier 3 confirmed and not confirmed. Run the file three times.
+    - Done: `hints.pbt.test.ts` run three times in a row, 4 of 4 tests passing each time. The six situations, tier 3 confirmed and not confirmed, and hidden pins are each counted (more than 10). A mutation check (condition H3-c mapped to the wrong situation) made P6 and P10 fail.
     - _Requirements: 14.5, 18.5, 18.6, 18.10, 21.1, 21.6, R10_
-  - [ ] 3.10 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 3.10 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 26.6_
 
-- [ ] 4. Scene framing and scene availability (`src/scene` exceptions only)
-  - [ ] 4.1 Change the framing constants in `src/scene/look.ts`
+- [x] 4. Scene framing and scene availability (`src/scene` exceptions only)
+  - [x] 4.1 Change the framing constants in `src/scene/look.ts`
     - `CAMERA_PRESETS.investigation`: position (7.9, 4.5, 4.3), target (1.5, 1.5, −2.3), fov 57. `SELECTABLE_EMISSIVE_FLOOR` 0.04 → 0.13. `FOG` near/far 6/24 → 9/30. The cold-open preset, colours, lights and hit boxes do not change (D18, 3.6).
     - Run `npx vitest run src/scene`: `animation.test.ts`, `animator.test.ts`, `mapping.test.ts` and both `picking.test.ts` suites pass with no value edit (A7). If a picking suite fails, stop and report to the user; do not tune hit boxes or other constants.
+    - Done: all 25 scene test files (194 tests) passed with no value edit and no hit-box change.
     - _Requirements: 3.1, 3.2, 3.4, 3.5, 3.6, 26.2, R12_
-  - [ ] 4.2 Property test P13 in `src/scene/framing.pbt.test.ts`
+  - [x] 4.2 Property test P13 in `src/scene/framing.pbt.test.ts`
     - Builds a `PerspectiveCamera` from `CAMERA_PRESETS.investigation` (near 0.1, far 40) and projects the eight corners of every `WITNESS_PARTS` hit box. For all aspect ratios a in [1, 21/9] (`fc.double`, no NaN), plus 1, 640/552, 640/480, 640/456, 4/3, 16/10, 16/9, 1024/600, 1280/552 and 21/9 as examples: the union's centre `|(minX + maxX) / 2| / 2 ≤ 0.05` (3.1), and every corner has |x|, |y| ≤ 1 (3.2). `numRuns` 200.
     - No vacuity guard is needed (one branch). Run the file three times.
+    - Done: `framing.pbt.test.ts` run three times in a row, 4 of 4 tests passing each time (10 example aspects, 200 random aspects, a self-check that the old camera fails).
     - _Requirements: 3.1, 3.2, 3.7, R13_
-  - [ ] 4.3 Example tests in `src/scene/framing.test.ts`
+  - [x] 4.3 Example tests in `src/scene/framing.test.ts`
     - At 1280×552, 1280×480, 640×552, 640×480 and 640×456 every hit box spans at least 32 × 32 CSS px; at 1024×600 and 1024×528 at least 24 × 24 (3.3).
     - The camera position is at least 0.05 m inside the room bounds of `geometry/builders.ts` (x and z walls, ceiling beams), read as constants copied into the test with a comment naming their source.
     - _Requirements: 3.3, 3.5, 3.7, R13_
-  - [ ] 4.4 Lights-out contrast test `src/scene/lights-out.test.ts`
+  - [x] 4.4 Lights-out contrast test `src/scene/lights-out.test.ts`
     - For each part, the design's formula: `L_part = (1 − f)·(ρ_part·A/π + e) + f·L_fog`, `L_bg = (1 − f)·(ρ_bg·A/π) + f·L_fog`, with ρ the WCAG relative luminance of the `COLORS` hex (belt: mean of the two stripe colours), `A = AMBIENT_BASE`, `e = SELECTABLE_EMISSIVE_FLOOR`, f from the fog distance to the hit-box centre. The ratio is at least 3 against the brightest background in the design's adjacency table (interpretation 3).
     - A self-check: with the old values (0.04, 6/24) the lowest ratio is below 3, so the test can fail.
     - _Requirements: 3.4, 3.7, R12, R13_
-  - [ ] 4.5 Add the notebook-open size to `src/scene/picking.test.ts`
+  - [x] 4.5 Add the notebook-open size to `src/scene/picking.test.ts`
     - One added case that repeats the existing checks at the 278 × 240 internal size (centre picks, empty corners, clickable pixels, visible own-geometry pixels and the 50% occlusion limit). No existing case changes.
     - _Requirements: 2.5, 3.3, R13_
-  - [ ] 4.6 Add the `onUnavailable` call to `src/scene/Scene.tsx`
+  - [x] 4.6 Add the `onUnavailable` call to `src/scene/Scene.tsx`
     - Exactly the design's three changes: keep `onUnavailable` in a ref with a `reported` guard; `useEffect(() => { if (!canRender) report(); }, [])`; in `failOnce`, after the `unmounting` guard and before `moveFocusToWitnessPanel`, `report()`. A normal unmount never reports. Nothing else in the file changes.
     - `src/scene/Scene.test.ts` gains cases: called once without WebGL 2; called once on failure, before focus moves; never on a normal unmount or a healthy render; a missing callback is fine.
     - _Requirements: 4.1, 26.2, R11_
-  - [ ] 4.7 Full-bleed layout in `src/scene/scene.css`, and the UI containers in `src/ui/theme/app.css`
+  - [x] 4.7 Full-bleed layout in `src/scene/scene.css`, and the UI containers in `src/ui/theme/app.css`
     - `scene.css`: `.gs-scene { position: relative; width: 100%; height: 100% }`, `.gs-scene-canvas { position: absolute; inset: 0 }` (the `aspect-ratio` and `max-height` rules go), and `.gs-scene-witnesses` at the bottom left with `max-width: calc(100% - 16px)` and the `raised` background, as in the design.
     - `app.css`: the cold open's scene container gets `aspect-ratio: 16 / 9; max-height: min(45vh, 480px)`, so the cold open keeps its size. Until task 10.1, the old layer's scene container gets a temporary 16:9 box rule with a comment "removed in investigation-room 10.1", so the scene keeps a height in the old layout.
     - `src/scene/imports.test.ts` and `source-rules.test.ts` still pass.
     - _Requirements: 2.1, 3.6, 26.2_
-  - [ ] 4.8 `onUnavailable` and `placeholder` in `src/ui/panels/SceneSlot.tsx`
+  - [x] 4.8 `onUnavailable` and `placeholder` in `src/ui/panels/SceneSlot.tsx`
     - `placeholder` is the `Suspense` fallback. `onUnavailable` is called once from an effect when no loader exists, WebGL 2 is missing or the model is undefined; from `SceneBoundary.componentDidCatch`; and is passed to `Scene` for its own fallbacks (design SceneSlot section).
     - `panels/SceneSlot.test.tsx` gains the non-layer cases: `onUnavailable` once for each failure path, never on success, and the placeholder shown while loading. Its layer cases stay until task 10.9.
+    - Done: 9 added cases (reports once for no WebGL 2, no model, a rejected loader, a missing Scene export and a scene that calls back twice; never on success; placeholder while loading; no callback). The no-loader path is unreachable through the prop (loader = undefined takes the default), so it has no case.
     - _Requirements: 4.1, 4.2, R11_
-  - [ ] 4.9 Checkpoint: run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build`; all pass
+  - [x] 4.9 Checkpoint: run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build`; all pass
     - `build` is included because the scene chunk changed; `check-bundle` stays clean. Delete `dist/` afterwards.
     - _Requirements: 26.4, 26.6_
 

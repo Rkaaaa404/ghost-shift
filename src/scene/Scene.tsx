@@ -19,7 +19,11 @@ import './scene.css';
  * The scene: a low-resolution PSX render of Line 3 driven only by the Model.
  * Model updates write into a ref and invalidate one frame; the r3f tree does not re-render (S11).
  */
-export function Scene({ model, onSelectWitness }: SceneProps): JSX.Element {
+export function Scene({
+  model,
+  onSelectWitness,
+  onUnavailable,
+}: SceneProps): JSX.Element {
   const rootRef = useRef<HTMLDivElement>(null);
   const [latest] = useState<{ current: LatestModel }>(() => ({
     current: makeLatest(model, 0),
@@ -33,6 +37,15 @@ export function Scene({ model, onSelectWitness }: SceneProps): JSX.Element {
   const toolbarRef = useRef<HTMLDivElement>(null);
   const modelRef = useRef(model);
   modelRef.current = model;
+  // The callback is kept in a ref and called at most once per mount (R11).
+  const onUnavailableRef = useRef(onUnavailable);
+  onUnavailableRef.current = onUnavailable;
+  const reported = useRef(false);
+  const report = useCallback(() => {
+    if (reported.current) return;
+    reported.current = true;
+    onUnavailableRef.current?.();
+  }, []);
   // Checked once per mount: the answer is cached, and a mid-life change would remount the canvas.
   const [canRender] = useState(() => {
     if (isSessionDisabled()) return false;
@@ -44,6 +57,11 @@ export function Scene({ model, onSelectWitness }: SceneProps): JSX.Element {
   });
   const [focused, setFocused] = useState<Witness | null>(null);
   const [hovered, setHovered] = useState<Witness | null>(null);
+
+  // Without WebGL 2 (or after an earlier failure this session) the scene never draws.
+  useEffect(() => {
+    if (!canRender) report();
+  }, [canRender, report]);
 
   useEffect(() => {
     latest.current = makeLatest(model, latest.current.seq + 1);
@@ -75,13 +93,15 @@ export function Scene({ model, onSelectWitness }: SceneProps): JSX.Element {
     if (failedOnce.current || unmounting.current) return;
     failedOnce.current = true;
     disableForSession();
+    // Before focus moves, so the room can see where focus was (R11).
+    report();
     const toolbar = toolbarRef.current;
     if (toolbar !== null && toolbar.contains(document.activeElement)) {
       moveFocusToWitnessPanel(modelRef.current.selectedWitness);
     }
     setFailed(true);
     devLog(reason);
-  }, []);
+  }, [report]);
 
   if (!canRender || failed) return <></>;
 

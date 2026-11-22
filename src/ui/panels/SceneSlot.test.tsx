@@ -191,3 +191,163 @@ function renderPanelLike(onSelect: (w: string) => void) {
   );
   return { ...utils, user };
 }
+
+describe('SceneSlot onUnavailable and placeholder (4.1, 4.2, R11)', () => {
+  const noop = (): undefined => undefined;
+
+  it('reports once when WebGL 2 is missing, and not again on a rerender', async () => {
+    const onUnavailable = vi.fn();
+    const loader = vi.fn(testSceneLoader);
+    const view = render(
+      <SceneSlot
+        model={MODEL}
+        onSelectWitness={noop}
+        loader={loader}
+        onUnavailable={onUnavailable}
+      />,
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(onUnavailable).toHaveBeenCalledTimes(1);
+    view.rerender(
+      <SceneSlot
+        model={{ ...MODEL, cursor: 661 }}
+        onSelectWitness={noop}
+        loader={loader}
+        onUnavailable={onUnavailable}
+      />,
+    );
+    expect(onUnavailable).toHaveBeenCalledTimes(1);
+    expect(loader).not.toHaveBeenCalled();
+  });
+
+  it('reports once when the model is undefined', async () => {
+    stubWebgl2(true);
+    const onUnavailable = vi.fn();
+    render(
+      <SceneSlot
+        onSelectWitness={noop}
+        loader={testSceneLoader}
+        onUnavailable={onUnavailable}
+      />,
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(onUnavailable).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports once when the loader rejects', async () => {
+    stubWebgl2(true);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const onUnavailable = vi.fn();
+    const { container } = render(
+      <SceneSlot
+        model={MODEL}
+        onSelectWitness={noop}
+        loader={() => Promise.reject(new Error('chunk'))}
+        onUnavailable={onUnavailable}
+      />,
+    );
+    await waitFor(() => expect(onUnavailable).toHaveBeenCalledTimes(1));
+    expect(container.querySelector('[data-testid="test-scene"]')).toBeNull();
+  });
+
+  it('reports once when the module has no Scene export', async () => {
+    stubWebgl2(true);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const onUnavailable = vi.fn();
+    render(
+      <SceneSlot
+        model={MODEL}
+        onSelectWitness={noop}
+        loader={() => Promise.resolve({})}
+        onUnavailable={onUnavailable}
+      />,
+    );
+    await waitFor(() => expect(onUnavailable).toHaveBeenCalledTimes(1));
+  });
+
+  it('reports once when the scene itself calls back, and not twice with the boundary', async () => {
+    stubWebgl2(true);
+    const onUnavailable = vi.fn();
+    function GivesUp({ onUnavailable: giveUp }: SceneProps): null {
+      giveUp?.();
+      giveUp?.();
+      return null;
+    }
+    render(
+      <SceneSlot
+        model={MODEL}
+        onSelectWitness={noop}
+        loader={() => Promise.resolve({ Scene: GivesUp })}
+        onUnavailable={onUnavailable}
+      />,
+    );
+    await waitFor(() => expect(onUnavailable).toHaveBeenCalledTimes(1));
+  });
+
+  it('never reports when the scene loads and renders', async () => {
+    stubWebgl2(true);
+    const onUnavailable = vi.fn();
+    const view = render(
+      <SceneSlot
+        model={MODEL}
+        onSelectWitness={noop}
+        loader={testSceneLoader}
+        onUnavailable={onUnavailable}
+      />,
+    );
+    expect(await screen.findByText('scene 02:01:00')).toBeDefined();
+    view.rerender(
+      <SceneSlot
+        model={{ ...MODEL, cursor: 661 }}
+        onSelectWitness={noop}
+        loader={testSceneLoader}
+        onUnavailable={onUnavailable}
+      />,
+    );
+    view.unmount();
+    expect(onUnavailable).not.toHaveBeenCalled();
+  });
+
+  it('shows the placeholder while the scene chunk loads, and not after', async () => {
+    stubWebgl2(true);
+    let finish: (m: unknown) => void = () => undefined;
+    const loader = () =>
+      new Promise<unknown>((resolve) => {
+        finish = resolve;
+      });
+    render(
+      <SceneSlot
+        model={MODEL}
+        onSelectWitness={noop}
+        loader={loader}
+        placeholder={<p data-testid="holding">holding</p>}
+      />,
+    );
+    expect(screen.getByTestId('holding')).toBeDefined();
+    await act(async () => {
+      finish({ Scene: TestScene });
+      await Promise.resolve();
+    });
+    expect(await screen.findByText('scene 02:01:00')).toBeDefined();
+    expect(screen.queryByTestId('holding')).toBeNull();
+  });
+
+  it('works without a callback or a placeholder', async () => {
+    stubWebgl2(false);
+    const { container } = render(
+      <SceneSlot
+        model={MODEL}
+        onSelectWitness={noop}
+        loader={testSceneLoader}
+      />,
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(container).toBeEmptyDOMElement();
+  });
+});

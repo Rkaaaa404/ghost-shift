@@ -56,4 +56,9 @@ export type Action =
   | { type: 'notebookClosed' }
   | { type: 'pageSelected'; page: NotebookPage }
   | { type: 'underTheHoodToggled' }
-  | { type: 'roomWitnessActivated'; witness: Witness; reuse: RoomAskDecision };
+  | { type: 'roomWitnessActivated'; witness: Witness; reuse: RoomAskDecision }
+  | { type: 'guideAcknowledged' }
+  | { type: 'guideSkipped' }
+  | { type: 'guideReplayed' }
+  | { type: 'hintTierOpened'; tier: 1 | 2 }
+  | { type: 'hintAnswerConfirmed' };

@@ -142,7 +142,7 @@ export interface UiState {
   guide: GuideState;
   guideProgress: GuideProgress;
   hints: HintsState;
-  /** Successful ccused actions (14.3). */
+  /** Successful accused actions (14.3). */
   accusationCount: number;
 }
 

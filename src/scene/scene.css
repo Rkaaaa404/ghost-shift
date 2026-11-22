@@ -1,12 +1,14 @@
+/* Full-bleed: the scene fills whatever box its host gives it (2.1, 3.6). */
 .gs-scene {
+  position: relative;
   width: 100%;
+  height: 100%;
 }
 
-/* The box is reserved up front; the fog colour shows while the canvas starts. */
+/* The fog colour shows while the canvas starts. */
 .gs-scene-canvas {
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  max-height: min(45vh, 480px);
+  position: absolute;
+  inset: 0;
   background: #050607;
   overflow: hidden;
 }
@@ -19,10 +21,15 @@
 
 /* Witness_List: the keyboard route to the same parts the scene shows (7.3, 7.5). */
 .gs-scene-witnesses {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  max-width: calc(100% - 16px);
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  padding: 4px 0;
+  padding: 4px;
+  background: var(--gs-raised, #141c17);
 }
 
 .gs-scene-witnesses button {

@@ -3,7 +3,9 @@ import {
   Suspense,
   lazy,
   useCallback,
+  useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import type { ComponentType, ReactNode } from 'react';
@@ -41,15 +43,19 @@ function pickScene(module: unknown): ComponentType<SceneProps> {
   return scene as ComponentType<SceneProps>;
 }
 
-/** Renders nothing if the scene fails to load or to render (16.8). */
+/** Renders nothing if the scene fails to load or to render (16.8), and says so once (R11). */
 class SceneBoundary extends Component<
-  { children: ReactNode },
+  { children: ReactNode; onFail?: () => void },
   { failed: boolean }
 > {
   override state = { failed: false };
 
   static getDerivedStateFromError(): { failed: boolean } {
     return { failed: true };
+  }
+
+  override componentDidCatch(): void {
+    this.props.onFail?.();
   }
 
   override render(): ReactNode {
@@ -63,6 +69,13 @@ interface SceneSlotProps {
   onSelectWitness: SceneProps['onSelectWitness'];
   /** Test-only. Production code leaves it unset and gets the glob loader. */
   loader?: SceneLoader;
+  /**
+   * Called at most once per mount when there is no scene to show: no loader, no
+   * WebGL 2, no model, a load failure or a render error (R11).
+   */
+  onUnavailable?: () => void;
+  /** Shown while the scene chunk loads (4.2). Defaults to nothing. */
+  placeholder?: ReactNode;
 }
 
 /**
@@ -74,6 +87,8 @@ export function SceneSlot({
   model,
   onSelectWitness,
   loader = DEFAULT_SCENE_LOADER,
+  onUnavailable,
+  placeholder = null,
 }: SceneSlotProps): React.JSX.Element | null {
   const [webgl2] = useState(() => (loader === undefined ? false : hasWebgl2()));
   const Scene = useMemo(
@@ -83,12 +98,28 @@ export function SceneSlot({
         : lazy(() => loader().then((m) => ({ default: pickScene(m) }))),
     [loader],
   );
+  const onUnavailableRef = useRef(onUnavailable);
+  onUnavailableRef.current = onUnavailable;
+  const reported = useRef(false);
+  const report = useCallback(() => {
+    if (reported.current) return;
+    reported.current = true;
+    onUnavailableRef.current?.();
+  }, []);
+  const unavailable = Scene === null || !webgl2 || model === undefined;
+  useEffect(() => {
+    if (unavailable) report();
+  }, [unavailable, report]);
   if (Scene === null || !webgl2 || model === undefined) return null;
   return (
     <div className="gs-scene">
-      <SceneBoundary>
-        <Suspense fallback={null}>
-          <Scene model={model} onSelectWitness={onSelectWitness} />
+      <SceneBoundary onFail={report}>
+        <Suspense fallback={placeholder}>
+          <Scene
+            model={model}
+            onSelectWitness={onSelectWitness}
+            onUnavailable={report}
+          />
         </Suspense>
       </SceneBoundary>
     </div>

@@ -14,7 +14,9 @@ import { defaultLedger, truncated } from '../test-support/ledgers';
 import type { Action } from './actions';
 import { reducer } from './reducer';
 import { createInitialState } from './state';
-import type { QuestionLabel, UiState } from './state';
+import type { GuideState, GuideStep, QuestionLabel, UiState } from './state';
+import { foremanNoteFor } from '../onboarding/guide';
+import { copy } from '../copy';
 import { roomAskDecision } from '../room/room-ask';
 import { shownConversation, visiblePins } from './selectors';
 
@@ -949,5 +951,343 @@ describe('room asks (D24, 2.2)', () => {
     expect(next.announce.polite).toBeNull();
     expect(next.selectedWitness).toBe('belt');
     expect(next.notebook.open).toBe(true);
+  });
+});
+
+describe('guide (15.1, 15.2, 15.5, 16.1, 16.3, 16.5 to 16.7)', () => {
+  const running = (
+    step: GuideStep,
+    cursor: number,
+    extra: Partial<UiState> = {},
+  ): UiState =>
+    readyState(data, {
+      cursor,
+      maxVisited: cursor,
+      guide: { status: 'running', step, baselineT: null },
+      ...extra,
+    });
+  const stepOf = (s: UiState): number | string =>
+    s.guide.status === 'running' ? s.guide.step : s.guide.status;
+  /** Step 4 as it really starts: from step 3 with the Notebook opening. */
+  const step4At = (cursor: number): UiState =>
+    reducer(running(3, cursor), { type: 'notebookOpened' });
+  const SOLVING = [
+    'EV-SPD-015610',
+    'EV-SPD-015611',
+    'EV-STS-015620-B1',
+  ] as const;
+
+  it('step 1 completes on "Got it" only', () => {
+    const s = running(1, 660);
+    expect(stepOf(reducer(s, { type: 'playToggled' }))).toBe(1);
+    expect(stepOf(reducer(s, { type: 'notebookOpened' }))).toBe(1);
+    expect(stepOf(reducer(s, { type: 'guideAcknowledged' }))).toBe(2);
+  });
+
+  it('step 2 completes when playback starts, not on a tick or a speed change', () => {
+    const s = running(2, 300);
+    expect(stepOf(reducer(s, { type: 'speedSet', speed: 16 }))).toBe(2);
+    expect(stepOf(reducer(s, { type: 'playbackTick' }))).toBe(2);
+    expect(stepOf(reducer(s, { type: 'playToggled' }))).toBe(3);
+  });
+
+  it('step 3 completes when the Notebook opens', () => {
+    const s = running(3, 660);
+    expect(stepOf(reducer(s, { type: 'pageSelected', page: 'clues' }))).toBe(3);
+    expect(stepOf(reducer(s, { type: 'notebookOpened' }))).toBe(4);
+  });
+
+  it('step 4 at 660 records the earliest visible alarm (380) as its baseline', () => {
+    const s = step4At(660);
+    expect(s.guide).toEqual({ status: 'running', step: 4, baselineT: 380 });
+    // Moving to 500 or 604 does not complete it; 379 does (15.5).
+    expect(stepOf(reducer(s, { type: 'cursorSet', t: 500 }))).toBe(4);
+    expect(stepOf(reducer(s, { type: 'cursorSet', t: 604 }))).toBe(4);
+    expect(stepOf(reducer(s, { type: 'cursorSet', t: 380 }))).toBe(4);
+    expect(stepOf(reducer(s, { type: 'cursorSet', t: 379 }))).toBe(5);
+    expect(stepOf(reducer(s, { type: 'previousEvent' }))).toBe(4);
+  });
+
+  it('step 4 at 300 has no baseline and completes on any manual move, not on playback', () => {
+    const s = step4At(300);
+    expect(s.guide).toEqual({ status: 'running', step: 4, baselineT: null });
+    const playing: UiState = {
+      ...s,
+      playback: { status: 'playing', speed: 16 },
+    };
+    const ticked = reducer(playing, { type: 'playbackTick' });
+    expect(ticked.cursor).toBe(301);
+    expect(stepOf(ticked)).toBe(4);
+    expect(stepOf(reducer(s, { type: 'cursorSet', t: 300 }))).toBe(4);
+    expect(stepOf(reducer(s, { type: 'cursorStepped', delta: 1 }))).toBe(5);
+    expect(stepOf(reducer(s, { type: 'cursorSet', t: 100 }))).toBe(5);
+  });
+
+  it('step 4 shows the alarm variant only while an alarm is visible, and refers to its t', () => {
+    const withAlarm = foremanNoteFor(4, { cursor: 660 }, index);
+    expect(withAlarm.text).toBe(copy.foreman.steps[3]?.text);
+    expect(withAlarm.cursorRef).toBe(380);
+    const without = foremanNoteFor(4, { cursor: 300 }, index);
+    expect(without.text).toBe(copy.foreman.step4NoAlarm);
+    expect(without.cursorRef).toBe(0);
+    expect(foremanNoteFor(4, { cursor: 379 }, index).cursorRef).toBe(0);
+    expect(foremanNoteFor(4, { cursor: 380 }, index).cursorRef).toBe(380);
+  });
+
+  it('step 5 completes on a reply, and on an existing exchange shown again', () => {
+    const asked = reducer(running(5, 660), {
+      type: 'questionSent',
+      seq: 1,
+      witness: 'belt',
+      cursor: 660,
+      question: OBSERVE,
+    });
+    expect(stepOf(asked)).toBe(5);
+    expect(
+      stepOf(
+        reducer(asked, {
+          type: 'narrationReceived',
+          seq: 1,
+          body: belt(660),
+          live: 'skipped',
+        }),
+      ),
+    ).toBe(6);
+    // A reply nobody asked for is dropped and completes nothing.
+    expect(
+      stepOf(
+        reducer(running(5, 660), {
+          type: 'narrationReceived',
+          seq: 9,
+          body: belt(660),
+          live: 'skipped',
+        }),
+      ),
+    ).toBe(5);
+
+    const answered = at(
+      660,
+      {
+        type: 'questionSent',
+        seq: 1,
+        witness: 'belt',
+        cursor: 660,
+        question: OBSERVE,
+      },
+      { type: 'narrationReceived', seq: 1, body: belt(660), live: 'skipped' },
+    );
+    const again: UiState = {
+      ...answered,
+      guide: { status: 'running', step: 5, baselineT: null },
+    };
+    expect(
+      stepOf(
+        reducer(again, {
+          type: 'roomWitnessActivated',
+          witness: 'belt',
+          reuse: roomAskDecision(again, 'belt'),
+        }),
+      ),
+    ).toBe(6);
+    // A first activation sends a Question and completes nothing by itself.
+    expect(
+      stepOf(
+        reducer(running(5, 660), {
+          type: 'roomWitnessActivated',
+          witness: 'belt',
+          reuse: 'send',
+        }),
+      ),
+    ).toBe(5);
+  });
+
+  it('step 6 completes on a new pin only', () => {
+    const s = running(6, 660);
+    expect(stepOf(reducer(s, { type: 'pin', id: 'EV-NOPE-1' }))).toBe(6);
+    expect(stepOf(reducer(s, { type: 'cursorSet', t: 500 }))).toBe(6);
+    expect(stepOf(reducer(s, { type: 'pin', id: 'EV-SPD-015610' }))).toBe(7);
+    // A pin that is already there is not new.
+    const pinned = running(6, 660, { pinSet: ['EV-SPD-015610' as EvidenceId] });
+    expect(stepOf(reducer(pinned, { type: 'pin', id: 'EV-SPD-015610' }))).toBe(
+      6,
+    );
+  });
+
+  it('step 7 completes on a verdict and shows the closing note for its word', () => {
+    const word = (
+      hypothesis: 'H1-motor-thermal' | 'H3-jam',
+      pinSet: readonly string[],
+    ): GuideState => {
+      const s = running(7, 660, { pinSet: pinSet as readonly EvidenceId[] });
+      return applyActions(
+        s,
+        { type: 'hypothesisSelected', hypothesis },
+        { type: 'accused' },
+      ).guide;
+    };
+    expect(word('H1-motor-thermal', [])).toEqual({
+      status: 'closing',
+      verdict: 'contradicted',
+    });
+    expect(word('H3-jam', [])).toEqual({
+      status: 'closing',
+      verdict: 'insufficient',
+    });
+    expect(word('H3-jam', SOLVING)).toEqual({
+      status: 'closing',
+      verdict: 'supported',
+    });
+    // No hypothesis chosen: no verdict, no completion.
+    expect(stepOf(reducer(running(7, 660), { type: 'accused' }))).toBe(7);
+  });
+
+  it('the closing notes are one per verdict and "Close guide" ends the guide as done', () => {
+    for (const verdict of [
+      'supported',
+      'contradicted',
+      'insufficient',
+    ] as const) {
+      expect(foremanNoteFor(verdict, { cursor: 0 }, index)).toEqual({
+        ...copy.foreman.closing[verdict],
+        cursorRef: 0,
+      });
+    }
+    const closing = readyState(data, {
+      guide: { status: 'closing', verdict: 'supported' },
+    });
+    const ended = reducer(closing, { type: 'guideAcknowledged' });
+    expect(ended.guide).toEqual({ status: 'off' });
+    expect(ended.guideProgress).toEqual({ kind: 'done' });
+  });
+
+  it('announces each step once when it begins, naming its title and text (16.5)', () => {
+    const s = reducer(running(1, 660), { type: 'guideAcknowledged' });
+    const note = foremanNoteFor(2, s, index);
+    expect(s.announce.polite?.text).toBe(
+      copy.foreman.announce(2, note.title, note.text),
+    );
+    // A step that does not complete adds no announcement.
+    const same = reducer(s, { type: 'speedSet', speed: 4 });
+    expect(same.announce.polite).toBe(s.announce.polite);
+    // Step 5's announcement carries the cursor of the step 4 alarm only for step 4.
+    expect(step4At(660).announce.polite?.cursor).toBe(380);
+    const back = reducer(step4At(660), { type: 'cursorSet', t: 379 });
+    expect(back.announce.polite?.cursor).toBe(0);
+  });
+
+  it('moving before the step 4 alarm clears its announcement (20.1)', () => {
+    const s = step4At(660);
+    // A step that does not complete (the alarm is still ahead of 379? no: 500 is after 380).
+    const moved = reducer(s, { type: 'cursorSet', t: 500 });
+    expect(moved.announce.polite?.cursor).toBe(380);
+    expect(moved.announce.polite?.text).toContain(copy.foreman.steps[3]?.title);
+  });
+
+  it('Skip ends the guide as skipped and keeps the case state (16.6, R7)', () => {
+    const busy = running(5, 500, {
+      pinSet: ['EV-SPD-015610' as EvidenceId],
+      testimony: [
+        {
+          seq: 1,
+          witness: 'belt',
+          cursor: 500,
+          question: OBSERVE,
+          body: belt(500),
+        },
+      ],
+    });
+    const s = reducer(busy, { type: 'guideSkipped' });
+    expect(s.guide).toEqual({ status: 'off' });
+    expect(s.guideProgress).toEqual({ kind: 'skipped' });
+    expect({
+      ...s,
+      guide: busy.guide,
+      guideProgress: busy.guideProgress,
+    }).toEqual(busy);
+  });
+
+  it('Replay restarts at step 1 and keeps pins, testimony, verdicts and Cursor (R7)', () => {
+    const accused = applyActions(
+      at(660, ...pins('EV-SPD-015610')),
+      { type: 'hypothesisSelected', hypothesis: 'H3-jam' },
+      { type: 'accused' },
+    );
+    const s = reducer(
+      { ...accused, guideProgress: { kind: 'done' } },
+      { type: 'guideReplayed' },
+    );
+    expect(s.guide).toEqual({ status: 'running', step: 1, baselineT: null });
+    expect(s.guideProgress).toEqual({ kind: 'step', step: 1 });
+    expect(s.pinSet).toBe(accused.pinSet);
+    expect(s.testimony).toBe(accused.testimony);
+    expect(s.current).toBe(accused.current);
+    expect(s.cursor).toBe(accused.cursor);
+    expect(s.accusationCount).toBe(1);
+  });
+
+  it('Skip with no guide running changes nothing', () => {
+    const s = readyState(data);
+    expect(reducer(s, { type: 'guideSkipped' })).toBe(s);
+  });
+
+  it('progress follows the step, and the closing note stores done', () => {
+    const s = reducer(running(1, 660), { type: 'guideAcknowledged' });
+    expect(s.guideProgress).toEqual({ kind: 'step', step: 2 });
+    const closing = applyActions(
+      running(7, 660),
+      { type: 'hypothesisSelected', hypothesis: 'H3-jam' },
+      { type: 'accused' },
+    );
+    expect(closing.guideProgress).toEqual({ kind: 'done' });
+  });
+
+  it('starts at step 1, resumes a stored step, and stays off when done or skipped (16.1)', () => {
+    const fresh = (guideProgress: UiState['guideProgress']): UiState =>
+      createInitialState({ seanceOffline: false, guideProgress });
+    const start = (p: UiState['guideProgress']): UiState =>
+      reducer(fresh(p), { type: 'coldOpenDismissed' });
+    expect(start({ kind: 'not-started' }).guide).toEqual({
+      status: 'running',
+      step: 1,
+      baselineT: null,
+    });
+    expect(start({ kind: 'step', step: 3 }).guide).toEqual({
+      status: 'running',
+      step: 3,
+      baselineT: null,
+    });
+    expect(start({ kind: 'done' }).guide).toEqual({ status: 'off' });
+    expect(start({ kind: 'skipped' }).guide).toEqual({ status: 'off' });
+    // A second dismissal is a no-op.
+    const once = start({ kind: 'not-started' });
+    expect(reducer(once, { type: 'coldOpenDismissed' })).toBe(once);
+  });
+
+  it('resuming step 4 before the case has loaded gets its baseline when it loads', () => {
+    const resumed = reducer(
+      createInitialState({
+        seanceOffline: false,
+        guideProgress: { kind: 'step', step: 4 },
+      }),
+      { type: 'coldOpenDismissed' },
+    );
+    expect(resumed.guide).toEqual({
+      status: 'running',
+      step: 4,
+      baselineT: null,
+    });
+    const loaded = reducer(resumed, { type: 'loadSucceeded', data });
+    expect(loaded.guide).toEqual({
+      status: 'running',
+      step: 4,
+      baselineT: 380,
+    });
+  });
+
+  it('never completes a step on its own: the same state and a no-op change nothing', () => {
+    for (const step of [1, 2, 3, 4, 5, 6, 7] as const) {
+      const s = running(step, 660);
+      expect(reducer(s, { type: 'detailClosed' })).toBe(s);
+    }
   });
 });

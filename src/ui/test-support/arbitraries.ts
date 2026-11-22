@@ -119,6 +119,12 @@ export type Step =
     }
   | { kind: 'underTheHood' }
   | {
+      /** A hint tier: 1 or 2 through hintTierOpened, 3 through the confirmed answer (R10). */
+      kind: 'hintTier';
+      tier: 1 | 2 | 3;
+    }
+  | { kind: 'guide'; mode: 'acknowledge' | 'skip' | 'replay' }
+  | {
       /** The Room_Witness_Control or a Hotspot, through `roomAskDecision` as the handler does. */
       kind: 'roomWitness';
       pick: number;
@@ -286,6 +292,23 @@ export const stepArb: fc.Arbitrary<Step> = fc.oneof(
       .map((r): Step => ({ kind: 'notebook', ...r })),
   },
   { weight: 1, arbitrary: fc.constant<Step>({ kind: 'underTheHood' }) },
+  {
+    weight: 2,
+    arbitrary: fc
+      .constantFrom<1 | 2 | 3>(1, 2, 3)
+      .map((tier): Step => ({ kind: 'hintTier', tier })),
+  },
+  {
+    weight: 2,
+    arbitrary: fc
+      .constantFrom<'acknowledge' | 'skip' | 'replay'>(
+        'acknowledge',
+        'acknowledge',
+        'skip',
+        'replay',
+      )
+      .map((mode): Step => ({ kind: 'guide', mode })),
+  },
   {
     weight: 8,
     arbitrary: fc
@@ -482,6 +505,21 @@ export function stepActions(
     }
     case 'underTheHood':
       return [{ type: 'underTheHoodToggled' }];
+    case 'hintTier':
+      return step.tier === 3
+        ? [{ type: 'hintAnswerConfirmed' }]
+        : [{ type: 'hintTierOpened', tier: step.tier }];
+    case 'guide':
+      return [
+        {
+          type:
+            step.mode === 'acknowledge'
+              ? 'guideAcknowledged'
+              : step.mode === 'skip'
+                ? 'guideSkipped'
+                : 'guideReplayed',
+        },
+      ];
     case 'roomWitness':
     case 'machineAsk': {
       const witness = WITNESSES[step.pick % WITNESSES.length];

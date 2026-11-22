@@ -26,6 +26,7 @@ import { InvestigationLayer } from './screens/InvestigationLayer';
 import { CaseDataContext, DispatchContext } from './state/context';
 import { useQuestions } from './narration/use-questions';
 import { reducer } from './state/reducer';
+import { createOnboardingStore } from './storage';
 import { createInitialState, phaseOf } from './state/state';
 import { tokensToCss } from './theme/tokens';
 
@@ -35,8 +36,16 @@ import { tokensToCss } from './theme/tokens';
  * dismissed (2.1, 3.3).
  */
 export function App({ deps }: { deps: AppDeps }): React.JSX.Element {
+  // Without an injected store the progress lives in memory, so tests never share it.
+  const onboarding = useMemo(
+    () => deps.onboarding ?? createOnboardingStore(),
+    [deps],
+  );
   const [state, dispatch] = useReducer(reducer, deps, (d) =>
-    createInitialState({ seanceOffline: d.preferences.read() ?? false }),
+    createInitialState({
+      seanceOffline: d.preferences.read() ?? false,
+      guideProgress: onboarding.read(),
+    }),
   );
   const [attempt, setAttempt] = useState(0);
   const ask = useQuestions(state, dispatch, deps.fetch);
@@ -49,6 +58,7 @@ export function App({ deps }: { deps: AppDeps }): React.JSX.Element {
     () => deps.reduceEffects?.read() ?? false,
   );
   const storedEffects = useRef(reduceEffects);
+  const storedProgress = useRef(state.guideProgress);
   const [replaying, setReplaying] = useState(false);
   /** True once a replay of the cold open has ended, so the layer returns focus to its button. */
   const [returnedFromReplay, setReturnedFromReplay] = useState(false);
@@ -59,6 +69,13 @@ export function App({ deps }: { deps: AppDeps }): React.JSX.Element {
     stored.current = state.seanceOffline;
     deps.preferences.write(state.seanceOffline);
   }, [deps, state.seanceOffline]);
+
+  // Guide_Progress is written when it changes (16.8); the initial value is not written back.
+  useEffect(() => {
+    if (storedProgress.current === state.guideProgress) return;
+    storedProgress.current = state.guideProgress;
+    onboarding.write(state.guideProgress);
+  }, [onboarding, state.guideProgress]);
 
   useEffect(() => {
     if (storedEffects.current === reduceEffects) return;

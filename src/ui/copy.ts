@@ -294,12 +294,12 @@ export const copy = {
     speed: 'Playback speed',
     speeds: ['1x', '4x', '16x'] as readonly string[],
     previousEvent: 'Previous event',
-    window: '01:50:00�02:05:00',
+    window: '01:50:00–02:05:00',
     ticks: 'Alarms so far',
     tickName: (time: string, summaries: string): string =>
       `${time}: ${summaries}`,
     pausedAt: (time: string): string => `Paused at ${time}`,
-    keys: 'Space or K: play/pause � ?/?: 1 s � Shift+?/?: 10 s � Home/End: start/end � [: previous event',
+    keys: 'Space or K: play/pause · ←/→: 1 s · Shift+←/→: 10 s · Home/End: start/end · [: previous event',
     keysFull: [
       'Left and Right arrows: 1 second',
       'Shift with the arrows: 10 seconds',
@@ -343,7 +343,7 @@ export const copy = {
       band: string,
     ): string => `${short}: ${value} ${unit}, ${band}`,
     range: (lo: string, hi: string, unit: string): string =>
-      `Normal: ${lo}�${hi} ${unit}`,
+      `Normal: ${lo}–${hi} ${unit}`,
     ask: (name: string): string => `Ask ${name}`,
     last8h: 'Last 8 hours',
     bits: [
@@ -379,7 +379,7 @@ export const copy = {
     guide: (n: number, title: string): string => `Guide ${n}/7: ${title}`,
     find: 'Find what stopped Line 3',
     progress: (clues: number, reports: number): string =>
-      `Clues: ${clues} � Reports filed: ${reports}`,
+      `Clues: ${clues} · Reports filed: ${reports}`,
     solved: 'Case solved',
   },
   /** The same words as the scene's `WITNESS_PARTS` labels (src/scene/witness-parts.ts). `src/ui` may not import `src/scene`, so they are repeated here. */
@@ -394,7 +394,7 @@ export const copy = {
   } as Readonly<Record<Witness, string>>,
 
   foreman: {
-    label: 'Night foreman � guide, not evidence',
+    label: 'Night foreman · guide, not evidence',
     counter: (n: number): string => `Step ${n} of 7`,
     gotIt: 'Got it',
     skip: 'Skip guide',
@@ -424,7 +424,7 @@ export const copy = {
       },
       {
         title: 'Open the notebook',
-        text: 'Your notebook holds every machine�s readings, your conversations and your clues. Open it.',
+        text: 'Your notebook holds every machine’s readings, your conversations and your clues. Open it.',
       },
       {
         title: 'The loudest alarm is not always the cause',
@@ -506,7 +506,7 @@ export const copy = {
       {
         term: 'Modbus register',
         explanation:
-          'A numbered 16-bit slot in the PLC�s memory. Other systems read machine values from these slots.',
+          'A numbered 16-bit slot in the PLC’s memory. Other systems read machine values from these slots.',
       },
       {
         term: 'historian',
@@ -570,11 +570,11 @@ export const copy = {
       },
       'find-change': {
         1: 'Look for the reading that left normal first, not the loudest alarm.',
-        2: 'Open Machines. Step back through the night and watch The Belt�s card.',
+        2: 'Open Machines. Step back through the night and watch The Belt’s card.',
       },
       'find-normal': {
         1: 'Look for the reading that left normal first, not the loudest alarm.',
-        2: 'You found the change. Now pin The Belt�s last normal reading from just before it.',
+        2: 'You found the change. Now pin The Belt’s last normal reading from just before it.',
       },
       'find-strain': {
         1: 'Look for the reading that left normal first, not the loudest alarm.',

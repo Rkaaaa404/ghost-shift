@@ -6,7 +6,7 @@ import { vi } from 'vitest';
 import type { TestimonyCache } from '../../engine';
 import type { EvidenceLedger } from '../../sim';
 import { App } from '../App';
-import type { AppDeps, PreferenceStore } from '../app-deps';
+import type { AppDeps, OnboardingStore, PreferenceStore } from '../app-deps';
 import type { AudioEngine } from '../audio/audio-engine';
 import { MAX_PINS } from '../constants';
 import { buildLedgerIndex } from '../data/ledger-index';
@@ -19,7 +19,7 @@ import {
 import type { Action } from '../state/actions';
 import { reducer } from '../state/reducer';
 import { visiblePins } from '../state/selectors';
-import type { UiState } from '../state/state';
+import type { GuideProgress, UiState } from '../state/state';
 import { caseDataFor, readyState } from './arbitraries';
 import { committedCache, defaultLedger } from './ledgers';
 
@@ -33,6 +33,8 @@ export interface RenderAppOptions {
   preferences?: PreferenceStore;
   /** The Reduce effects preference store (Should 23.3). */
   reduceEffects?: PreferenceStore;
+  /** Guide_Progress store; defaults to an in-memory one, so tests never share progress. */
+  onboarding?: OnboardingStore;
   /** A sound engine over a stubbed AudioContext (Should 23.1). */
   audio?: AudioEngine;
   /** Replaces the injected loader, for example to reject or to never settle. */
@@ -65,6 +67,19 @@ function caseDataFrom(options: RenderAppOptions): CaseData {
   };
 }
 
+/** An in-memory Guide_Progress store (16.8). */
+export function memoryOnboarding(
+  initial: GuideProgress = { kind: 'not-started' },
+): OnboardingStore {
+  let value = initial;
+  return {
+    read: () => value,
+    write: (p) => {
+      value = p;
+    },
+  };
+}
+
 /** Renders the whole app with an injected `loadCase`, so no worker is ever created (2.7). */
 export function renderApp(options: RenderAppOptions = {}) {
   const data = caseDataFrom(options);
@@ -76,6 +91,7 @@ export function renderApp(options: RenderAppOptions = {}) {
         Promise.reject(new Error('fetch is not available in tests')),
       ) as unknown as typeof fetch),
     preferences: options.preferences ?? memoryPreferences(),
+    onboarding: options.onboarding ?? memoryOnboarding(),
     ...(options.reduceEffects === undefined
       ? {}
       : { reduceEffects: options.reduceEffects }),

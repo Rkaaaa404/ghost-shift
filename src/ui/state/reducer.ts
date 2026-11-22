@@ -8,8 +8,15 @@ import {
 import { MAX_PINS, TESTIMONY_PER_WITNESS, WINDOW_END_T } from '../constants';
 import { copy } from '../copy';
 import type { CaseData } from '../data/load-case';
+import {
+  applyGuideAction,
+  advanceGuide,
+  startFromProgress,
+} from '../onboarding/guide';
+import { chooseHint, hintInputFor } from '../onboarding/hints';
 import { observeExchangeSeq, roomAskDecision } from '../room/room-ask';
 import type { Action } from './actions';
+import { withPolite } from './announce';
 import { hiddenPinCountAt, visiblePinsAt } from './selectors';
 import type {
   Announcement,
@@ -21,20 +28,6 @@ import type {
 function clampCursor(t: number): number {
   if (!Number.isFinite(t)) return Number.NaN;
   return Math.min(WINDOW_END_T, Math.max(0, Math.round(t)));
-}
-
-function withPolite(
-  state: UiState,
-  text: string,
-  extra: Pick<Announcement, 'cursor'> &
-    Partial<Pick<Announcement, 'playerTimes' | 'kind'>>,
-): UiState {
-  const seq = state.seq + 1;
-  return {
-    ...state,
-    seq,
-    announce: { ...state.announce, polite: { seq, text, ...extra } },
-  };
 }
 
 /** Moves the cursor: clamps, tracks maxVisited, announces hidden-pin changes, closes a future detail. */
@@ -179,12 +172,17 @@ function addTestimony(
  * React, DOM, clock or randomness. Actions that need the loaded case are
  * ignored until `load.status === 'ready'`.
  */
-export function reducer(state: UiState, action: Action): UiState {
+function applyAction(state: UiState, action: Action): UiState {
   switch (action.type) {
     case 'coldOpenDismissed':
+      // Starts or resumes the guide (16.1); a second dismissal is a no-op.
       return state.coldOpenDismissed
         ? state
-        : { ...state, coldOpenDismissed: true };
+        : startFromProgress({ ...state, coldOpenDismissed: true });
+    case 'guideAcknowledged':
+    case 'guideSkipped':
+    case 'guideReplayed':
+      return applyGuideAction(state, action);
     case 'loadSucceeded':
       return { ...state, load: { status: 'ready', data: action.data } };
     case 'loadFailed':
@@ -441,6 +439,27 @@ export function reducer(state: UiState, action: Action): UiState {
         ? state
         : { ...state, hintsShown: [...state.hintsShown, action.condition] };
 
+    case 'hintTierOpened':
+    case 'hintAnswerConfirmed': {
+      const tier = action.type === 'hintTierOpened' ? action.tier : 3;
+      const view = chooseHint(hintInputFor(state, data));
+      const s = view.situation;
+      // Only the next tier, in order, and only if it exists here (18.1).
+      if (
+        tier !== (state.hints.opened[s] ?? 0) + 1 ||
+        !view.tiers.some((t) => t.tier === tier)
+      ) {
+        return state;
+      }
+      return {
+        ...state,
+        hints: {
+          opened: { ...state.hints.opened, [s]: tier },
+          record: [...state.hints.record, tier],
+        },
+      };
+    }
+
     case 'detailOpened': {
       const entry = ledger.byId(action.id);
       if (entry === undefined || entry.t > state.cursor) return state;
@@ -452,4 +471,14 @@ export function reducer(state: UiState, action: Action): UiState {
     default:
       return state;
   }
+}
+
+/**
+ * The reducer: the transition rules, then the guide post-step, which completes
+ * the active step only when its own action happened (design, State model).
+ */
+export function reducer(state: UiState, action: Action): UiState {
+  const next = applyAction(state, action);
+  const data = next.load.status === 'ready' ? next.load.data : null;
+  return advanceGuide(state, next, action, data);
 }

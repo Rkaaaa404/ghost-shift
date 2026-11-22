@@ -123,6 +123,43 @@ describe('copy length and safety (19.3, 19.5, 17.2)', () => {
   });
 });
 
+describe('copy encoding', () => {
+  /** Every string in `copy`, including those a function returns for a sample input. */
+  function strings(value: unknown, path: string, out: Labelled[]): void {
+    if (typeof value === 'string') out.push({ where: path, text: value });
+    else if (typeof value === 'function') {
+      try {
+        const sample = (value as (...a: unknown[]) => unknown)(
+          'x',
+          'x',
+          'x',
+          1,
+        );
+        strings(sample, `${path}()`, out);
+      } catch {
+        // A builder that needs a structured argument is skipped.
+      }
+    } else if (Array.isArray(value)) {
+      value.forEach((v, i) => strings(v, `${path}[${i}]`, out));
+    } else if (typeof value === 'object' && value !== null) {
+      for (const [k, v] of Object.entries(value))
+        strings(v, `${path}.${k}`, out);
+    }
+  }
+
+  it('holds no replacement character and no stray question mark in a key list', () => {
+    const found: Labelled[] = [];
+    strings(copy, 'copy', found);
+    expect(found.length).toBeGreaterThan(200);
+    for (const l of found) {
+      expect(l.text, l.where).not.toContain('\uFFFD');
+    }
+    // The arrows of the key list survived (they once read as "?").
+    expect(copy.deck.keys).toContain('\u2190/\u2192');
+    expect(copy.deck.keys).not.toMatch(/\?\/\?/);
+  });
+});
+
 describe('static text reveals nothing of the case (15.4, 17.3)', () => {
   const hypothesisLabels = Object.values(copy.hyp);
   const staticNoCase: Labelled[] = [

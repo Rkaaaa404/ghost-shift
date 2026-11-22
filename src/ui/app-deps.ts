@@ -6,12 +6,23 @@ import type { CaseData } from './data/load-case';
 import { createPlcWorker } from './data/plc-worker';
 import { browserAudioFactory, createAudioEngine } from './audio/audio-engine';
 import type { AudioEngine } from './audio/audio-engine';
-import { createPreferenceStore, createReduceEffectsStore } from './storage';
+import type { GuideProgress } from './state/state';
+import {
+  createOnboardingStore,
+  createPreferenceStore,
+  createReduceEffectsStore,
+} from './storage';
 
 /** Persists the Séance_Offline choice (12.2, 12.3). `read` is null when nothing valid is stored. */
 export interface PreferenceStore {
   read(): boolean | null;
   write(value: boolean): void;
+}
+
+/** Persists Guide_Progress (16.8). `read` is `not-started` when nothing valid is stored. */
+export interface OnboardingStore {
+  read(): GuideProgress;
+  write(progress: GuideProgress): void;
 }
 
 /** Everything `App` needs from the outside, so tests can inject all of it (2.7). */
@@ -21,6 +32,8 @@ export interface AppDeps {
   preferences: PreferenceStore;
   /** The Reduce effects preference (Should 23.3); kept in memory when absent. */
   reduceEffects?: PreferenceStore;
+  /** Guide_Progress; read once at start and written when it changes. Defaults to localStorage. */
+  onboarding?: OnboardingStore;
   /** Sound (Should 23.1); silent when absent. */
   audio?: AudioEngine;
   /** Test-only override for the scene module; production code leaves it unset. */
@@ -72,6 +85,7 @@ export function createBrowserDeps(): AppDeps {
     fetch: globalThis.fetch.bind(globalThis),
     preferences: createPreferenceStore(),
     reduceEffects: createReduceEffectsStore(),
+    onboarding: createOnboardingStore(),
     audio: createAudioEngine(browserAudioFactory()),
   };
 }

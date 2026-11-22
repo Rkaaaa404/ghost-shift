@@ -11,9 +11,9 @@ export interface CameraPose {
 /** Fixed viewpoints only (design: Cameras). */
 export const CAMERA_PRESETS = {
   investigation: {
-    position: [-1.2, 3.4, 6.2],
-    target: [1.2, 1.0, -1.8],
-    fov: 50,
+    position: [7.9, 4.5, 4.3],
+    target: [1.5, 1.5, -2.3],
+    fov: 57,
   },
   'cold-open': {
     position: [-6.5, 2.2, 7.5],
@@ -23,7 +23,7 @@ export const CAMERA_PRESETS = {
 } as const satisfies Record<string, CameraPose>;
 
 /** Fog and clear colour, constant for the scene's lifetime. */
-export const FOG = { color: 0x050607, near: 6, far: 24 } as const;
+export const FOG = { color: 0x050607, near: 9, far: 30 } as const;
 export const CLEAR_COLOR = 0x050607;
 
 /** Camera clip planes. */
@@ -43,7 +43,7 @@ export const OUTLINE_COLOR = '#e8f6ff';
 export const SELECTABLE_MIN_ALBEDO = 0.35;
 export const BACKGROUND_MAX_ALBEDO = 0.08;
 /** Emissive floor on selectable parts so they stay distinguishable with the lights out. */
-export const SELECTABLE_EMISSIVE_FLOOR = 0.04;
+export const SELECTABLE_EMISSIVE_FLOOR = 0.13;
 
 /**
  * three's Lambert divides irradiance by pi. Point and spot intensities carry this gain so the design

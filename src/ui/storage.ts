@@ -1,5 +1,11 @@
-import { REDUCE_EFFECTS_STORAGE_KEY, SEANCE_STORAGE_KEY } from './constants';
-import type { PreferenceStore } from './app-deps';
+import type { OnboardingStore, PreferenceStore } from './app-deps';
+import {
+  ONBOARDING_STORAGE_KEY,
+  REDUCE_EFFECTS_STORAGE_KEY,
+  SEANCE_STORAGE_KEY,
+} from './constants';
+import { progressFromStorage, progressToStorage } from './onboarding/guide';
+import type { GuideProgress } from './state/state';
 
 /**
  * A stored on/off preference. Every access to storage, including getting the
@@ -45,4 +51,38 @@ export function createReduceEffectsStore(
   getStorage: () => Storage = () => window.localStorage,
 ): PreferenceStore {
   return createBooleanStore(REDUCE_EFFECTS_STORAGE_KEY, getStorage);
+}
+
+/**
+ * Guide_Progress (16.8). Every access is in a try/catch; an invalid or missing
+ * value, or storage that throws, reads as not started, or as the value written
+ * earlier in this session.
+ */
+export function createOnboardingStore(
+  getStorage: () => Storage = () => window.localStorage,
+): OnboardingStore {
+  let memory: GuideProgress | null = null;
+  return {
+    read() {
+      try {
+        const stored = getStorage().getItem(ONBOARDING_STORAGE_KEY);
+        const parsed = progressFromStorage(stored);
+        return parsed.kind === 'not-started' && memory !== null
+          ? memory
+          : parsed;
+      } catch {
+        return memory ?? { kind: 'not-started' };
+      }
+    },
+    write(progress) {
+      memory = progress;
+      const value = progressToStorage(progress);
+      if (value === null) return;
+      try {
+        getStorage().setItem(ONBOARDING_STORAGE_KEY, value);
+      } catch {
+        // Kept in memory only.
+      }
+    },
+  };
 }

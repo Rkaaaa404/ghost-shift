@@ -209,3 +209,104 @@ describe('picking against the drawn scene', () => {
     }
   }, 120_000);
 });
+
+/**
+ * The same checks with the Notebook open: the room view narrows and the
+ * internal render is 278 x 240 (2.5, 3.3, R13). Nothing above changes.
+ */
+describe('picking at the notebook-open internal size (278 x 240)', () => {
+  const NW = 278;
+  const NH = 240;
+  const cam = new PerspectiveCamera(
+    CAMERA_PRESETS.investigation.fov,
+    NW / NH,
+    0.1,
+    40,
+  );
+  cam.position.set(...CAMERA_PRESETS.investigation.position);
+  cam.lookAt(new Vector3(...CAMERA_PRESETS.investigation.target));
+  cam.updateMatrixWorld(true);
+  cam.updateProjectionMatrix();
+
+  const res = buildSceneResources(makeRenderTarget);
+  res.parts.clipboardInk.visible = true;
+  res.parts.noteInk.visible = true;
+  res.root.updateMatrixWorld(true);
+  const drawn: Mesh[] = Object.values(res.parts).filter(
+    (m) => m.visible && m.name !== 'beaconCones',
+  );
+  const boxes = proxyBoxes();
+  const ray = new Raycaster();
+
+  function clickable(w: Witness): number {
+    let n = 0;
+    for (let py = 0; py < NH; py += 1) {
+      for (let px = 0; px < NW; px += 1) {
+        if (pick(cam, ndcFromOffset(px + 0.5, py + 0.5, NW, NH)) === w) n += 1;
+      }
+    }
+    return n;
+  }
+
+  it('hits each witness proxy first at a worthwhile number of pixels', () => {
+    for (const w of PART_ORDER) {
+      expect(clickable(w), w).toBeGreaterThanOrEqual(60);
+    }
+  }, 120_000);
+
+  it('hits the proxy first from the projected centre of every unoccluded part', () => {
+    for (const w of PART_ORDER) {
+      if (w === 'stator' || w === 'bearing') continue;
+      const c = boxes[w].getCenter(new Vector3()).project(cam);
+      expect(pick(cam, { x: c.x, y: c.y }), w).toBe(w);
+    }
+  });
+
+  it('hits nothing at an empty corner', () => {
+    expect(pick(cam, { x: -0.98, y: 0.98 })).toBeNull();
+    expect(pick(cam, { x: 0.98, y: -0.98 })).toBeNull();
+  });
+
+  it('projects every proxy to at least about 12 x 10 internal pixels', () => {
+    for (const w of PART_ORDER) {
+      const b = boxes[w];
+      const xs: number[] = [];
+      const ys: number[] = [];
+      for (const x of [b.min.x, b.max.x]) {
+        for (const y of [b.min.y, b.max.y]) {
+          for (const z of [b.min.z, b.max.z]) {
+            const p = new Vector3(x, y, z).project(cam);
+            xs.push(p.x);
+            ys.push(p.y);
+          }
+        }
+      }
+      expect(((Math.max(...xs) - Math.min(...xs)) / 2) * NW, `${w} width`).toBeGreaterThanOrEqual(12);
+      expect(((Math.max(...ys) - Math.min(...ys)) / 2) * NH, `${w} height`).toBeGreaterThanOrEqual(10);
+    }
+  });
+
+  it('every part shows its own geometry in a clear clickable area, mostly unobscured', () => {
+    for (const w of PART_ORDER) {
+      let click = 0;
+      let shown = 0;
+      let hidden = 0;
+      const own = OWN_GROUPS[w];
+      for (let py = 0; py < NH; py += 1) {
+        for (let px = 0; px < NW; px += 1) {
+          const ndc = ndcFromOffset(px + 0.5, py + 0.5, NW, NH);
+          if (pick(cam, ndc) !== w) continue;
+          click += 1;
+          ray.setFromCamera(new Vector2(ndc.x, ndc.y), cam);
+          const entry = ray.ray.intersectBox(boxes[w], new Vector3());
+          const near = ray.intersectObjects(drawn, false)[0];
+          if (near === undefined) continue;
+          if (own.includes(near.object.name)) shown += 1;
+          else if (entry && near.distance < entry.distanceTo(ray.ray.origin) - 0.02) hidden += 1;
+        }
+      }
+      expect(shown, `${w} visible clickable pixels`).toBeGreaterThanOrEqual(40);
+      expect(hidden / click, `${w} share hidden by other objects`).toBeLessThan(0.5);
+    }
+  }, 120_000);
+});
