@@ -43,6 +43,11 @@ export interface AudioEngine {
   klaxon(): void;
   /** A short blip for stepping across an alarm. */
   cue(): void;
+  /**
+   * The soft tape loop (Should 30.2). `true` asks for it while Playback runs;
+   * it sounds only while the engine is enabled, and stops when either goes off.
+   */
+  tape(on: boolean): void;
 }
 
 type Tone = readonly [frequency: number, start: number, length: number];
@@ -54,6 +59,9 @@ const KLAXON: readonly Tone[] = [
   [440, 1.2, 0.35],
 ];
 const CUE: readonly Tone[] = [[880, 0, 0.12]];
+/** The tape hum: a low triangle wave at a fraction of the cue volume. */
+const TAPE_FREQUENCY = 70;
+const TAPE_VOLUME = AUDIO_VOLUME * 0.4;
 
 export function createAudioEngine(
   factory: (() => AudioContextLike) | null,
@@ -97,6 +105,34 @@ export function createAudioEngine(
     }
   }
 
+  let tapeWanted = false;
+  let tapeNode: OscillatorLike | null = null;
+
+  /** Starts or stops the hum so it matches `enabled && tapeWanted`. */
+  function syncTape(): void {
+    const shouldPlay = enabled && tapeWanted;
+    try {
+      if (shouldPlay && tapeNode === null && context !== null) {
+        const osc = context.createOscillator();
+        const gain = context.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(TAPE_FREQUENCY, context.currentTime);
+        gain.gain.setValueAtTime(TAPE_VOLUME, context.currentTime);
+        osc.connect(gain);
+        gain.connect(context.destination);
+        osc.start();
+        tapeNode = osc;
+      } else if (!shouldPlay && tapeNode !== null) {
+        const node = tapeNode;
+        tapeNode = null;
+        node.stop();
+      }
+    } catch {
+      // Sound is decoration: a failure never reaches the player.
+      tapeNode = null;
+    }
+  }
+
   return {
     available: factory !== null,
     get enabled() {
@@ -113,9 +149,14 @@ export function createAudioEngine(
         }
       }
       enabled = on;
+      syncTape();
     },
     klaxon: () => play(KLAXON),
     cue: () => play(CUE),
+    tape(on) {
+      tapeWanted = on;
+      syncTape();
+    },
   };
 }
 

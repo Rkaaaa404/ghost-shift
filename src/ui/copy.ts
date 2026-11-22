@@ -131,6 +131,7 @@ export const copy = {
   /** Shape glyphs: alarm states are never colour alone. */
   glyph: {
     alarm: '▲',
+    note: '◆',
     status: '◆',
     on: '■',
     off: '□',
@@ -312,6 +313,7 @@ export const copy = {
     previousEvent: 'Previous event',
     window: '01:50:00–02:05:00',
     ticks: 'Alarms so far',
+    noteTicks: 'Shift notes so far',
     tickName: (time: string, summaries: string): string =>
       `${time}: ${summaries}`,
     pausedAt: (time: string): string => `Paused at ${time}`,

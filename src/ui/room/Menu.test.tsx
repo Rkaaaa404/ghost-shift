@@ -18,6 +18,7 @@ function shell(overrides: Partial<ShellSettings> = {}): ShellSettings {
     toggleView3d: vi.fn(),
     replayColdOpen: vi.fn(),
     cue: vi.fn(),
+    tape: vi.fn(),
     ...overrides,
   };
 }

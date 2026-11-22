@@ -277,3 +277,34 @@ describe('app.css', () => {
     }
   });
 });
+
+describe('Notebook paper look (Should 31.2, 8.10)', () => {
+  const page = rules().find((r) => r.selector === '.gs-notebook-page');
+  const decls = declarations(page?.body ?? '');
+  const value = (property: string): string =>
+    decls.find((d) => d.property === property)?.value ?? '';
+
+  it('draws ruled lines and a binding edge from theme tokens, with no image or font file', () => {
+    expect(page).toBeDefined();
+    expect(value('background-image')).toMatch(/^repeating-linear-gradient\(/);
+    expect(value('background-image')).toContain('var(--gs-bandFill)');
+    expect(value('background-attachment')).toBe('local');
+    expect(value('border-left')).toBe('4px double var(--gs-border)');
+    expect(noComments).not.toMatch(/url\(|@font-face/);
+  });
+
+  it('keeps every text colour readable on the ruled line colour', () => {
+    const onLine = CONTRAST_PAIRS.filter((p) => p.bg === 'bandFill');
+    for (const name of ['text', 'muted', 'link', 'ok', 'alarm', 'amber']) {
+      expect(
+        onLine.some((p) => p.fg === name && p.threshold === 4.5),
+        name,
+      ).toBe(true);
+    }
+    for (const pair of onLine) {
+      expect(pairRatio(pair), `${pair.fg} on bandFill`).toBeGreaterThanOrEqual(
+        pair.threshold,
+      );
+    }
+  });
+});

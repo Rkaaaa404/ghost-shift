@@ -93,3 +93,99 @@ describe('createAudioEngine (Should 23.1)', () => {
     expect(() => engine.klaxon()).not.toThrow();
   });
 });
+
+describe('tape loop (Should 30.2)', () => {
+  function tapeContext() {
+    const log = { started: 0, stopped: 0, contexts: 0, peak: 0 };
+    const factory = (): AudioContextLike => {
+      log.contexts += 1;
+      return {
+        currentTime: 0,
+        destination: {},
+        createOscillator() {
+          return {
+            type: '',
+            frequency: { setValueAtTime: () => undefined },
+            connect: () => undefined,
+            start: () => {
+              log.started += 1;
+            },
+            stop: () => {
+              log.stopped += 1;
+            },
+          };
+        },
+        createGain() {
+          return {
+            gain: {
+              setValueAtTime: (v: number) => {
+                log.peak = Math.max(log.peak, v);
+              },
+              linearRampToValueAtTime: () => undefined,
+            },
+            connect: () => undefined,
+          };
+        },
+      };
+    };
+    return { log, engine: createAudioEngine(factory) };
+  }
+
+  it('makes no sound before a gesture or while muted, and no context either', () => {
+    const { log, engine } = tapeContext();
+    engine.tape(true);
+    expect(log.started).toBe(0);
+    expect(log.contexts).toBe(0);
+  });
+
+  it('makes no sound after the engine was muted again', () => {
+    const { log, engine } = tapeContext();
+    engine.setEnabled(true);
+    engine.setEnabled(false);
+    engine.tape(true);
+    expect(log.started).toBe(0);
+  });
+
+  it('starts once when playing with sound on, stops on pause or mute, and resumes', () => {
+    const { log, engine } = tapeContext();
+    engine.setEnabled(true);
+    engine.tape(true);
+    engine.tape(true);
+    expect(log.started).toBe(1);
+    engine.tape(false);
+    expect(log.stopped).toBe(1);
+    engine.tape(false);
+    expect(log.stopped).toBe(1);
+    engine.tape(true);
+    expect(log.started).toBe(2);
+    engine.setEnabled(false);
+    expect(log.stopped).toBe(2);
+    // Unmuting while the tape still plays brings the loop back.
+    engine.setEnabled(true);
+    expect(log.started).toBe(3);
+  });
+
+  it('is quieter than the cue volume', () => {
+    const { log, engine } = tapeContext();
+    engine.setEnabled(true);
+    engine.tape(true);
+    expect(log.peak).toBeGreaterThan(0);
+    expect(log.peak).toBeLessThan(AUDIO_VOLUME);
+  });
+
+  it('does not throw without Web Audio or when the graph fails', () => {
+    const none = createAudioEngine(null);
+    none.setEnabled(true);
+    expect(() => none.tape(true)).not.toThrow();
+    const { ctx } = makeContext();
+    const broken = createAudioEngine(() => ({
+      ...ctx,
+      createOscillator: () => {
+        throw new Error('no oscillator');
+      },
+    }));
+    broken.setEnabled(true);
+    expect(() => broken.tape(true)).not.toThrow();
+    expect(() => broken.tape(false)).not.toThrow();
+  });
+});

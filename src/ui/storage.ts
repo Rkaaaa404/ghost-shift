@@ -1,12 +1,14 @@
-import type { OnboardingStore, PreferenceStore } from './app-deps';
+import type { OnboardingStore, PageStore, PreferenceStore } from './app-deps';
 import {
+  NOTEBOOK_PAGE_STORAGE_KEY,
   ONBOARDING_STORAGE_KEY,
   REDUCE_EFFECTS_STORAGE_KEY,
   SEANCE_STORAGE_KEY,
+  UNDER_THE_HOOD_STORAGE_KEY,
   VIEW_3D_STORAGE_KEY,
 } from './constants';
 import { progressFromStorage, progressToStorage } from './onboarding/guide';
-import type { GuideProgress } from './state/state';
+import type { GuideProgress, NotebookPage } from './state/state';
 
 /**
  * A stored on/off preference. Every access to storage, including getting the
@@ -59,6 +61,51 @@ export function createView3dStore(
   getStorage: () => Storage = () => window.localStorage,
 ): PreferenceStore {
   return createBooleanStore(VIEW_3D_STORAGE_KEY, getStorage);
+}
+
+/** The Under the hood flag (Should 31.3), stored like Reduce effects. */
+export function createUnderTheHoodStore(
+  getStorage: () => Storage = () => window.localStorage,
+): PreferenceStore {
+  return createBooleanStore(UNDER_THE_HOOD_STORAGE_KEY, getStorage);
+}
+
+/** The Notebook Pages a stored value may name. */
+const PAGES: readonly NotebookPage[] = [
+  'machines',
+  'witnesses',
+  'clues',
+  'accuse',
+];
+
+/**
+ * The last active Notebook Page (Should 31.3), stored with the same pattern as
+ * the on/off preferences: an invalid value reads as null, and storage that
+ * throws leaves the value in memory for the session.
+ */
+export function createPageStore(
+  getStorage: () => Storage = () => window.localStorage,
+): PageStore {
+  let memory: NotebookPage | null = null;
+  return {
+    read() {
+      try {
+        const stored = getStorage().getItem(NOTEBOOK_PAGE_STORAGE_KEY);
+        const page = PAGES.find((p) => p === stored);
+        return page ?? memory;
+      } catch {
+        return memory;
+      }
+    },
+    write(page) {
+      memory = page;
+      try {
+        getStorage().setItem(NOTEBOOK_PAGE_STORAGE_KEY, page);
+      } catch {
+        // Kept in memory only.
+      }
+    },
+  };
 }
 
 /**

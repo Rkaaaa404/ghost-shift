@@ -156,6 +156,10 @@ export type Phase = 'cold-open' | 'loading' | 'load-error' | 'investigation';
 export function createInitialState(options: {
   seanceOffline: boolean;
   guideProgress?: GuideProgress;
+  /** The stored last Page (Should 31.3); Machines when absent. */
+  notebookPage?: NotebookPage;
+  /** The stored Under the hood flag (Should 31.3); off when absent. */
+  underTheHood?: boolean;
 }): UiState {
   return {
     coldOpenDismissed: false,
@@ -181,8 +185,8 @@ export function createInitialState(options: {
     playback: { status: 'paused', speed: 1, stopAtAlarms: false },
     notebook: {
       open: false,
-      page: 'machines',
-      underTheHood: false,
+      page: options.notebookPage ?? 'machines',
+      underTheHood: options.underTheHood ?? false,
       revealSeq: null,
     },
     guide: { status: 'off' },

@@ -138,8 +138,8 @@ describe('AlarmLog printout variant (12.3)', () => {
   it('at 605 keeps the rows in time order', () => {
     const { slips } = printouts(605);
     const ids = data.index.logRowsUpTo(605).map((r) => r.id);
-    expect(slips.map((s) => ids.find((id) => s.textContent?.includes(id)))).toEqual(
-      ids,
-    );
+    expect(
+      slips.map((s) => ids.find((id) => s.textContent?.includes(id))),
+    ).toEqual(ids);
   });
 });

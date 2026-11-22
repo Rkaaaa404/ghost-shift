@@ -12,28 +12,39 @@ function shortId(id: string): string {
   return id.replace(/^EV-/, '');
 }
 
+interface Marker {
+  t: number;
+  /** The text read by assistive technology: time, then what happened. */
+  name: string;
+  /** The visible label, for example "ALM-2, ALM-3". */
+  label: string;
+  /** The shape in front of the label, so a marker is never colour alone. */
+  glyph: string;
+  className: string;
+}
+
 /**
- * One marker per alarm time, up to the Cursor and no later (7.1, 7.2). A
- * marker is a button with a shape and a text label, so it is never colour
- * alone. The strip is one tab stop with arrow keys (7.5); activating a marker
- * jumps back to it, and the reducer pauses first (7.4).
+ * One toolbar of markers: one tab stop with arrow keys (7.5). A marker is a
+ * button with a shape and a text label; activating it jumps back to it, and the
+ * reducer pauses first (7.4).
  */
-export const TickStrip = memo(function TickStrip({
-  cursor,
-  index,
+function MarkerRow({
+  markers,
+  toolbarLabel,
+  className,
 }: {
-  cursor: number;
-  index: LedgerIndex;
+  markers: readonly Marker[];
+  toolbarLabel: string;
+  className: string;
 }): React.JSX.Element {
   const dispatch = useDispatch();
-  const ticks = visibleAlarmTicks(index, cursor);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const [focused, setFocused] = useState(0);
-  const tabbable = Math.min(focused, Math.max(ticks.length - 1, 0));
+  const tabbable = Math.min(focused, Math.max(markers.length - 1, 0));
 
   function move(to: number): void {
-    if (ticks.length === 0) return;
-    const next = (to + ticks.length) % ticks.length;
+    if (markers.length === 0) return;
+    const next = (to + markers.length) % markers.length;
     setFocused(next);
     buttons.current[next]?.focus();
   }
@@ -52,7 +63,7 @@ export const TickStrip = memo(function TickStrip({
         move(0);
         break;
       case 'End':
-        move(ticks.length - 1);
+        move(markers.length - 1);
         break;
       default:
         return;
@@ -61,31 +72,86 @@ export const TickStrip = memo(function TickStrip({
   }
 
   return (
-    <div role="toolbar" aria-label={copy.deck.ticks} className="gs-ticks">
-      {ticks.map((tick, i) => (
+    <div role="toolbar" aria-label={toolbarLabel} className={className}>
+      {markers.map((marker, i) => (
         <button
-          key={tick.t}
+          key={marker.t}
           ref={(el) => {
             buttons.current[i] = el;
           }}
           type="button"
-          className="gs-tick"
-          style={{ left: `${(tick.t / WINDOW_END_T) * 100}%` }}
+          className={marker.className}
+          style={{ left: `${(marker.t / WINDOW_END_T) * 100}%` }}
           tabIndex={i === tabbable ? 0 : -1}
-          aria-label={copy.deck.tickName(
-            wallClock(tick.t),
-            tick.entries.map((a) => a.summary).join(', '),
-          )}
+          aria-label={marker.name}
           onFocus={() => setFocused(i)}
           onKeyDown={(e) => onKeyDown(e, i)}
-          onClick={() => dispatch({ type: 'eventJump', t: tick.t })}
+          onClick={() => dispatch({ type: 'eventJump', t: marker.t })}
         >
-          <span aria-hidden="true">{copy.glyph.alarm}</span>{' '}
-          <span aria-hidden="true">
-            {tick.entries.map((a) => shortId(a.id)).join(', ')}
-          </span>
+          <span aria-hidden="true">{marker.glyph}</span>{' '}
+          <span aria-hidden="true">{marker.label}</span>
         </button>
       ))}
     </div>
+  );
+}
+
+/**
+ * One marker per alarm time, up to the Cursor and no later (7.1, 7.2). Shift
+ * notes written during the window (t from 0 to the Cursor) get their own row
+ * of ◆ markers labelled "NOTE-2" (Should 30.3). The note before the window has
+ * no place on the tape, so it is not marked.
+ */
+export const TickStrip = memo(function TickStrip({
+  cursor,
+  index,
+}: {
+  cursor: number;
+  index: LedgerIndex;
+}): React.JSX.Element {
+  const alarms: Marker[] = visibleAlarmTicks(index, cursor).map((tick) => ({
+    t: tick.t,
+    name: copy.deck.tickName(
+      wallClock(tick.t),
+      tick.entries.map((a) => a.summary).join(', '),
+    ),
+    label: tick.entries.map((a) => shortId(a.id)).join(', '),
+    glyph: copy.glyph.alarm,
+    className: 'gs-tick',
+  }));
+  // Two notes at one second share a marker, like alarms do.
+  const notes: Marker[] = [];
+  for (const note of index.notesUpTo(cursor)) {
+    if (note.t < 0 || note.t > cursor) continue;
+    const last = notes[notes.length - 1];
+    if (last !== undefined && last.t === note.t) {
+      last.name = `${last.name}, ${note.summary}`;
+      last.label = `${last.label}, ${shortId(note.id)}`;
+    } else {
+      notes.push({
+        t: note.t,
+        name: copy.deck.tickName(wallClock(note.t), note.summary),
+        label: shortId(note.id),
+        glyph: copy.glyph.note,
+        className: 'gs-tick gs-tick-note',
+      });
+    }
+  }
+
+  return (
+    <>
+      <MarkerRow
+        markers={alarms}
+        toolbarLabel={copy.deck.ticks}
+        className="gs-ticks"
+      />
+      {notes.length === 0 ? null : (
+        <MarkerRow
+          markers={notes}
+          toolbarLabel={copy.deck.noteTicks}
+          className="gs-ticks gs-ticks-notes"
+        />
+      )}
+    </>
   );
 });

@@ -97,6 +97,7 @@ const VIEW_OFF: ShellSettings = {
   toggleView3d: () => undefined,
   replayColdOpen: () => undefined,
   cue: () => undefined,
+  tape: () => undefined,
 };
 
 // One dedicated arbitrary per branch, equally weighted.

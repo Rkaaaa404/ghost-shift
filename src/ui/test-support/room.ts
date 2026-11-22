@@ -36,6 +36,8 @@ export async function openRoom(
     audio?: RenderAppOptions['audio'];
     reduceEffects?: RenderAppOptions['reduceEffects'];
     view3d?: RenderAppOptions['view3d'];
+    notebookPage?: RenderAppOptions['notebookPage'];
+    underTheHood?: RenderAppOptions['underTheHood'];
     ticker?: RenderAppOptions['ticker'];
   } = {},
 ) {
@@ -51,6 +53,12 @@ export async function openRoom(
       ? {}
       : { reduceEffects: options.reduceEffects }),
     ...(options.view3d === undefined ? {} : { view3d: options.view3d }),
+    ...(options.notebookPage === undefined
+      ? {}
+      : { notebookPage: options.notebookPage }),
+    ...(options.underTheHood === undefined
+      ? {}
+      : { underTheHood: options.underTheHood }),
     ...(options.ticker === undefined ? {} : { ticker: options.ticker }),
   });
   await utils.user.keyboard('{Enter}');

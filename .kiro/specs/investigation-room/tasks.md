@@ -467,16 +467,16 @@ Order: every group ends in a checkpoint at which `npm run typecheck`, `npm run l
 
 - [ ] 13. Should items (optional)
   - Every sub-task in this group is optional (`*`) and Should priority. They are listed in the requirements' cut order: the first listed is the first to cut (29.4 → 30.2 → 31.2 → 30.3 → 31.3 → 29.3 → 30.1 → 29.2 → 32.2 → 33 → 32.1). If time is short, implement from the bottom of the list upward. 29.4 is not built (design: it needs scene code outside 26.2); 29.1 and 31.1 were removed or moved into Must. Each task keeps every Must test, P11 and P12 green; a new storage key is added to P14's known list in the same task.
-  - [ ]* 13.1 Tape sound (optional, Should 30.2)
+  - [x]* 13.1 Tape sound (optional, Should 30.2)
     - One synthesized loop in `audio/audio-engine.ts` while playing and sound is on, off by default. Test with a stubbed `AudioContext`: no sound while muted, paused or before a gesture.
     - _Requirements: 30.2_
-  - [ ]* 13.2 Paper look (optional, Should 31.2)
+  - [x]* 13.2 Paper look (optional, Should 31.2)
     - Ruled-line background on `.gs-notebook-page` behind text and a binding edge border, within the 8.10 contrast pairs. Check the tokens test still passes; no new colour pair without a `CONTRAST_PAIRS` row.
     - _Requirements: 31.2, 8.10_
-  - [ ]* 13.3 Note ticks (optional, Should 30.3)
+  - [x]* 13.3 Note ticks (optional, Should 30.3)
     - The Tick_Strip adds shift-note entries with t ≤ c, with a ◆ shape and "NOTE-2" labels. Extend `TickStrip.test.tsx` and P3 (`TickStrip.pbt.test.tsx`) to cover notes; run it three times.
     - _Requirements: 30.3, 7.6_
-  - [ ]* 13.4 Stored Page and Under the hood (optional, Should 31.3)
+  - [x]* 13.4 Stored Page and Under the hood (optional, Should 31.3)
     - A string store for the last Page and the Under_The_Hood flag, same pattern as `createBooleanStore`, with a new key in `constants.ts` and the design; tests with throwing storage; P14 known keys updated.
     - _Requirements: 31.3_
   - [x]* 13.5 "3D view" switch (optional, Should 29.3)

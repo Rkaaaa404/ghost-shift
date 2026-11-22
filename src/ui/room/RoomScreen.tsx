@@ -136,13 +136,20 @@ export function RoomScreen({
   );
 
   // A one-second step onto an alarm plays its cue (Should 23.1, 24.7).
-  const { cue } = useContext(ShellContext);
+  const { cue, tape } = useContext(ShellContext);
   const polite = state.announce.polite;
   const alarmSeq = polite?.kind === 'alarm' ? polite.seq : null;
   useEffect(() => {
     if (alarmSeq !== null) cue();
     // The cue fires once per announcement.
   }, [alarmSeq]);
+
+  // The tape loop sounds while Playback runs, and stops on pause or leaving the room (Should 30.2).
+  const playing = state.playback.status === 'playing';
+  useEffect(() => {
+    tape(playing);
+    return () => tape(false);
+  }, [tape, playing]);
 
   // The deck height limits the popovers, so none can cover the deck (18.9).
   useEffect(() => {

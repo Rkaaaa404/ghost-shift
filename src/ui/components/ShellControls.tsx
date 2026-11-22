@@ -17,6 +17,8 @@ export interface ShellSettings {
   replayColdOpen(): void;
   /** A short sound for stepping across an alarm; silent unless sound is on. */
   cue(): void;
+  /** Asks for the tape sound while Playback runs (Should 30.2); silent unless sound is on and effects are not reduced. */
+  tape(playing: boolean): void;
 }
 
 const NOOP_SETTINGS: ShellSettings = {
@@ -29,6 +31,7 @@ const NOOP_SETTINGS: ShellSettings = {
   toggleView3d: () => undefined,
   replayColdOpen: () => undefined,
   cue: () => undefined,
+  tape: () => undefined,
 };
 
 export const ShellContext = createContext<ShellSettings>(NOOP_SETTINGS);

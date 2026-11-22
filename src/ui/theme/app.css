@@ -1213,6 +1213,16 @@ html[data-effects='reduced'] *::after {
   min-height: 0;
   overflow-y: auto;
   padding: 0.6rem 0.8rem;
+  /* Paper look (Should 31.2): ruled lines scroll with the page, a double edge marks the binding. */
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(1.6rem - 1px),
+    var(--gs-bandFill) calc(1.6rem - 1px),
+    var(--gs-bandFill) 1.6rem
+  );
+  background-attachment: local;
+  border-left: 4px double var(--gs-border);
 }
 
 .gs-page-heading {

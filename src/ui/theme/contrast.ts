@@ -76,6 +76,11 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
     ['bg', 'panel', 'raised', 'paper', 'foremanBg', 'shedBg'],
     3,
   ),
+  // Ruled lines of the Notebook page (Should 31.2) run behind page text and links.
+  ...pairs('link', ['bandFill'], 4.5),
+  ...pairs('ok', ['bandFill'], 4.5),
+  ...pairs('stamp', ['bandFill'], 4.5),
+  ...pairs('focus', ['bandFill'], 3),
   ...pairs('shedMachine', ['shedBg', 'shedWall'], 3),
   ...pairs('shedPaper', ['shedWall'], 3),
   ...pairs('shedPlc', ['shedWall'], 3),

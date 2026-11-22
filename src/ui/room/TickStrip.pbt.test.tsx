@@ -52,4 +52,33 @@ describe('P3: tick strip no-future', () => {
       { numRuns: 100, examples: BOUNDARY_CURSORS.map((c) => [c] as [number]) },
     );
   }, 60_000);
+
+  it('marks exactly the notes written on the tape up to the Cursor (Should 30.3)', () => {
+    const notes = full.ledger.entries.filter((e) => e.kind === 'note');
+    expect(notes.length).toBeGreaterThan(0);
+    let withNote = 0;
+    fc.assert(
+      fc.property(cursorArb, (c) => {
+        const cut = caseDataFor(truncated(defaultLedger(), c));
+        const a = renderStrip(full, c);
+        const b = renderStrip(cut, c);
+        try {
+          expect(b.html).toBe(a.html);
+          for (const note of notes) {
+            const short = note.id.replace(/^EV-/, '');
+            const shown = note.t >= 0 && note.t <= c;
+            if (shown) withNote += 1;
+            expect(a.html.includes(short)).toBe(shown);
+            expect(a.html.includes(note.id)).toBe(false);
+          }
+        } finally {
+          a.unmount();
+          b.unmount();
+        }
+      }),
+      { numRuns: 100, examples: BOUNDARY_CURSORS.map((c) => [c] as [number]) },
+    );
+    // Vacuity guard: the runs include cursors that show a note.
+    expect(withNote).toBeGreaterThan(20);
+  }, 60_000);
 });

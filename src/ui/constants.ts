@@ -11,6 +11,10 @@ export const SEANCE_STORAGE_KEY = 'ghost-shift.seance-offline';
 export const REDUCE_EFFECTS_STORAGE_KEY = 'ghost-shift.reduce-effects';
 /** The "3D view" switch (Should 29.3); absent means on. */
 export const VIEW_3D_STORAGE_KEY = 'ghost-shift.view-3d';
+/** The last active Notebook Page (Should 31.3). */
+export const NOTEBOOK_PAGE_STORAGE_KEY = 'ghost-shift.notebook-page';
+/** The Under the hood flag (Should 31.3); absent means off. */
+export const UNDER_THE_HOOD_STORAGE_KEY = 'ghost-shift.under-the-hood';
 /** Exchanges kept per witness in the Conversation_Log (11.7, D12). */
 export const TESTIMONY_PER_WITNESS = 20;
 export const ONBOARDING_STORAGE_KEY = 'ghost-shift.onboarding';

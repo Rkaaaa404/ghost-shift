@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
+  NOTEBOOK_PAGE_STORAGE_KEY,
   REDUCE_EFFECTS_STORAGE_KEY,
   SEANCE_STORAGE_KEY,
+  UNDER_THE_HOOD_STORAGE_KEY,
   VIEW_3D_STORAGE_KEY,
 } from './constants';
 import {
+  createPageStore,
   createPreferenceStore,
   createReduceEffectsStore,
+  createUnderTheHoodStore,
   createView3dStore,
 } from './storage';
 
@@ -182,5 +186,96 @@ describe('createView3dStore (Should 29.3)', () => {
     expect(store.read()).toBeNull();
     expect(() => store.write(false)).not.toThrow();
     expect(store.read()).toBe(false);
+  });
+});
+
+describe('createPageStore (Should 31.3)', () => {
+  it('writes the page name under its own key and reads it back', () => {
+    const storage = fakeStorage();
+    const store = createPageStore(() => storage);
+    expect(store.read()).toBeNull();
+    for (const page of ['machines', 'witnesses', 'clues', 'accuse'] as const) {
+      store.write(page);
+      expect(storage.getItem('ghost-shift.notebook-page')).toBe(page);
+      expect(createPageStore(() => storage).read()).toBe(page);
+    }
+    expect(storage.getItem(SEANCE_STORAGE_KEY)).toBeNull();
+    expect(storage.getItem(UNDER_THE_HOOD_STORAGE_KEY)).toBeNull();
+  });
+
+  it('reads null for a value that is not a page', () => {
+    for (const bad of ['', 'Machines', 'hood', 'on', '1', 'clues ']) {
+      expect(
+        createPageStore(() =>
+          fakeStorage({ [NOTEBOOK_PAGE_STORAGE_KEY]: bad }),
+        ).read(),
+      ).toBeNull();
+    }
+  });
+
+  it('keeps the page in memory when storage throws on get, read or write', () => {
+    const noStorage = createPageStore(() => {
+      throw new Error('denied');
+    });
+    expect(noStorage.read()).toBeNull();
+    noStorage.write('clues');
+    expect(noStorage.read()).toBe('clues');
+
+    const bad = fakeStorage();
+    bad.getItem = () => {
+      throw new Error('read failed');
+    };
+    bad.setItem = () => {
+      throw new Error('quota');
+    };
+    const store = createPageStore(() => bad);
+    expect(store.read()).toBeNull();
+    expect(() => store.write('accuse')).not.toThrow();
+    expect(store.read()).toBe('accuse');
+  });
+});
+
+describe('createUnderTheHoodStore (Should 31.3)', () => {
+  it('uses its own key, apart from the other preferences', () => {
+    const storage = fakeStorage();
+    const store = createUnderTheHoodStore(() => storage);
+    expect(store.read()).toBeNull();
+    store.write(true);
+    expect(storage.getItem('ghost-shift.under-the-hood')).toBe('on');
+    expect(storage.getItem(VIEW_3D_STORAGE_KEY)).toBeNull();
+    expect(createUnderTheHoodStore(() => storage).read()).toBe(true);
+    store.write(false);
+    expect(storage.getItem(UNDER_THE_HOOD_STORAGE_KEY)).toBe('off');
+  });
+
+  it('reads null for an invalid value', () => {
+    for (const bad of ['', 'true', 'ON', '1']) {
+      expect(
+        createUnderTheHoodStore(() =>
+          fakeStorage({ [UNDER_THE_HOOD_STORAGE_KEY]: bad }),
+        ).read(),
+      ).toBeNull();
+    }
+  });
+
+  it('keeps the value in memory when storage throws on get, read or write', () => {
+    const noStorage = createUnderTheHoodStore(() => {
+      throw new Error('denied');
+    });
+    expect(noStorage.read()).toBeNull();
+    noStorage.write(true);
+    expect(noStorage.read()).toBe(true);
+
+    const bad = fakeStorage();
+    bad.getItem = () => {
+      throw new Error('read failed');
+    };
+    bad.setItem = () => {
+      throw new Error('quota');
+    };
+    const store = createUnderTheHoodStore(() => bad);
+    expect(store.read()).toBeNull();
+    expect(() => store.write(true)).not.toThrow();
+    expect(store.read()).toBe(true);
   });
 });

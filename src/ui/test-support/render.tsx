@@ -6,7 +6,12 @@ import { vi } from 'vitest';
 import type { TestimonyCache } from '../../engine';
 import type { EvidenceLedger } from '../../sim';
 import { App } from '../App';
-import type { AppDeps, OnboardingStore, PreferenceStore } from '../app-deps';
+import type {
+  AppDeps,
+  OnboardingStore,
+  PageStore,
+  PreferenceStore,
+} from '../app-deps';
 import type { AudioEngine } from '../audio/audio-engine';
 import { MAX_PINS } from '../constants';
 import { buildLedgerIndex } from '../data/ledger-index';
@@ -20,7 +25,7 @@ import {
 import type { Action } from '../state/actions';
 import { reducer } from '../state/reducer';
 import { visiblePins } from '../state/selectors';
-import type { GuideProgress, UiState } from '../state/state';
+import type { GuideProgress, NotebookPage, UiState } from '../state/state';
 import { caseDataFor, readyState } from './arbitraries';
 import { committedCache, defaultLedger } from './ledgers';
 
@@ -36,6 +41,10 @@ export interface RenderAppOptions {
   reduceEffects?: PreferenceStore;
   /** The "3D view" preference store (Should 29.3). */
   view3d?: PreferenceStore;
+  /** The last active Notebook Page store (Should 31.3). */
+  notebookPage?: PageStore;
+  /** The Under the hood flag store (Should 31.3). */
+  underTheHood?: PreferenceStore;
   /** Guide_Progress store; defaults to an in-memory one, so tests never share progress. */
   onboarding?: OnboardingStore;
   /** A sound engine over a stubbed AudioContext (Should 23.1). */
@@ -72,6 +81,17 @@ function caseDataFrom(options: RenderAppOptions): CaseData {
   };
 }
 
+/** An in-memory last-Page store (Should 31.3). */
+export function memoryPage(initial: NotebookPage | null = null): PageStore {
+  let value = initial;
+  return {
+    read: () => value,
+    write: (p) => {
+      value = p;
+    },
+  };
+}
+
 /** An in-memory Guide_Progress store (16.8). */
 export function memoryOnboarding(
   initial: GuideProgress = { kind: 'not-started' },
@@ -101,6 +121,12 @@ export function renderApp(options: RenderAppOptions = {}) {
       ? {}
       : { reduceEffects: options.reduceEffects }),
     ...(options.view3d === undefined ? {} : { view3d: options.view3d }),
+    ...(options.notebookPage === undefined
+      ? {}
+      : { notebookPage: options.notebookPage }),
+    ...(options.underTheHood === undefined
+      ? {}
+      : { underTheHood: options.underTheHood }),
     ...(options.audio === undefined ? {} : { audio: options.audio }),
     ...(options.sceneLoader === undefined
       ? {}

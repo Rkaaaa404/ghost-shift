@@ -2,18 +2,23 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  NOTEBOOK_PAGE_STORAGE_KEY,
   ONBOARDING_STORAGE_KEY,
   REDUCE_EFFECTS_STORAGE_KEY,
   SEANCE_STORAGE_KEY,
+  UNDER_THE_HOOD_STORAGE_KEY,
   VIEW_3D_STORAGE_KEY,
 } from '../constants';
 import { copy } from '../copy';
 import {
   createOnboardingStore,
+  createPageStore,
   createPreferenceStore,
   createReduceEffectsStore,
+  createUnderTheHoodStore,
   createView3dStore,
 } from '../storage';
+import type { NotebookPage } from '../state/state';
 import { askTextArb } from '../test-support/arbitraries';
 import { createFakeFetch } from '../test-support/fake-fetch';
 import { renderApp } from '../test-support/render';
@@ -22,7 +27,7 @@ import { openPage } from '../test-support/room';
 /**
  * P14 (stores): free text stays in memory. The whole App runs over the real
  * stores on a recording `Storage`, with generated sequences of player actions
- * that always include free-text questions. Storage may see writes of the four
+ * that always include free-text questions. Storage may see writes of the six
  * known keys with their known values only, and no write, announcement or
  * `console` call may contain a question's text (11.10, 16.8, R9).
  */
@@ -31,8 +36,17 @@ const KNOWN_VALUES: Readonly<Record<string, RegExp>> = {
   [SEANCE_STORAGE_KEY]: /^(on|off)$/,
   [REDUCE_EFFECTS_STORAGE_KEY]: /^(on|off)$/,
   [VIEW_3D_STORAGE_KEY]: /^(on|off)$/,
+  [UNDER_THE_HOOD_STORAGE_KEY]: /^(on|off)$/,
+  [NOTEBOOK_PAGE_STORAGE_KEY]: /^(machines|witnesses|clues|accuse)$/,
   [ONBOARDING_STORAGE_KEY]: /^(step-[1-7]|done|skipped)$/,
 };
+
+const PAGES: readonly NotebookPage[] = [
+  'machines',
+  'witnesses',
+  'clues',
+  'accuse',
+];
 
 type Op =
   | { kind: 'ask'; text: string; pick: number }
@@ -42,7 +56,9 @@ type Op =
   | { kind: 'replay' }
   | { kind: 'seance' }
   | { kind: 'reduce' }
-  | { kind: 'view3d' };
+  | { kind: 'view3d' }
+  | { kind: 'page'; page: NotebookPage }
+  | { kind: 'hood' };
 
 // A dedicated arbitrary that always sends free text.
 const askArb: fc.Arbitrary<Op> = fc
@@ -62,6 +78,13 @@ const otherArb: fc.Arbitrary<Op> = fc.oneof(
   { weight: 2, arbitrary: fc.constant<Op>({ kind: 'seance' }) },
   { weight: 2, arbitrary: fc.constant<Op>({ kind: 'reduce' }) },
   { weight: 2, arbitrary: fc.constant<Op>({ kind: 'view3d' }) },
+  {
+    weight: 2,
+    arbitrary: fc
+      .constantFrom(...PAGES)
+      .map((page): Op => ({ kind: 'page', page })),
+  },
+  { weight: 2, arbitrary: fc.constant<Op>({ kind: 'hood' }) },
   { weight: 3, arbitrary: askArb },
 );
 
@@ -203,6 +226,15 @@ async function perform(
         );
       });
       return 0;
+    case 'page':
+      await openPage(user, op.page);
+      return 0;
+    case 'hood':
+      await openPage(user, 'machines');
+      await user.click(
+        screen.getByRole('button', { name: copy.machines.underTheHood }),
+      );
+      return 0;
   }
 }
 
@@ -216,6 +248,8 @@ describe('P14 (stores): free text stays in memory', () => {
     window.localStorage.removeItem(SEANCE_STORAGE_KEY);
     window.localStorage.removeItem(REDUCE_EFFECTS_STORAGE_KEY);
     window.localStorage.removeItem(VIEW_3D_STORAGE_KEY);
+    window.localStorage.removeItem(NOTEBOOK_PAGE_STORAGE_KEY);
+    window.localStorage.removeItem(UNDER_THE_HOOD_STORAGE_KEY);
     window.localStorage.removeItem(ONBOARDING_STORAGE_KEY);
     window.localStorage.setItem(SEANCE_STORAGE_KEY, 'on');
     writes.length = 0;
@@ -226,6 +260,8 @@ describe('P14 (stores): free text stays in memory', () => {
       preferences: createPreferenceStore(),
       reduceEffects: createReduceEffectsStore(),
       view3d: createView3dStore(),
+      notebookPage: createPageStore(),
+      underTheHood: createUnderTheHoodStore(),
       onboarding: createOnboardingStore(),
       fetch: createFakeFetch({ kind: 'throw' }),
     });
@@ -258,17 +294,19 @@ describe('P14 (stores): free text stays in memory', () => {
     }
   }
 
-  // Pinned: one sequence that writes all four keys around two free-text questions.
+  // Pinned: one sequence that writes all six keys around two free-text questions.
   const all: Op[] = [
     { kind: 'ask', text: 'qzxwvu ypmlkj', pick: 0 },
     { kind: 'seance' },
     { kind: 'reduce' },
     { kind: 'view3d' },
+    { kind: 'hood' },
+    { kind: 'page', page: 'accuse' },
     { kind: 'skip' },
     { kind: 'ask', text: 'jkmpyu vwxzqa', pick: 3 },
   ];
 
-  it('writes only the four known keys with known values and never a question', async () => {
+  it('writes only the six known keys with known values and never a question', async () => {
     await fc.assert(
       fc.asyncProperty(opsArb, async (ops) => run(ops)),
       { numRuns: 25, examples: [[all]] },
@@ -278,9 +316,11 @@ describe('P14 (stores): free text stays in memory', () => {
     expect(announced, 'announcements observed').toBeGreaterThan(0);
     expect([...seenKeys].sort()).toEqual(
       [
+        NOTEBOOK_PAGE_STORAGE_KEY,
         ONBOARDING_STORAGE_KEY,
         REDUCE_EFFECTS_STORAGE_KEY,
         SEANCE_STORAGE_KEY,
+        UNDER_THE_HOOD_STORAGE_KEY,
         VIEW_3D_STORAGE_KEY,
       ].sort(),
     );
