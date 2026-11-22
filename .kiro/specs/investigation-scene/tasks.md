@@ -311,7 +311,7 @@ A task is done when its own tests pass and `npm run typecheck` and `npm run lint
     - Status: automated part done (`mapping.test.ts` "cold-open preset", `animator.test.ts` "cold-open to investigation"). OPEN, needs eyes: confirm the cold open is a wide dark view with the beacon, appears only when the case was already loaded when `SceneSlot` first rendered, and that dismissing the UI Cold_Open is not delayed. Left unchecked until you report.
     - Add to `src/scene/mapping.test.ts` and `src/scene/animator.test.ts`: phase `cold-open` selects the cold-open preset with no selectable part (6.2); a phase change to `investigation` moves over 800 ms (≤ 1 s) or cuts under Reduced_Motion (6.3); the cold-open state adds no text (6.4). In the manual check, confirm the cold open is a wide dark view with the beacon, appears only when `SceneSlot` renders it (D12), and that dismissing the UI's Cold_Open is not delayed (6.5, 6.6). Cut: `FEATURES.coldOpenPreset = false` and `FEATURES.drift = false`; the scene then uses the investigation preset in both phases (5.11).
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6_
-  - [ ] 10.9 Checkpoint (only if any task in this group was done): run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 10.9 Checkpoint (only if any task in this group was done): run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
     - _Requirements: 12.4_
 
 - [ ] 11. Final verification
