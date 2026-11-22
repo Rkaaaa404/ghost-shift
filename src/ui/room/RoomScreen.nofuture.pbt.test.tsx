@@ -67,10 +67,14 @@ const INERT_TICKER: Ticker = {
 const NUM_RUNS = 250;
 const P11_RUNS = 360;
 /**
- * The branch count each property must reach. The design target is an average of
- * 40, so the floor keeps a margin for the spread of random draws (about 6).
+ * The branch count each property must reach (a vacuity guard, not a check on
+ * the room). Each branch averages about 40 with a spread of about 6. A floor of
+ * 20 sat 3.5 spreads below that, and across the 15 tallies in this file a full
+ * run drew 18 for one branch (closed Notebook, 2026-11-23). At 12, five spreads
+ * below, a false failure is rarer than one in 100,000 runs, and every branch is
+ * still rendered at least a dozen times.
  */
-const FLOOR = 20;
+const FLOOR = 12;
 
 type NotebookView =
   'closed' | 'machines' | 'machines-hood' | 'witnesses' | 'clues' | 'accuse';

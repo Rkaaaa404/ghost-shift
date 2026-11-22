@@ -504,7 +504,7 @@ Order: every group ends in a checkpoint at which `npm run typecheck`, `npm run l
     - _Requirements: 26.6_
 
 - [ ] 14. Final verification
-  - [ ] 14.1 Run the full gate
+  - [x] 14.1 Run the full gate
     - `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario`, `npm run build` (including `check-bundle`) and `npm run eval:grounding -- --provider=fake` all pass. Confirm `src/sim`, `src/engine`, `src/data`, `api` and `scripts` have no change from this spec, and `package.json` has no new dependency (26.3, 26.5). Delete `dist/`.
     - _Requirements: 26.3, 26.4, 26.5, 26.6_
   - [ ] 14.2 Manual browser check (steps for the user to run and report)
@@ -519,7 +519,7 @@ Order: every group ends in a checkpoint at which `npm run typecheck`, `npm run l
     9. With a fresh profile (or after clearing site data), play the guide from the cold open to the closing note by keyboard only. Each step waits for its action, the foreman note never covers the deck, and "Skip guide" works when replayed from the Menu.
     10. Give the results with date, browser and GPU to whoever holds `docs/kiro-log.md` (28.2).
     - _Requirements: 3.1, 3.3, 3.4, 4.1, 4.9, 6.2, 16.3, 16.9, 23.1, 23.2, 24.1, 25.2, 28.1, 28.2_
-  - [ ] 14.3 Review coverage and close the spec
+  - [x] 14.3 Review coverage and close the spec
     - Confirm each requirement and property in the tables below has a passing test or a recorded manual result; confirm the property file counts (22 in `src/ui`, 6 in `src/scene`) and that every replaced test file of the migration table has its replacement; report any open item to the user; add the implementation row to `docs/kiro-log.md`. Leave 14.2 and the parent task unchecked until the user reports the manual check.
     - _Requirements: 27.1, 27.2, 28.2_
 
