@@ -60,11 +60,11 @@ Every requirement of `investigation-ui` stays in force unless this spec replaces
 - **R6 · Deck shortcuts work only while focus is inside the deck** and never in a text field (WCAG 2.2, 2.1.4).
 - **R7 · Replaying the guide keeps the case state.** Pins, conversations and verdicts stay. Each step still waits for a fresh action.
 - **R8 · The foreman is not a witness.** Foreman notes are guide text, not evidence. They cannot be pinned, cited, or sent to the narrator or the checker.
-- **R9 · Free-text questions are kept in memory for the page session** so the conversation log can show them. They are never written to storage or logged. This narrows `investigation-ui` 9.11. *(To confirm.)*
-- **R10 · The answer hint counts as an explicit Reveal.** Tier 3 names the cause, so it asks for confirmation first, and its use is shown with every later verdict. *(To confirm.)*
-- **R11 · Detecting that the scene is not showing.** The Room must know when to show the Backdrop. Preferred: add an optional `onUnavailable(): void` to `SceneProps` in `src/ui/scene-model.ts`, called once by `Scene.tsx` when it cannot render or applies its Fallback. This is a small change to `Scene.tsx` beyond framing and layout. Alternative with no scene change: the Room checks whether the scene's root element is present in the slot after load and after each fallback event. *(To confirm.)*
-- **R12 · "Framing" includes lights-out visibility constants** in `src/scene/look.ts` (for example the selectable emissive floor, or a paper glow for the wall note and clipboard). They carry no evidence. *(To confirm.)*
-- **R13 · Framing tests live in `src/scene`** as new test files, because `src/ui` may not import `src/scene`. Scene tests that assert the old camera preset values are updated under the same exception. *(To confirm.)*
+- **R9 · Free-text questions are kept in memory for the page session** so the conversation log can show them. They are never written to storage or logged. This narrows `investigation-ui` 9.11. *(Confirmed by the player.)*
+- **R10 · The answer hint counts as an explicit Reveal.** Tier 3 names the cause, so it asks for confirmation first, and its use is shown with every later verdict. *(Confirmed by the player.)*
+- **R11 · Detecting that the scene is not showing.** The Room must know when to show the Backdrop. An optional `onUnavailable(): void` is added to `SceneProps` in `src/ui/scene-model.ts`, and `Scene.tsx` calls it once when it cannot render or applies its Fallback. This is a small change to `Scene.tsx` beyond framing and layout. *(Confirmed by the player: the preferred option. The alternative, checking for the scene's root element in the slot, is not used.)*
+- **R12 · "Framing" includes lights-out visibility constants** in `src/scene/look.ts` (for example the selectable emissive floor, or a paper glow for the wall note and clipboard). They carry no evidence. *(Confirmed by the player.)*
+- **R13 · Framing tests live in `src/scene`** as new test files, because `src/ui` may not import `src/scene`. Scene tests that assert the old camera preset values are updated under the same exception. *(Confirmed by the player.)*
 - **R14 · Hints, the guide and the glossary are built in the browser** from Static_Text, the visible evidence and the checker's results. They make no network request and never use the narrator.
 
 ## Glossary
@@ -548,7 +548,7 @@ Terms defined in `investigation-ui` keep their meaning: Ledger, Cursor, Wall_Clo
 #### Acceptance Criteria
 
 1. THIS spec SHALL own `src/ui/room/**`, `src/ui/notebook/**` and `src/ui/onboarding/**`, and MAY change any other file in `src/ui/**`, `src/main.tsx` and `index.html` to build the Room_Screen.
-2. In `src/scene`, THIS spec MAY change only: the camera presets and lights-out visibility constants in `look.ts` (R12); `Scene.tsx` and `scene.css` for full-bleed layout and the Witness_List's position; the hit boxes in `witness-parts.ts`; scene tests that assert those values; and new framing test files (R13). `Scene.tsx` MAY also gain the `onUnavailable` call if R11's preferred option is confirmed.
+2. In `src/scene`, THIS spec MAY change only: the camera presets and lights-out visibility constants in `look.ts` (R12); `Scene.tsx` and `scene.css` for full-bleed layout and the Witness_List's position; the hit boxes in `witness-parts.ts`; scene tests that assert those values; and new framing test files (R13). `Scene.tsx` also gains the `onUnavailable` call (R11, confirmed by the player).
 3. THIS spec SHALL not change `src/sim`, `src/engine`, `src/data`, `api` or `scripts`.
 4. THE dependency rules of `structure.md` SHALL hold: `src/ui` loads `src/scene` only lazily, and `src/scene` imports nothing new from `src/ui` beyond `import type` from `src/ui/scene-model.ts`.
 5. THIS spec SHALL add no runtime or dev dependency (A4).
