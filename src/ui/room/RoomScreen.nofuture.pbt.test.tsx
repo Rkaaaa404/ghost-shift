@@ -2,25 +2,40 @@ import { waitFor } from '@testing-library/react';
 import fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CASE_1_ENGINE, WITNESSES, narrate } from '../../engine';
+import type { Verdict } from '../../engine';
 import type { Witness } from '../../sim';
 import { BOUNDARY_CURSORS, WINDOW_END_T } from '../constants';
 import type { CaseData } from '../data/load-case';
 import { buildNarrateRequest } from '../narration/request-body';
+import { beginStep } from '../onboarding/guide';
 import type { Action } from '../state/actions';
 import { reducer } from '../state/reducer';
 import { hiddenPinCount } from '../state/selectors';
-import type { NotebookPage, TestimonyBody, UiState } from '../state/state';
+import type {
+  GuideStep,
+  HintTier,
+  NotebookPage,
+  TestimonyBody,
+  UiState,
+} from '../state/state';
 import {
   OBSERVE,
   caseDataFor,
+  lateThenBackArb,
   readyState,
+  repeatedRoomAskArb,
   stepActions,
   stepArb,
 } from '../test-support/arbitraries';
 import type { Step } from '../test-support/arbitraries';
 import { collectDomTokens, futureOnlyTokens } from '../test-support/dom-tokens';
 import { defaultLedger, truncated } from '../test-support/ledgers';
-import { renderPanel } from '../test-support/render';
+import { renderPanel, renderWithReducer } from '../test-support/render';
+import {
+  openHintPopover,
+  openHintTier,
+  pressForeman,
+} from '../test-support/room';
 import { createSceneStub } from '../test-support/scene-stub';
 import { RoomScreen } from './RoomScreen';
 import type { Ticker } from './ticker';
@@ -42,8 +57,13 @@ const INERT_TICKER: Ticker = {
   cancel: () => undefined,
 };
 
-/** Cases per property: 250 / 6 Notebook states is 41.7 and 250 / 2 room views is 125 per branch. */
+/**
+ * Cases per property. P12: 250 / 6 Notebook states is 41.7 and 250 / 6 overlays
+ * is 41.7 per branch. P11 also draws one of 9 Guide views (the seven steps, the
+ * closing note and none), so 360 / 9 is 40 per branch.
+ */
 const NUM_RUNS = 250;
+const P11_RUNS = 360;
 /**
  * The branch count each property must reach. The design target is an average of
  * 40, so the floor keeps a margin for the spread of random draws (about 6).
@@ -77,6 +97,59 @@ const roomViewArb: fc.Arbitrary<RoomView> = fc.oneof(
   })),
 );
 
+type GuideView = 'off' | GuideStep | 'closing';
+const GUIDE_VIEWS: readonly GuideView[] = [
+  'off',
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  'closing',
+];
+const guideViewArb: fc.Arbitrary<GuideView> = fc.oneof(
+  ...GUIDE_VIEWS.map((view) => ({
+    weight: 1,
+    arbitrary: fc.constant<GuideView>(view),
+  })),
+);
+const VERDICTS: readonly Verdict[] = [
+  'supported',
+  'contradicted',
+  'insufficient',
+];
+const verdictArb: fc.Arbitrary<Verdict> = fc.constantFrom(...VERDICTS);
+
+/** The Hint popover: closed, or open with this many tiers opened (tier 3 is the confirmed answer). */
+type HintView = 'closed' | HintTier;
+const HINT_VIEWS: readonly HintView[] = ['closed', 1, 2, 3];
+const hintViewArb: fc.Arbitrary<HintView> = fc.oneof(
+  ...HINT_VIEWS.map((view) => ({
+    weight: 1,
+    arbitrary: fc.constant<HintView>(view),
+  })),
+);
+
+/** The Guide in the given view, started as the UI starts a step (so step 4 reads the state's own index). */
+function withGuide(state: UiState, view: GuideView, verdict: Verdict): UiState {
+  if (view === 'off' || state.load.status !== 'ready') return state;
+  if (view === 'closing') {
+    return { ...state, guide: { status: 'closing', verdict } };
+  }
+  return beginStep(state, view, state.load.data.index);
+}
+
+/** Opens Hint tiers 1..tier through the reducer, as the popover's buttons do. */
+function withHints(state: UiState, view: HintView): UiState {
+  if (view === 'closed') return state;
+  let next = reducer(state, { type: 'hintTierOpened', tier: 1 });
+  if (view >= 2) next = reducer(next, { type: 'hintTierOpened', tier: 2 });
+  if (view === 3) next = reducer(next, { type: 'hintAnswerConfirmed' });
+  return next;
+}
+
 /** A state in which the Notebook is open on a Page, reached as the UI reaches it (Notebook button, then a tab). */
 function withNotebook(state: UiState, view: NotebookView): UiState {
   if (view === 'closed') return reducer(state, { type: 'notebookClosed' });
@@ -106,21 +179,35 @@ function normalise(html: string): string {
   return html.replace(/(?:«r[0-9a-z]*»|:r[0-9a-z]*:|_r_[0-9a-z]+_)/g, 'ID');
 }
 
-async function renderRoom(state: UiState, room: RoomView) {
+/**
+ * What a case does to the rendered room before the DOM is read. `popover` opens
+ * the Hint popover; `hintTier` and `foreman` click through the real buttons
+ * with the real reducer behind them (so the state changes as a player's would).
+ */
+interface Drive {
+  popover?: boolean;
+  hintTier?: HintTier;
+  foreman?: 'primary' | 'skip';
+}
+
+async function renderRoom(state: UiState, room: RoomView, drive: Drive = {}) {
   if (state.load.status !== 'ready') throw new Error('state is not ready');
   const data = state.load.data;
   webgl = room === 'scene';
   const stub = room === 'scene' ? createSceneStub() : null;
-  const out = renderPanel(
+  const view = (s: UiState) => (
     <RoomScreen
-      state={state}
+      state={s}
       data={data}
       ask={NO_ASK}
       ticker={INERT_TICKER}
       {...(stub === null ? {} : { sceneLoader: stub.loader })}
-    />,
-    { state, data },
+    />
   );
+  const live = drive.hintTier !== undefined || drive.foreman !== undefined;
+  const out = live
+    ? renderWithReducer(view, { state, data })
+    : renderPanel(view(state), { state, data });
   if (stub === null) {
     // No WebGL: the Backdrop stands in once the slot reports itself unavailable.
     await waitFor(() =>
@@ -133,9 +220,16 @@ async function renderRoom(state: UiState, room: RoomView) {
       ).not.toBeNull(),
     );
   }
+  if (drive.popover === true) await openHintPopover(out.user);
+  if (drive.hintTier !== undefined) {
+    await openHintTier(out.user, drive.hintTier);
+  }
+  if (drive.foreman !== undefined) await pressForeman(out.user, drive.foreman);
   const result = {
     html: normalise(out.container.outerHTML),
     tokens: collectDomTokens(out.container),
+    popover: document.querySelector('.gs-hint') !== null,
+    foreman: document.querySelector('.gs-foreman') !== null,
   };
   out.unmount();
   return result;
@@ -189,6 +283,7 @@ async function fold(
   steps: readonly Step[],
   data: CaseData,
   start: UiState,
+  onAction: (action: Action) => void = () => undefined,
 ): Promise<UiState> {
   let state = start;
   let seq = 0;
@@ -212,7 +307,10 @@ async function fold(
       continue;
     }
     const actions: Action[] = stepActions(step, state, ctx, () => (seq += 1));
-    for (const action of actions) state = reducer(state, action);
+    for (const action of actions) {
+      onAction(action);
+      state = reducer(state, action);
+    }
   }
   return state;
 }
@@ -222,16 +320,30 @@ const cursorArb = fc.oneof(
   fc.constantFrom(...BOUNDARY_CURSORS),
 );
 
-/** How often each branch was rendered, so a property cannot pass by never reaching one. */
+/** A tally of how often each branch was reached, so a property cannot pass by never reaching one. */
+type Tally = Map<string, number>;
+function newTally(keys: readonly (string | number)[]): Tally {
+  return new Map(keys.map((k) => [String(k), 0]));
+}
+function bump(tally: Tally, key: string | number): void {
+  tally.set(String(key), (tally.get(String(key)) ?? 0) + 1);
+}
+function expectReached(tally: Tally, label: string): void {
+  for (const [key, count] of tally) {
+    expect(count, `${label} ${key}`).toBeGreaterThanOrEqual(FLOOR);
+  }
+}
+
+/** How often each branch was rendered. */
 interface Coverage {
-  notebook: Map<NotebookView, number>;
-  room: Map<RoomView, number>;
+  notebook: Tally;
+  room: Tally;
   hiddenPins: number;
 }
 function newCoverage(): Coverage {
   return {
-    notebook: new Map(NOTEBOOK_VIEWS.map((v) => [v, 0])),
-    room: new Map(ROOM_VIEWS.map((v) => [v, 0])),
+    notebook: newTally(NOTEBOOK_VIEWS),
+    room: newTally(ROOM_VIEWS),
     hiddenPins: 0,
   };
 }
@@ -242,22 +354,13 @@ function record(
   state: UiState,
   index: CaseData['index'],
 ): void {
-  seen.notebook.set(view, (seen.notebook.get(view) ?? 0) + 1);
-  seen.room.set(room, (seen.room.get(room) ?? 0) + 1);
+  bump(seen.notebook, view);
+  bump(seen.room, room);
   if (hiddenPinCount(state, index) > 0) seen.hiddenPins += 1;
 }
-function expectReached(seen: Coverage): void {
-  for (const view of NOTEBOOK_VIEWS) {
-    expect(
-      seen.notebook.get(view),
-      `Notebook state ${view}`,
-    ).toBeGreaterThanOrEqual(FLOOR);
-  }
-  for (const room of ROOM_VIEWS) {
-    expect(seen.room.get(room), `room view ${room}`).toBeGreaterThanOrEqual(
-      FLOOR,
-    );
-  }
+function expectCovered(seen: Coverage): void {
+  expectReached(seen.notebook, 'Notebook state');
+  expectReached(seen.room, 'room view');
 }
 
 describe('P11: truncation equivalence of the whole room', () => {
@@ -292,6 +395,9 @@ describe('P11: truncation equivalence of the whole room', () => {
     ask: fc.option(fc.nat(WITNESSES.length - 1), { nil: null }),
     view: notebookViewArb,
     room: roomViewArb,
+    guide: guideViewArb,
+    verdict: verdictArb,
+    hint: hintViewArb,
   });
   type Case = {
     steps: Step[];
@@ -300,9 +406,12 @@ describe('P11: truncation equivalence of the whole room', () => {
     ask: number | null;
     view: NotebookView;
     room: RoomView;
+    guide: GuideView;
+    verdict: Verdict;
+    hint: HintView;
   };
 
-  // Each boundary cursor with Hidden_Pins, rotating through the Notebook states and both room views.
+  // Each boundary cursor with Hidden_Pins, rotating through the Notebook states, both room views, every Guide view and every Hint view.
   const examples = BOUNDARY_CURSORS.map((c, i): [Case] => [
     {
       steps: [],
@@ -311,10 +420,16 @@ describe('P11: truncation equivalence of the whole room', () => {
       ask: 2,
       view: NOTEBOOK_VIEWS[i % NOTEBOOK_VIEWS.length] as NotebookView,
       room: ROOM_VIEWS[i % ROOM_VIEWS.length] as RoomView,
+      guide: GUIDE_VIEWS[i % GUIDE_VIEWS.length] as GuideView,
+      verdict: VERDICTS[i % VERDICTS.length] as Verdict,
+      hint: HINT_VIEWS[i % HINT_VIEWS.length] as HintView,
     },
   ]);
 
   const seen = newCoverage();
+  const guides = newTally(GUIDE_VIEWS);
+  const hints = newTally(HINT_VIEWS);
+  const tiers = newTally([1, 2, 3]);
 
   async function check({
     steps,
@@ -323,6 +438,9 @@ describe('P11: truncation equivalence of the whole room', () => {
     ask,
     view,
     room,
+    guide,
+    verdict,
+    hint,
   }: Case): Promise<void> {
     const reached = await fold([...steps, ...late], FULL, readyState(FULL));
     let full = reducer(reached, { type: 'cursorSet', t: c });
@@ -336,33 +454,122 @@ describe('P11: truncation equivalence of the whole room', () => {
         cutState = await askAt(cutState, cut, witness, 100);
       }
     }
-    full = withNotebook(full, view);
-    cutState = withNotebook(cutState, view);
+    full = withHints(withGuide(withNotebook(full, view), guide, verdict), hint);
+    cutState = withHints(
+      withGuide(withNotebook(cutState, view), guide, verdict),
+      hint,
+    );
     record(seen, view, room, full, FULL.index);
-    const a = await renderRoom(full, room);
-    const b = await renderRoom(cutState, room);
-    expect(a.html, `cursor ${c}, ${view}, ${room}`).toBe(b.html);
+    bump(guides, guide);
+    bump(hints, hint);
+    for (const tier of full.hints.record) {
+      if (tier === 1 || tier === 2 || tier === 3) bump(tiers, tier);
+    }
+    const open = hint !== 'closed';
+    const a = await renderRoom(full, room, { popover: open });
+    const b = await renderRoom(cutState, room, { popover: open });
+    expect(a.html, `cursor ${c}, ${view}, ${room}, ${guide}, ${hint}`).toBe(
+      b.html,
+    );
+    // The overlays are really on screen, so the equality is not vacuous.
+    expect(a.popover, 'Hint popover shown').toBe(open);
+    expect(a.foreman, 'Foreman_Note shown').toBe(guide !== 'off');
   }
 
   it('renders the same DOM from the full ledger and the truncated ledger', async () => {
     await fc.assert(fc.asyncProperty(caseArb, check), {
-      numRuns: NUM_RUNS,
+      numRuns: P11_RUNS,
       examples,
     });
-    expectReached(seen);
+    expectCovered(seen);
+    expectReached(guides, 'Guide view');
+    expectReached(hints, 'Hint view');
+    expectReached(tiers, 'Hint tier recorded');
     expect(seen.hiddenPins, 'cases holding Hidden_Pins').toBeGreaterThanOrEqual(
       FLOOR,
     );
-  }, 600_000);
+  }, 900_000);
 });
 
+type Overlay =
+  'none' | 'hint-1' | 'hint-2' | 'hint-3' | 'foreman-primary' | 'foreman-skip';
+const OVERLAYS: readonly Overlay[] = [
+  'none',
+  'hint-1',
+  'hint-2',
+  'hint-3',
+  'foreman-primary',
+  'foreman-skip',
+];
+const overlayArb: fc.Arbitrary<Overlay> = fc.oneof(
+  ...OVERLAYS.map((overlay) => ({
+    weight: 1,
+    arbitrary: fc.constant<Overlay>(overlay),
+  })),
+);
+/** What a case does in the DOM: open Hint tiers, or press a Foreman_Note button. */
+function driveFor(overlay: Overlay): Drive {
+  switch (overlay) {
+    case 'none':
+      return {};
+    case 'hint-1':
+      return { hintTier: 1 };
+    case 'hint-2':
+      return { hintTier: 2 };
+    case 'hint-3':
+      return { hintTier: 3 };
+    case 'foreman-primary':
+      return { foreman: 'primary' };
+    case 'foreman-skip':
+      return { foreman: 'skip' };
+  }
+}
+
+type SequenceKind = 'generic' | 'late-back' | 'repeat';
+const SEQUENCE_KINDS: readonly SequenceKind[] = [
+  'generic',
+  'late-back',
+  'repeat',
+];
+// One dedicated arbitrary per kind: any sequence, one that asks or pins late
+// and then scrubs back, and one that repeats room asks at one Cursor.
+const sequenceArb: fc.Arbitrary<{ kind: SequenceKind; steps: Step[] }> =
+  fc.oneof(
+    {
+      weight: 1,
+      arbitrary: fc
+        .array(stepArb, { minLength: 1, maxLength: 25 })
+        .map((steps) => ({ kind: 'generic' as const, steps })),
+    },
+    {
+      weight: 1,
+      arbitrary: lateThenBackArb.map((steps) => ({
+        kind: 'late-back' as const,
+        steps,
+      })),
+    },
+    {
+      weight: 1,
+      arbitrary: repeatedRoomAskArb.map((steps) => ({
+        kind: 'repeat' as const,
+        steps,
+      })),
+    },
+  );
+
 describe('P12: the DOM shows nothing from after the cursor', () => {
-  const sequenceArb = fc.record({
-    steps: fc.array(stepArb, { minLength: 1, maxLength: 25 }),
+  const caseArb = fc.record({
+    sequence: sequenceArb,
     view: notebookViewArb,
     room: roomViewArb,
+    overlay: overlayArb,
   });
-  type Case = { steps: Step[]; view: NotebookView; room: RoomView };
+  type Case = {
+    sequence: { kind: SequenceKind; steps: Step[] };
+    view: NotebookView;
+    room: RoomView;
+    overlay: Overlay;
+  };
 
   // Accuse at the end of the case, then scrub back to a time before the evidence.
   const scrubBack: Step[] = [
@@ -392,38 +599,92 @@ describe('P12: the DOM shows nothing from after the cursor', () => {
     { kind: 'machineAsk', pick: 0, reply: 'fresh', again: true },
     { kind: 'cursor', t: 300 },
   ];
+  const pinned = [scrubBack, lateAccusation, guideReplayAsk, repeatedAsk];
   // Each pinned sequence is rendered on every Notebook state and both room views.
-  const examples = [
-    scrubBack,
-    lateAccusation,
-    guideReplayAsk,
-    repeatedAsk,
-  ].flatMap((steps) =>
+  const examples: [Case][] = pinned.flatMap((steps) =>
     NOTEBOOK_VIEWS.map((view, i): [Case] => [
       {
-        steps,
+        sequence: { kind: 'generic', steps },
         view,
         room: ROOM_VIEWS[i % ROOM_VIEWS.length] as RoomView,
+        overlay: 'none',
       },
     ]),
   );
+  // And once with each overlay (Hint tiers, Foreman_Note buttons).
+  for (const steps of pinned) {
+    OVERLAYS.filter((o) => o !== 'none').forEach((overlay, i) => {
+      examples.push([
+        {
+          sequence: { kind: 'generic', steps },
+          view: NOTEBOOK_VIEWS[(i + 1) % NOTEBOOK_VIEWS.length] as NotebookView,
+          room: ROOM_VIEWS[i % ROOM_VIEWS.length] as RoomView,
+          overlay,
+        },
+      ]);
+    });
+  }
 
   const seen = newCoverage();
+  const kinds = newTally(SEQUENCE_KINDS);
+  const overlays = newTally(OVERLAYS);
+  // Realized, not only drawn: the state really holds late asks or pins, or a
+  // room ask really reused an exchange, and the overlay really shows.
+  const lateBack = newTally(['late-back']);
+  const repeats = newTally(['repeat']);
+  const shown = newTally(['hint popover', 'foreman note']);
 
   it('has no future ID and no Future-only token after any generated sequence', async () => {
     await fc.assert(
-      fc.asyncProperty(sequenceArb, async ({ steps, view, room }) => {
-        const reached = await fold(steps, FULL, readyState(FULL));
-        const state = withNotebook(reached, view);
-        record(seen, view, room, state, FULL.index);
-        const { tokens } = await renderRoom(state, room);
-        const findings = futureOnlyTokens(tokens, FULL.ledger, state.cursor);
-        expect(findings, `cursor ${state.cursor}, ${view}, ${room}`).toEqual(
-          [],
-        );
-      }),
+      fc.asyncProperty(
+        caseArb,
+        async ({ sequence, view, room, overlay }: Case) => {
+          const foreman = overlay.startsWith('foreman');
+          const steps: Step[] = foreman
+            ? [...sequence.steps, { kind: 'guide', mode: 'replay' }]
+            : sequence.steps;
+          let reused = false;
+          const reached = await fold(steps, FULL, readyState(FULL), (a) => {
+            if (a.type === 'roomWitnessActivated' && a.reuse !== 'send') {
+              reused = true;
+            }
+          });
+          const state = withNotebook(reached, view);
+          record(seen, view, room, state, FULL.index);
+          bump(kinds, sequence.kind);
+          bump(overlays, overlay);
+          if (
+            sequence.kind === 'late-back' &&
+            (hiddenPinCount(state, FULL.index) > 0 ||
+              state.testimony.some((r) => r.cursor > state.cursor))
+          ) {
+            bump(lateBack, 'late-back');
+          }
+          if (sequence.kind === 'repeat' && reused) bump(repeats, 'repeat');
+          const out = await renderRoom(state, room, driveFor(overlay));
+          if (overlay.startsWith('hint') && out.popover) {
+            bump(shown, 'hint popover');
+          }
+          if (foreman && state.guide.status !== 'off') {
+            bump(shown, 'foreman note');
+          }
+          const findings = futureOnlyTokens(
+            out.tokens,
+            FULL.ledger,
+            state.cursor,
+          );
+          expect(findings, `cursor ${state.cursor}, ${view}, ${room}`).toEqual(
+            [],
+          );
+        },
+      ),
       { numRuns: NUM_RUNS, examples },
     );
-    expectReached(seen);
-  }, 600_000);
+    expectCovered(seen);
+    expectReached(kinds, 'sequence kind');
+    expectReached(overlays, 'overlay');
+    expectReached(lateBack, 'realized');
+    expectReached(repeats, 'realized');
+    expectReached(shown, 'overlay on screen:');
+  }, 900_000);
 });

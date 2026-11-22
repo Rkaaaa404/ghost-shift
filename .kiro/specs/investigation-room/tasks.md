@@ -439,29 +439,29 @@ Order: every group ends in a checkpoint at which `npm run typecheck`, `npm run l
   - [x] 11.9 Checkpoint: run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run test:scenario`; all pass
     - _Requirements: 26.6_
 
-- [ ] 12. Room-wide no-future properties and scenario tests
-  - [ ] 12.1 Complete the room steps in `src/ui/test-support/arbitraries.ts`
+- [x] 12. Room-wide no-future properties and scenario tests
+  - [x] 12.1 Complete the room steps in `src/ui/test-support/arbitraries.ts`
     - Confirm every step of the design's Room arbitrary is mapped (`play`, `pause`, `speed`, `tick`, `knownEnd`, `notebook`, `underTheHood`, `roomWitness`, `machineAsk`, `askText`, `hint`, `guide`), and add the DOM-level drivers P11 and P12 need for the Hint popover and the Foreman_Note buttons.
     - _Requirements: 20.3, 20.4_
-  - [ ] 12.2 Extend P11 in `src/ui/room/RoomScreen.nofuture.pbt.test.tsx`
+  - [x] 12.2 Extend P11 in `src/ui/room/RoomScreen.nofuture.pbt.test.tsx`
     - Add the remaining states of 20.3: each Guide_Step (1–7 and closing), each Hint_Tier opened (tier 3 confirmed), combined with the existing ones. Still 15 runs plus the 15 boundary cursors; 180 s.
     - Vacuity guards: Guide steps and Hint tiers each from dedicated weighted arbitraries, counted. Run the file three times.
     - _Requirements: 20.1, 20.2, 20.3_
-  - [ ] 12.3 Extend P12 in the same file
+  - [x] 12.3 Extend P12 in the same file
     - Add Hint tiers, Guide advance (acknowledge, skip, replay) and the Foreman_Note to the action sequences; the token list includes every number format the UI shows, including comma-grouped values (20.4). Still 15 runs; 180 s.
     - Vacuity guards: dedicated weighted arbitraries for "asked or pinned late, then scrubbed back" and "repeated room ask at the same Cursor", counted. Run the file three times.
     - _Requirements: 20.1, 20.2, 20.4, 20.5_
-  - [ ] 12.4 Property test P14 (stores) in `src/ui/room/privacy.pbt.test.tsx`
+  - [x] 12.4 Property test P14 (stores) in `src/ui/room/privacy.pbt.test.tsx`
     - An App render with spy stores and generated sequences that include free-text questions: storage sees writes only of the three known keys (`ghost-shift.seance-offline`, `ghost-shift.reduce-effects`, `ghost-shift.onboarding`) with their known value sets, and no write, announcement or `console` call contains a question's text. `numRuns` 25.
     - Vacuity guard: a dedicated weighted arbitrary that always sends free text, counted. Run the file three times.
     - _Requirements: 11.10, 16.8, R9_
-  - [ ] 12.5 Guide scenario `src/ui/case-1.guide.scenario.test.tsx`
+  - [x] 12.5 Guide scenario `src/ui/case-1.guide.scenario.test.tsx`
     - A fresh onboarding store, no WebGL (the Backdrop shows), Séance offline, a `fetch` stub that fails if called, `fakeTicker()` with fake timers, keyboard only. In order: (1) Got it; (2) Start, 16x, Play, advance the ticker a few seconds, Pause; (3) open the Notebook; (4) the Cursor is below 380 with no alarm visible when step 4 began, so one Step back completes it; (5) Hotspot The Belt, read the reply; (6) pin a Machines reading; (7) gather the three pins of 27.3 and accuse "Conveyor jammed"; read the SUPPORTED closing note; Close guide; progress stored as `done`. Timeout 120 s.
     - _Requirements: 4.9, 21.3, 22.1, 27.4_
-  - [ ] 12.6 Motion and flash checks in `src/ui/room/RoomScreen.test.tsx`
+  - [x] 12.6 Motion and flash checks in `src/ui/room/RoomScreen.test.tsx`
     - Under `data-effects="reduced"` (and with `prefers-reduced-motion` mocked), the Notebook, popovers and the Guide_Highlight have `animation: none` and `transition: none`; the Notebook entrance is at most 200 ms otherwise; the Backdrop and the Tick_Strip contain no animation element or animated class; playback still advances under reduced motion. The scene's flash properties (scene P6, P9) stay unchanged and pass.
     - _Requirements: 6.9, 23.1, 23.2, 23.3_
-  - [ ] 12.7 Checkpoint: run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run test:scenario`; all pass
+  - [x] 12.7 Checkpoint: run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run test:scenario`; all pass
     - Count the property files: 22 `*.pbt.test.ts(x)` in `src/ui` and 6 in `src/scene` (27.2).
     - _Requirements: 26.6, 27.2_
 

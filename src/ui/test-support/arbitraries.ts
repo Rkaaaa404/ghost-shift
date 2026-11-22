@@ -383,6 +383,61 @@ export const resultBranchesArb = (options: {
       arbitrary: gatedArb({ reveal: options.reveal, earlier: true }),
     },
   );
+/**
+ * Sequences that ask or pin late in the case and then scrub back before it, so
+ * the room holds testimony or Hidden_Pins that belong to the future of the
+ * final Cursor (P12). `via` picks the asking control.
+ */
+export const lateThenBackArb: fc.Arbitrary<Step[]> = fc
+  .tuple(
+    stepsArb(10),
+    fc.integer({ min: 380, max: WINDOW_END_T }),
+    fc.constantFrom<'ask' | 'pin' | 'room' | 'text'>(
+      'ask',
+      'pin',
+      'room',
+      'text',
+    ),
+    pickArb,
+    fc.double({ min: 0, max: 0.95, noNaN: true }),
+    askTextArb,
+  )
+  .map(([prefix, late, via, pick, back, text]): Step[] => {
+    const act: Step =
+      via === 'ask'
+        ? { kind: 'ask', pick, reply: 'fresh', live: 'skipped' }
+        : via === 'pin'
+          ? { kind: 'pin', mode: 'visible', pick }
+          : via === 'room'
+            ? { kind: 'roomWitness', pick, reply: 'fresh', again: false }
+            : { kind: 'askText', pick, text, reply: 'fresh' };
+    return [
+      ...prefix,
+      { kind: 'cursor', t: late },
+      act,
+      { kind: 'cursor', t: Math.floor(late * back) },
+    ];
+  });
+
+/**
+ * Sequences that activate a room witness and a Machine_Card Ask twice each at
+ * one Cursor (repeats are reuses, D24), then scrub back.
+ */
+export const repeatedRoomAskArb: fc.Arbitrary<Step[]> = fc
+  .tuple(
+    stepsArb(8),
+    fc.integer({ min: 300, max: WINDOW_END_T }),
+    pickArb,
+    fc.double({ min: 0, max: 0.95, noNaN: true }),
+  )
+  .map(([prefix, at, pick, back]): Step[] => [
+    ...prefix,
+    { kind: 'cursor', t: at },
+    { kind: 'roomWitness', pick, reply: 'fresh', again: true },
+    { kind: 'machineAsk', pick, reply: 'fresh', again: true },
+    { kind: 'cursor', t: Math.floor(at * back) },
+  ]);
+
 export interface StepContext {
   data: CaseData;
   pool: readonly Narration[];

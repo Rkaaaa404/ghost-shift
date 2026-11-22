@@ -142,3 +142,52 @@ export async function accuse(user: RoomUser, label: string): Promise<void> {
     within(page).getByRole('button', { name: copy.accuse.button }),
   );
 }
+
+/** Opens the Hint popover from the Top_Bar when it is closed. */
+export async function openHintPopover(user: RoomUser): Promise<void> {
+  const button = screen.getByRole('button', { name: copy.room.hint });
+  if (button.getAttribute('aria-expanded') !== 'true') await user.click(button);
+}
+
+/**
+ * Opens the Hint popover and presses "Another hint" until `tier` tiers are
+ * open; tier 3 goes through the confirmation dialog, as a player does (R10).
+ * Stops early when the popover offers no further tier.
+ */
+export async function openHintTier(
+  user: RoomUser,
+  tier: 1 | 2 | 3,
+): Promise<void> {
+  await openHintPopover(user);
+  for (let i = 0; i < tier; i += 1) {
+    const another = screen.queryByRole('button', { name: copy.hints.another });
+    if (another === null) break;
+    await user.click(another);
+    const answer = screen.queryByRole('button', {
+      name: copy.hints.showAnswer,
+    });
+    if (answer !== null) await user.click(answer);
+  }
+}
+
+/**
+ * Presses a Foreman_Note button: the primary one ("Got it" at step 1, "Close
+ * guide" on the closing note) or "Skip guide". Does nothing when the button is
+ * not on screen.
+ */
+export async function pressForeman(
+  user: RoomUser,
+  which: 'primary' | 'skip',
+): Promise<void> {
+  const names =
+    which === 'skip'
+      ? [copy.foreman.skip]
+      : [copy.foreman.gotIt, copy.foreman.close];
+  for (const name of names) {
+    const button = screen.queryByRole('button', { name });
+    if (button !== null) {
+      await user.click(button);
+      return;
+    }
+  }
+}

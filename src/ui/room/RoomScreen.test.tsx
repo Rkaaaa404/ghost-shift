@@ -4,9 +4,14 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { copy } from '../copy';
-import { memoryOnboarding, renderApp } from '../test-support/render';
+import {
+  memoryOnboarding,
+  memoryPreferences,
+  renderApp,
+} from '../test-support/render';
 import { openPage, openRoom } from '../test-support/room';
 import { createSceneStub } from '../test-support/scene-stub';
+import { fakeTicker } from '../test-support/ticker';
 
 // A part that throws on demand, to check that the others keep working (1.8).
 const flags = vi.hoisted(() => ({
@@ -417,6 +422,170 @@ describe('the old panel layout (1.2)', () => {
       for (const name of [copy.h.timeline, copy.h.events, copy.h.signals]) {
         expect(heading(name), `${page}: ${name}`).toBeNull();
       }
+    }
+  });
+});
+
+describe('motion and flashing (6.9, 23.1, 23.2, 23.3)', () => {
+  /** Rule blocks of the sheet as [selector, declarations], with @keyframes frames left out. */
+  function ruleBlocks(css: string): [string, string][] {
+    const bare = css.replace(
+      /@keyframes\s+[\w-]+\s*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g,
+      '',
+    );
+    return [...bare.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, s, d]) => [
+      (s ?? '').trim(),
+      d ?? '',
+    ]);
+  }
+  const MOTION = /(?:^|[;\s])(?:animation|transition)(?:-name)?\s*:(?!\s*none)/;
+  const matches = (el: Element, selector: string): boolean => {
+    try {
+      return el.matches(selector.replace(/::?(?:before|after)\b/g, ''));
+    } catch {
+      return false;
+    }
+  };
+  /** Rules that start motion (an animation or transition other than none) on `el`, not counting the reduced rules. */
+  function motionRulesOn(el: Element): string[] {
+    return ruleBlocks(CSS)
+      .filter(([, body]) => MOTION.test(body))
+      .flatMap(([selector]) => selector.split(','))
+      .map((s) => s.trim())
+      .filter((s) => matches(el, s));
+  }
+
+  beforeEach(() => {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: (query: string): MediaQueryList =>
+        ({
+          matches: query.includes('prefers-reduced-motion'),
+          media: query,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        }) as unknown as MediaQueryList,
+    });
+  });
+  afterEach(() => {
+    delete (window as { matchMedia?: unknown }).matchMedia;
+  });
+
+  /** The Notebook, a popover and the guide's first target, all on screen at once. */
+  async function openEverything(reduce: boolean) {
+    const out = await openRoom({
+      guide: 'run',
+      ...(reduce ? { reduceEffects: memoryPreferences(true) } : {}),
+    });
+    await out.user.click(
+      screen.getByRole('button', { name: copy.room.notebook, expanded: false }),
+    );
+    await out.user.click(screen.getByRole('button', { name: copy.room.hint }));
+    return out;
+  }
+
+  /** The two surfaces that must stay still: the Backdrop and the Tick_Strip. */
+  function expectStill(root: ParentNode): void {
+    for (const el of root.querySelectorAll('*')) {
+      expect(
+        ['animate', 'animatetransform', 'animatemotion', 'set'].includes(
+          el.localName.toLowerCase(),
+        ),
+        `<${el.localName}> is an animation element`,
+      ).toBe(false);
+      expect(el.getAttribute('class') ?? '').not.toMatch(
+        /anim|blink|pulse|flash|spin|beacon/i,
+      );
+      expect(el.getAttribute('style') ?? '').not.toMatch(
+        /animation|transition/i,
+      );
+      expect(motionRulesOn(el), `${el.localName}.${el.className}`).toEqual([]);
+    }
+  }
+
+  it('under "Reduce effects" the sheet removes every animation and transition from the Notebook, the popovers and the Guide_Highlight', async () => {
+    await openEverything(true);
+    expect(document.documentElement.dataset['effects']).toBe('reduced');
+    const rule = ruleBlocks(CSS).find(([s]) =>
+      s.includes("html[data-effects='reduced'] *,"),
+    );
+    expect(rule?.[1]).toMatch(/animation:\s*none\s*!important/);
+    expect(rule?.[1]).toMatch(/transition:\s*none\s*!important/);
+    const notebook = document.querySelector('.gs-notebook');
+    const popover = document.querySelector('.gs-hint');
+    const highlighted = document.querySelectorAll('[data-guide-active]');
+    expect(notebook).not.toBeNull();
+    expect(popover).not.toBeNull();
+    expect(highlighted.length).toBeGreaterThan(0);
+    for (const el of [notebook, popover, ...highlighted]) {
+      // The universal rule matches the element and it is the last word (!important).
+      expect(el?.matches("html[data-effects='reduced'] *")).toBe(true);
+    }
+  });
+
+  it('under prefers-reduced-motion the media block removes every animation and transition', async () => {
+    await openEverything(false);
+    expect(document.documentElement.dataset['effects']).toBeUndefined();
+    const media =
+      /@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*?)\n\}/.exec(CSS);
+    expect(media?.[1]).toMatch(/animation:\s*none\s*!important/);
+    expect(media?.[1]).toMatch(/transition:\s*none\s*!important/);
+    expect(media?.[1]).toMatch(/\*,\s*\*::before,\s*\*::after/);
+    expect(window.matchMedia('(prefers-reduced-motion: reduce)').matches).toBe(
+      true,
+    );
+  });
+
+  it('gives the Guide_Highlight no animation and no transition in any mode', () => {
+    const rules = ruleBlocks(CSS).filter(([selector]) =>
+      /data-guide-active|gs-guide-tag|data-guide-target/.test(selector),
+    );
+    expect(rules.length).toBeGreaterThan(0);
+    for (const [selector, body] of rules) {
+      expect(body, selector).not.toMatch(/animation|transition/);
+    }
+  });
+
+  it('opens the Notebook in at most 200 ms, and with no width transition', () => {
+    const uses = [...CSS.matchAll(/animation:\s*gs-notebook-in\s+(\d+)ms/g)];
+    expect(uses.length).toBeGreaterThan(0);
+    for (const use of uses) expect(Number(use[1])).toBeLessThanOrEqual(200);
+  });
+
+  it('keeps the Backdrop and the Tick_Strip free of animation elements and animated classes', async () => {
+    for (const reduce of [false, true]) {
+      const { unmount } = await openEverything(reduce);
+      const backdrop = document.querySelector('.gs-backdrop');
+      const ticks = document.querySelector('.gs-ticks');
+      expect(backdrop).not.toBeNull();
+      expect(ticks).not.toBeNull();
+      expectStill(backdrop as Element);
+      expectStill(ticks as Element);
+      unmount();
+    }
+  });
+
+  it('still advances playback under reduced motion', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { user } = await openRoom({
+        reduceEffects: memoryPreferences(true),
+        ticker: fakeTicker(),
+      });
+      const slider = screen.getByRole('slider', { name: copy.scrub.label });
+      const before = Number(slider.getAttribute('aria-valuenow'));
+      await user.click(
+        screen.getByRole('button', { name: new RegExp(copy.deck.play) }),
+      );
+      act(() => {
+        vi.advanceTimersByTime(3000);
+      });
+      expect(Number(slider.getAttribute('aria-valuenow'))).toBeGreaterThan(
+        before,
+      );
+    } finally {
+      vi.useRealTimers();
     }
   });
 });
