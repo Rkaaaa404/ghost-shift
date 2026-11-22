@@ -1223,6 +1223,9 @@ html[data-effects='reduced'] *::after {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  /* The containing block for visually hidden text on the page, so it scrolls
+     with the page instead of stretching the room (find-in-page scrolled it). */
+  position: relative;
   padding: 0.6rem 0.8rem;
   /* Paper look (Should 31.2): ruled lines scroll with the page, a double edge marks the binding. */
   background-image: repeating-linear-gradient(

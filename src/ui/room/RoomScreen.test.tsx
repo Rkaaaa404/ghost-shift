@@ -319,6 +319,13 @@ describe('layout (2.5, 24.2, 24.3, D7)', () => {
     expect(CSS).toMatch(/animation:\s*gs-notebook-in\s+160ms/);
   });
 
+  it('keeps absolutely positioned text inside the scrolling Notebook page', () => {
+    // Visually hidden spans are position: absolute. Without a positioned page they
+    // take .gs-room as containing block and stretch it to the page's full length,
+    // so find-in-page or scrollIntoView could scroll the whole room (14.2).
+    expect(CSS).toMatch(/\.gs-notebook-page\s*\{[^}]*position:\s*relative/);
+  });
+
   it('sizes the deck and guide rows by their content, and scrolls only Notebook pages', () => {
     expect(CSS).toMatch(
       /grid-template-rows:\s*minmax\(48px,\s*auto\)\s+minmax\(0,\s*1fr\)\s+auto\s+auto/,
