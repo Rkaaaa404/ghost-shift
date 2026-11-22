@@ -330,39 +330,40 @@ Order: every group ends in a checkpoint at which `npm run typecheck`, `npm run l
     - Done 2026-11-22: typecheck and lint clean, `npm test` 172 files and 1792 tests pass, `npm run test:scenario` 14 tests pass, and the changed property files (EvidenceBoard, AlarmLog, VerdictPanel, ConversationLog) passed three runs each. Kiro wrote 8.1 to 8.7, but its shell stopped starting processes (0xC0000142) before it could run them; the checks were run after the run ended.
     - _Requirements: 26.6_
 
-- [ ] 9. Room parts: backdrop, room view, top bar and menu
-  - [ ] 9.1 Implement `src/ui/room/backdrop-layout.ts` and `src/ui/room/Backdrop.tsx`
+- [x] 9. Room parts: backdrop, room view, top bar and menu
+  - [x] 9.1 Implement `src/ui/room/backdrop-layout.ts` and `src/ui/room/Backdrop.tsx`
     - `backdrop-layout.ts`: the static Hotspot table (witness, part word from `copy.backdrop`, left, top, width, height in percent), in `WITNESSES` order, with a comment naming its twin in `src/scene/witness-parts.ts`.
     - `BackdropDrawing`: memoized, no props, an inline `<svg viewBox="0 0 640 360" aria-hidden="true" focusable="false">` with `rect`, `polygon`, `line` and `circle` only, classes `gs-shed-*` coloured by the `shed*` tokens; the parts of the design; no text, no gradient animation, no `<animate>` (4.3, 25.4).
     - Hotspot group: `role="group"` "Line 3 witnesses" over the same 16:9 box, seven HTML buttons with `data-gs-witness`, `aria-pressed` only on the selected witness, name "{name}, {part}", a visible name tag, at least 24 × 24 CSS px, roving `tabIndex` with arrows (wrap), Home and End (4.4, 4.5). State shown only from `model.selectedWitness` (4.7). Optional `showHotspots` prop for the loading placeholder (4.2).
     - _Requirements: 4.2, 4.3, 4.4, 4.5, 4.7, 4.8, 22.5, 22.7, 25.4_
-  - [ ] 9.2 Implement `src/ui/test-support/scene-stub.ts`
+  - [x] 9.2 Implement `src/ui/test-support/scene-stub.ts`
     - A scene loader whose `Scene` renders a toolbar with the class `gs-scene-witnesses` and seven `data-gs-witness` buttons that call `onSelectWitness`, and that can call `onUnavailable` on demand (moving focus to the first `[data-gs-witness]` first, as the real `failOnce` does).
     - _Requirements: 4.1, 4.8, 27.5_
-  - [ ] 9.3 Implement `src/ui/room/RoomView.tsx`
+  - [x] 9.3 Implement `src/ui/room/RoomView.tsx`
     - `main` landmark labelled by a visually hidden h2 "Line 3". `sceneStatus` `'trying' | 'unavailable'` in component state (start `'unavailable'` when no loader exists); `SceneSlot` with the model, `onSelectWitness`, `onUnavailable` and `placeholder={<BackdropDrawing />}` while trying; `Backdrop` with Hotspots when unavailable; the synchronous focus record and the layout effect that focuses the selected Hotspot after a fallback (D9, 4.8).
     - `onSelectWitness` and Hotspot activation run the room ask: `roomAskDecision(stateRef.current, witness)`, dispatch `roomWitnessActivated`, call `ask({ intent: 'observe' }, witness)` only for `'send'`; focus stays (2.2).
     - _Requirements: 2.1, 2.2, 2.4, 2.6, 4.1, 4.2, 4.6, 4.8, D9, D24_
-  - [ ] 9.4 Tests in `src/ui/room/Backdrop.test.tsx`
+  - [x] 9.4 Tests in `src/ui/room/Backdrop.test.tsx`
     - Seven Hotspots in order with names and size; `aria-pressed`; roving keys; Enter and Space activate; activation selects, opens Witnesses and sends one Question; a second activation of the same Hotspot at the same Cursor sends none; the drawing is hidden from assistive technology; the placeholder has no Hotspots while loading and they appear after a load failure; with the scene stub, focus in the Witness_List moves to the selected Hotspot after `onUnavailable`, and focus elsewhere is left alone.
     - _Requirements: 2.2, 4.1, 4.2, 4.4, 4.5, 4.6, 4.8, 22.5_
-  - [ ] 9.5 Property test P9 in `src/ui/room/Backdrop.pbt.test.tsx`
+  - [x] 9.5 Property test P9 in `src/ui/room/Backdrop.pbt.test.tsx`
     - For all c in [0, 900] plus `BOUNDARY_CURSORS` and all selected witnesses, the Backdrop rendered from `deriveSceneViewModel(L, c, …)` equals the render from the truncated-ledger model, and contains no evidence ID, time or value token. `numRuns` 100.
     - Run the file three times.
     - _Requirements: 4.7, 20.6_
-  - [ ] 9.6 Implement `src/ui/room/ObjectiveTracker.tsx` with `src/ui/room/ObjectiveTracker.test.tsx`
+  - [x] 9.6 Implement `src/ui/room/ObjectiveTracker.tsx` with `src/ui/room/ObjectiveTracker.test.tsx`
     - A memo component that takes the `objectiveText` string; one line, ellipsis when it does not fit, the full text as its accessible name (14.7); not a live region (14.6).
     - Tests: the three texts, the seven guide texts in the step order, the full accessible name for the step 4 text, no `aria-live`.
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.6, 14.7_
-  - [ ] 9.7 Implement `src/ui/room/Menu.tsx` and `src/ui/room/KeysDialog.tsx` with `src/ui/room/Menu.test.tsx`
+  - [x] 9.7 Implement `src/ui/room/Menu.tsx` and `src/ui/room/KeysDialog.tsx` with `src/ui/room/Menu.test.tsx`
     - Menu `Popover` from the Menu button with `SeanceSwitch`, sound, Reduce effects, Replay cold open (the existing `ShellControls`), "Replay the guide" (dispatches `guideReplayed`), "Keys" (opens `KeysDialog` with `copy.deck.keysFull`) and About. Escape or "Close menu" closes it and focus returns to the Menu button.
     - Tests: every item present, focus in and back, Escape, Keys dialog focus, Replay the guide dispatches once.
     - _Requirements: 1.4, 5.10, 16.7, 22.4_
-  - [ ] 9.8 Implement `src/ui/room/TopBar.tsx` with `src/ui/room/TopBar.test.tsx`
+  - [x] 9.8 Implement `src/ui/room/TopBar.tsx` with `src/ui/room/TopBar.test.tsx`
     - `header` banner with a visually hidden h1 "Ghost Shift", `ObjectiveTracker`, `SimulatedLabel`, the séance-unreachable text while `Seance_Offline` is off and the endpoint is unavailable, the Notebook button (`aria-expanded`, `aria-controls`), and the Hint, Glossary and Menu buttons. A memo component with no cursor prop (25.3). The Hint and Glossary buttons only report clicks; their popovers come in group 11.
     - Tests: parts in order, "Simulated incident" visible, the unreachable text, `aria-expanded` on the Notebook button.
     - _Requirements: 1.3, 1.5, 1.6, 1.7, 8.1, 25.3_
-  - [ ] 9.9 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+  - [x] 9.9 Checkpoint: run `npm run typecheck`, `npm run lint`, and `npm test`; all pass
+    - Done 2026-11-22: typecheck and lint clean, `npm test -- --maxWorkers=6` 177 files and 1829 tests pass, and `Backdrop.pbt.test.tsx` passed three runs (plus three more after the last edit). The scene stub reports through `onUnavailable` first and moves focus second, as the real `failOnce` does, because the room must record where focus was before it moves; the placeholder is `<Backdrop showHotspots={false} />` (design updated).
     - _Requirements: 26.6_
 
 - [ ] 10. Room screen assembly and test migration

@@ -160,7 +160,7 @@ App
    ├─ HintPopover (Popover, sibling of TopBar so TopBar never re-renders with the cursor)
    ├─ GlossaryPanel (Popover, memo, no cursor)
    ├─ RoomView  <main aria-labelledby="Line 3">  h2 visually hidden "Line 3"   (grid column 1)
-   │  ├─ SceneSlot  model · onSelectWitness · onUnavailable · placeholder=<BackdropDrawing/>
+   │  ├─ SceneSlot  model · onSelectWitness · onUnavailable · placeholder=<Backdrop showHotspots={false}/>
    │  │     (while sceneStatus === 'trying'; the scene's Witness_List is its control)
    │  └─ Backdrop  drawing + HotspotGroup     (while sceneStatus === 'unavailable')
    ├─ ForemanNote  <aside aria-label="Night foreman">  (guide running or closing)
@@ -278,6 +278,8 @@ useLayoutEffect(() => {
 ```
 
 The scene model is derived on every cursor change, as in `InvestigationLayer` today. `onSelectWitness` runs the room ask of D24: `reuse = roomAskDecision(stateRef.current, witness)`, dispatch `roomWitnessActivated { witness, reuse }`, then `ask({ intent: 'observe' }, witness)` only when `reuse === 'send'`. During the cold open no Room exists, so 2.6 holds.
+
+**Placeholder (task 9.3).** The `SceneSlot` placeholder is `<Backdrop showHotspots={false} />`, not the bare `<BackdropDrawing />`, because the drawing needs the centred 16:9 box and the `aria-hidden` wrapper to lay out the same as the final Backdrop. The Top_Bar takes `replayEnabled: boolean` from the room (it has no Cursor prop, 25.3), the Notebook section carries `id="gs-notebook"` (`NOTEBOOK_ID`) for the Notebook button's `aria-controls`, and the Objective_Tracker is a `role="group"` named by its full text (14.7).
 
 **Resizing.** When the Notebook opens or closes at ≥ 1280 px, the Room_View's width changes once. r3f's canvas measures its container, `CanvasContent` resizes the render target in place (`internalSize` keeps 240 px high and follows the aspect ratio) and draws one frame. The Scene is unchanged code; framing holds at every aspect from 1:1 to 21:9 (A7).
 

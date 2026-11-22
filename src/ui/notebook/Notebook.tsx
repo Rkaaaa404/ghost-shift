@@ -3,6 +3,7 @@ import type { KeyboardEvent } from 'react';
 import { WITNESS_NAMES } from '../../engine';
 import type { Witness } from '../../sim';
 import { PanelBoundary } from '../components/PanelBoundary';
+import { NOTEBOOK_ID } from '../constants';
 import { copy } from '../copy';
 import type { CaseData } from '../data/load-case';
 import type { Ask } from '../narration/use-questions';
@@ -74,6 +75,7 @@ export function Notebook({
 
   return (
     <section
+      id={NOTEBOOK_ID}
       aria-labelledby={headingId}
       className="gs-notebook"
       onKeyDown={onKeyDown}

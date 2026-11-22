@@ -14,6 +14,8 @@ export const TESTIMONY_PER_WITNESS = 20;
 export const ONBOARDING_STORAGE_KEY = 'ghost-shift.onboarding';
 export const PLAYBACK_SPEEDS = [1, 4, 16] as const;
 export const GUIDE_STEP_COUNT = 7;
+/** The id of the Notebook region, so the Top_Bar's Notebook button can name it in `aria-controls`. */
+export const NOTEBOOK_ID = 'gs-notebook';
 /** The cold open names the stop at 02:00:05 (t = 605), so "Replay cold open" waits for it (Should 23.2). */
 export const REPLAY_MIN_CURSOR = 605;
 

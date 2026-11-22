@@ -964,3 +964,158 @@ html[data-effects='reduced'] *::after {
   display: block;
   font-size: 0.85rem;
 }
+
+/* Backdrop, Hotspots, top bar and menu (investigation-room 4, 1, 14). */
+.gs-backdrop {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--gs-shedBg);
+  container-type: size;
+  overflow: hidden;
+}
+
+.gs-backdrop-box {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  width: min(100cqw, 100cqh * 16 / 9);
+}
+
+.gs-backdrop-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.gs-shed-wall {
+  fill: var(--gs-shedWall);
+}
+
+.gs-shed-floor {
+  fill: var(--gs-shedBg);
+}
+
+.gs-shed-booth {
+  fill: var(--gs-shedWall);
+  stroke: var(--gs-shedEdge);
+  stroke-width: 2;
+}
+
+.gs-shed-window {
+  fill: var(--gs-shedBg);
+  stroke: var(--gs-shedEdge);
+  stroke-width: 2;
+}
+
+.gs-shed-machine {
+  fill: var(--gs-shedMachine);
+  stroke: var(--gs-shedEdge);
+  stroke-width: 1;
+}
+
+.gs-shed-plc {
+  fill: var(--gs-shedPlc);
+  stroke: var(--gs-shedEdge);
+  stroke-width: 1;
+}
+
+.gs-shed-paper {
+  fill: var(--gs-shedPaper);
+}
+
+.gs-shed-edge {
+  stroke: var(--gs-shedEdge);
+  stroke-width: 1;
+  fill: none;
+}
+
+.gs-shed-edge-fill {
+  fill: var(--gs-shedBg);
+  stroke: var(--gs-shedEdge);
+  stroke-width: 1;
+}
+
+.gs-hotspots {
+  position: absolute;
+  inset: 0;
+}
+
+.gs-hotspot {
+  position: absolute;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  background: transparent;
+  border: 1px dashed var(--gs-text);
+  color: var(--gs-text);
+  cursor: pointer;
+}
+
+.gs-hotspot[aria-pressed='true'] {
+  border: 3px solid var(--gs-text);
+}
+
+.gs-hotspot-tag {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  white-space: nowrap;
+  padding: 0 0.25rem;
+  font-size: 0.7rem;
+  line-height: 1.3;
+  background: var(--gs-raised);
+  color: var(--gs-text);
+  border: 1px solid var(--gs-border);
+}
+
+.gs-hotspot[aria-pressed='true'] .gs-hotspot-tag {
+  font-weight: bold;
+  text-decoration: underline;
+}
+
+.gs-topbar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 48px;
+  padding: 0 0.75rem;
+  background: var(--gs-raised);
+  border-bottom: 1px solid var(--gs-border);
+}
+
+.gs-objective {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.gs-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.gs-menu-anchor {
+  position: relative;
+}
+
+.gs-menu-anchor .gs-popover {
+  left: auto;
+  right: 0;
+}
+
+.gs-menu-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
