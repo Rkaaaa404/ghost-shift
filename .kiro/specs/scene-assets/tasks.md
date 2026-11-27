@@ -59,7 +59,7 @@ A task is done when its own acceptance commands pass and, for `src` changes, `np
   - [x] 1.4 Checkpoint: `npm run typecheck`, `npm run lint`, `npx vitest run src/scene scripts`; all pass. Append a `docs/kiro-log.md` row for group 0 and 1 (facts confirmed, any changed exporter setting).
 
 - [ ] 2. Generator and baseline port
-  - [ ] 2.1 Geometry core `art/blender/geom.py` and `--selftest`
+  - [x] 2.1 Geometry core `art/blender/geom.py` and `--selftest`
     - Implement the API in `design.md` (Geometry_Core): `srgb_hex`, `box`, `bevel_box`, `cyl`, `cone_open`, `prism`, `merge`, `recolor`, `shade`, `planar_uv_top_down`, `triangle_count`, `bounds`, `signed_volume`, `albedo_stats`, and `selftest()` with the checks listed there plus: a box wound inward has negative `signed_volume`, so the check can fail. No `bpy` import, no `random`, no clock.
     - Create `art/blender/build_line3.py` with only argument parsing (`argv` after `--`; `sys.path` gets the script's directory so `import geom` works) and `--selftest`, which runs `geom.selftest()` and prints `[geom] selftest ok (<n> checks)`.
     - Acceptance: `& $blender -b --factory-startup --python-exit-code 1 -P art/blender/build_line3.py -- --selftest` prints `[geom] selftest ok`, `$LASTEXITCODE` is 0. Then temporarily change one expected count in `selftest()`, run again, see exit code 1, and revert.
