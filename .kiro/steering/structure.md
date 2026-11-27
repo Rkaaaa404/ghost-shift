@@ -10,7 +10,7 @@ inclusion: always
 /                          repository root (public GitHub repo)
 ├─ .kiro/
 │  ├─ steering/            these files
-│  ├─ specs/               incident-sim, investigation-engine, investigation-ui, investigation-scene, investigation-room
+│  ├─ specs/               incident-sim, investigation-engine, investigation-ui, investigation-scene, investigation-room, room-simplification
 │  └─ hooks/
 ├─ api/
 │  ├─ narrate.ts           serverless adapter → src/engine/narrator (server side only)
@@ -28,6 +28,7 @@ inclusion: always
 │  │  └─ narrator/         contract, schema, validator, cache lookup, templates, prompts/
 │  ├─ ui/                  Spec 3: investigation-ui (2D components, screens, theme)
 │  │  ├─ room/             Spec 5: investigation-room (room screen, replay deck, 2D backdrop)
+│  │  │  └─ witness/        room-simplification: Witness_Sheet, readings, conversation, ask box
 │  │  ├─ notebook/         Spec 5: notebook shell and pages
 │  │  └─ onboarding/       Spec 5: guided first case, glossary, hints
 │  ├─ scene/               Spec 4: investigation-scene (3D PSX scene, shaders, lazy-loaded)
@@ -68,6 +69,7 @@ inclusion: always
 | `investigation-ui` (contract tests) | `tests/contract/**` |
 | `investigation-scene` | `src/scene/**`, CC0 asset files under `public/assets/scene/`, the `src/scene` block of `eslint.config.js` and its cases in `scripts/lint-rules.test.ts`, scene dependencies in `package.json` and the `src/scene` include in `tsconfig.app.json` |
 | `investigation-room` | `src/ui/room/**`, `src/ui/notebook/**`, `src/ui/onboarding/**`. It may also change any other file in `src/ui/**`, `src/main.tsx` and `index.html` to build the room screen, rewriting old-layout tests rather than deleting them. In `src/scene` it may change only the framing exceptions: in `src/scene/look.ts`, the camera presets and the lights-out visibility constants `FOG` and `SELECTABLE_EMISSIVE_FLOOR` (the selectable emissive floor); in `src/scene/Scene.tsx`, the full-bleed layout and the single `onUnavailable` call (the optional `SceneProps.onUnavailable` in `src/ui/scene-model.ts`); full-bleed layout and the Witness_List position in `src/scene/scene.css`; hit boxes in `src/scene/witness-parts.ts`; the scene tests that assert those values, the `Scene.test.ts` cases for `onUnavailable`, and new framing tests. It never changes `src/sim`, `src/engine`, `src/data`, `api` or `scripts`. |
+| `room-simplification` | `src/ui/room/**` (including `src/ui/room/witness/`), `src/ui/notebook/**`, `src/ui/onboarding/**`. It may also change any other file in `src/ui/**`, `src/main.tsx` and `index.html`. In `src/scene` it may change only `scene.css` (the Witness_List position and look) and the scene tests that assert it (`witness-row.test.ts`, and the `Scene.test.ts` or `WitnessList.test.ts` cases that read those rules). It never changes `src/sim`, `src/engine`, `src/data`, `api` or `scripts`. |
 
 A task in one spec must not rewrite another spec's files except to consume a published type. If a change is needed across specs, update the owning spec first.
 

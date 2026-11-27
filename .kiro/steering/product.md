@@ -18,9 +18,9 @@ A simulated PLC runs a conveyor through a scripted fault and publishes its state
 ## Core loop
 
 1. Cold open: alarm sounds, the line has stopped, and the case file opens. A first-time player is coached by the night foreman through the steps below.
-2. **Watch the replay:** the replay deck plays the night forward and backward (rewind, step, play at 1x/4x/16x). The notebook's machine readings, the Modbus wire tap and the alarm log follow the same cursor.
-3. **Ask machines:** question a witness at the current time, by clicking it in the room or choosing it in the notebook. Testimony cites evidence IDs.
-4. **Collect clues:** pin evidence to the notebook's clue board.
+2. **Watch the replay:** the replay deck plays the night forward and backward (play/pause, one speed button for 1x/4x/16x, a timeline you can drag; step and rewind are keys). The machine readings, the Modbus wire tap and the alarm log follow the same cursor.
+3. **Ask machines:** click a machine in the room. Its panel opens with the reading, the conversation and an ask box. Testimony cites evidence IDs.
+4. **Collect clues:** pin readings and answers from the panel. The notebook's Clues page holds the pinned evidence, the alarm log and the shift notes.
 5. **Accuse:** file an incident report naming a hypothesis, with pinned evidence attached.
 6. Verdict: **supported**, **contradicted**, or **insufficient**, showing the evidence the player missed.
 7. Coroner's report: the causal chain with citations.
@@ -46,8 +46,10 @@ A simulated PLC runs a conveyor through a scripted fault and publishes its state
 - **The scene replays the evidence.** It is driven by the replay cursor and shows only evidence visible at the cursor: belt motion follows The Belt's speed, motor glow follows The Stator's temperature, vibration shakes the frame, the alarm beacon turns when the torque warning latches, and lights die at the trip.
 - **Machines are the witnesses.** Clicking (or keyboard-selecting) a machine part questions that witness; the room doubles as the witness menu.
 - **Cold open:** dark factory, klaxon, beacon, "Line 3 stopped 02:00:05".
-- **Replay deck (bottom bar):** a tape-deck control (rewind, step, play/pause, speeds, big clock, alarm ticks up to the cursor) in CRT-terminal styling.
-- **Notebook (opens over the room):** pages for Machines (plain-language readings, with the raw Modbus wire tap under the hood), Witnesses (conversations), Clues (pinned evidence, alarm log and shift notes as printouts) and Accuse (incident report, verdict, coroner's report). This is the actual investigation tool.
+- **Replay deck (bottom bar):** play/pause, one speed button (1x, 4x, 16x), the timeline with alarm ticks up to the cursor, and the clock. Step, start/end, previous event, jump to the furthest time and stop at alarms are keyboard shortcuts listed in the menu.
+- **Notebook (opens beside the room):** two pages, Clues (pinned evidence, alarm log, shift notes) and Accuse (incident report, verdict, coroner's report).
+- **Witness panel (opens beside the room when a machine is clicked):** plain-language readings with a sparkline, the conversation and ask box, one Pin per reading, and the raw Modbus wire tap in a collapsed disclosure.
+- **Top bar:** objective, Simulated incident badge, narrator status, a notebook button and a menu button.
 - **No human characters on screen.** The Day Shift and The Night Watch appear only as handwritten-style notes, and the night foreman only as guide notes.
 
 ## Witnesses
