@@ -77,7 +77,7 @@ A task is done when its own acceptance commands pass and, for `src` changes, `np
       ```
       The output has 19 `[line3] group=` lines and one `[line3] total tris=… glb_bytes=…` line; the total is about 1,000 to 1,300 and well under 8,000; the GLB is under 100 KB. `npm run build` passes and `dist/models/line3.glb` exists. `npx vitest run src/scene` still passes (nothing reads the GLB yet).
     - _Requirements: 1.1 to 1.9, 2.3, 2.4, 2.6_
-  - [ ] 2.3 Preview script `art/blender/render_preview.py`
+  - [x] 2.3 Preview script `art/blender/render_preview.py`
     - Implement the Preview_Script of `design.md`, including the `look.ts` parser (print the parsed numbers; non-zero exit on failure), GLB import, camera maths, Workbench settings, the nearest-neighbour 3 x enlargement and the close-ups.
     - Acceptance:
       ```powershell

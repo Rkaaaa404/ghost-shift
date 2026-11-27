@@ -32,17 +32,17 @@ $Glb = 'public/models/line3.glb'
 $Manifest = 'art/blender/line3.manifest.json'
 
 function Invoke-Blender {
-    param([string[]]$ScriptArgs)
-    & $BlenderExe -b --factory-startup --python-exit-code 1 -P $AssetScript -- @ScriptArgs
+    param([string]$Script = $AssetScript, [string[]]$ScriptArgs)
+    & $BlenderExe -b --factory-startup --python-exit-code 1 -P $Script -- @ScriptArgs
     if ($LASTEXITCODE -ne 0) { throw "blender failed ($LASTEXITCODE)" }
 }
 
 if ($SelfTest) {
-    Invoke-Blender @('--selftest')
+    Invoke-Blender -ScriptArgs @('--selftest')
     return
 }
 
-Invoke-Blender @('--out', $Glb, '--manifest', $Manifest)
+Invoke-Blender -ScriptArgs @('--out', $Glb, '--manifest', $Manifest)
 
 foreach ($file in $Glb, $Manifest) {
     if (-not (Test-Path -LiteralPath $file)) { throw "expected output is missing: $file" }
@@ -51,6 +51,10 @@ foreach ($file in $Glb, $Manifest) {
 }
 
 if ($Preview -or $Closeups) {
-    # The preview script arrives in task 2.3.
-    throw 'Previews are not available yet: art/blender/render_preview.py is added in task 2.3.'
+    $previewArgs = @('--glb', $Glb, '--look', 'src/scene/look.ts', '--out', 'art/previews')
+    if ($Closeups) { $previewArgs += '--closeups' }
+    Invoke-Blender -Script 'art/blender/render_preview.py' -ScriptArgs $previewArgs
+    Get-ChildItem -LiteralPath 'art/previews' | ForEach-Object {
+        Write-Host ("[build] preview {0} {1} bytes" -f $_.Name, $_.Length)
+    }
 }
