@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import type { GeometryGroup } from './assets/groups';
 import {
   AMBIENT_BASE,
   CAMERA_PRESETS,
   COLORS,
   FOG,
-  PART_COLOR,
   SELECTABLE_EMISSIVE_FLOOR,
 } from './look';
 import type { Witness } from './model';
+import { loadLine3FromDisk } from './test-support/line3-disk';
+import { albedoStats } from './test-support/line3-stats';
 import { PART_ORDER, WITNESS_PARTS } from './witness-parts';
+
+const parts = await loadLine3FromDisk();
 
 /**
  * Lights-out readability (3.4, R12, R13). With the overhead lights dead the
@@ -22,7 +26,7 @@ import { PART_ORDER, WITNESS_PARTS } from './witness-parts';
  * the emissive floor and f the fog share at the distance to the part.
  */
 
-type ColorName = keyof typeof COLORS;
+type Group = GeometryGroup;
 
 /** WCAG relative luminance of an sRGB hex colour. */
 function luminance(hex: number): number {
@@ -37,7 +41,7 @@ function luminance(hex: number): number {
 }
 
 /** Background surfaces next to each part (the design's adjacency table). */
-const ADJACENT: Readonly<Record<Witness, readonly ColorName[]>> = {
+const ADJACENT: Readonly<Record<Witness, readonly Group[]>> = {
   drive: ['floor', 'walls', 'conveyor'],
   stator: ['floor', 'conveyor'],
   bearing: ['floor', 'conveyor'],
@@ -47,12 +51,22 @@ const ADJACENT: Readonly<Record<Witness, readonly ColorName[]>> = {
   'night-watch': ['desk', 'booth'],
 };
 
+/** The Group whose mean albedo stands for each witness part (belt is handled from its stripes). */
+const PART_GROUP: Record<Exclude<Witness, 'belt'>, Group> = {
+  drive: 'drive',
+  stator: 'motor',
+  logbook: 'plc',
+  bearing: 'bearing',
+  'day-shift': 'wallNote',
+  'night-watch': 'clipboard',
+};
+
 /** The albedo luminance of a part; the belt is the mean of its two stripe colours. */
 function partRho(witness: Witness): number {
   if (witness === 'belt') {
     return (luminance(COLORS.beltLight) + luminance(COLORS.beltDark)) / 2;
   }
-  return luminance(PART_COLOR[witness as keyof typeof PART_COLOR]);
+  return albedoStats(parts[PART_GROUP[witness]].geometry).mean;
 }
 
 interface Look {
@@ -89,7 +103,7 @@ function ratio(witness: Witness, look: Look): number {
   let brightest = 0;
   for (const bg of ADJACENT[witness]) {
     const l =
-      (1 - f) * ((luminance(COLORS[bg]) * AMBIENT_BASE) / Math.PI) + f * fog;
+      (1 - f) * ((albedoStats(parts[bg].geometry).max * AMBIENT_BASE) / Math.PI) + f * fog;
     brightest = Math.max(brightest, l);
   }
   return (part + 0.05) / (brightest + 0.05);

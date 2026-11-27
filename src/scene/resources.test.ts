@@ -1,5 +1,6 @@
 import * as fc from 'fast-check';
 import {
+  Box3,
   CanvasTexture,
   Color,
   Light,
@@ -8,23 +9,25 @@ import {
   NearestFilter,
   PerspectiveCamera,
   Sprite,
+  Vector3,
   WebGLRenderTarget,
 } from 'three';
-import type { BufferGeometry, Material, Texture } from 'three';
+import type { BufferGeometry, Material, MeshLambertMaterial, Texture } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { createAnimator, onModel, stepAnimator } from './animator';
-import { GEOMETRY_GROUPS } from './geometry/builders';
+import { GEOMETRY_GROUPS, VERTEX_COLOR_GROUPS } from './assets/groups';
 import {
   AMBIENT_BASE,
   BACKGROUND_MAX_ALBEDO,
   COLORS,
-  PART_COLOR,
   SELECTABLE_MIN_ALBEDO,
 } from './look';
 import { toVisualParams } from './mapping';
 import { makeRenderTarget } from './materials/upscale';
 import { arbModel } from './test-support/arbitraries';
 import { makeModel } from './test-support/models';
+import { loadLine3FromDisk } from './test-support/line3-disk';
+import { albedoStats } from './test-support/line3-stats';
 import {
   applyFrame,
   buildSceneResources,
@@ -33,6 +36,11 @@ import {
   type SceneResources,
 } from './resources';
 import { PART_ORDER } from './witness-parts';
+
+const loaded = await loadLine3FromDisk();
+
+/** The selectable Groups; the belt is checked from its stripe colours, since it has no vertex colours. */
+const SELECTABLE = ['drive', 'motor', 'bearing', 'plc', 'clipboard', 'wallNote', 'encoder'] as const;
 
 function lum(hex: number): number {
   const c = new Color(hex);
@@ -59,7 +67,7 @@ function frameFor(res: SceneResources, model = makeModel(), now = 1000) {
 }
 
 describe('scene resources: budget (17.4, 10.2)', () => {
-  const res = buildSceneResources(makeRenderTarget);
+  const res = buildSceneResources(makeRenderTarget, loaded);
   const meshes = allMeshes(res);
 
   it('stays within the draw-call and triangle budget', () => {
@@ -69,7 +77,7 @@ describe('scene resources: budget (17.4, 10.2)', () => {
     const tris =
       meshes.reduce((n, m) => n + triangles(m.geometry), 0) +
       triangles(res.post.quad.geometry);
-    expect(tris).toBeLessThanOrEqual(3000);
+    expect(tris).toBeLessThanOrEqual(8000);
   });
 
   it('has exactly four lights and no shadow casters', () => {
@@ -101,7 +109,7 @@ describe('scene resources: budget (17.4, 10.2)', () => {
 });
 
 describe('scene resources: content (3.2, 3.3, 3.4, 3.6)', () => {
-  const res = buildSceneResources(makeRenderTarget);
+  const res = buildSceneResources(makeRenderTarget, loaded);
 
   it('has exactly the design table meshes', () => {
     const names = allMeshes(res)
@@ -121,18 +129,19 @@ describe('scene resources: content (3.2, 3.3, 3.4, 3.6)', () => {
     });
   });
 
-  it('keeps selectable parts bright and the room dark', () => {
-    for (const w of PART_ORDER) {
-      if (w === 'belt') continue;
-      const hex = w === 'stator' ? PART_COLOR.stator : PART_COLOR[w];
-      expect(lum(hex), w).toBeGreaterThanOrEqual(SELECTABLE_MIN_ALBEDO);
+  it('keeps selectable parts bright and the room dark (Albedo_Stats of the GLB)', () => {
+    for (const name of SELECTABLE) {
+      expect(albedoStats(loaded[name].geometry).mean, name).toBeGreaterThanOrEqual(
+        SELECTABLE_MIN_ALBEDO,
+      );
     }
-    expect(lum(COLORS.encoder)).toBeGreaterThanOrEqual(SELECTABLE_MIN_ALBEDO);
     expect((lum(COLORS.beltLight) + lum(COLORS.beltDark)) / 2).toBeGreaterThanOrEqual(
       SELECTABLE_MIN_ALBEDO,
     );
-    for (const hex of [COLORS.floor, COLORS.walls, COLORS.ceiling]) {
-      expect(lum(hex)).toBeLessThanOrEqual(BACKGROUND_MAX_ALBEDO);
+    for (const name of ['floor', 'walls', 'ceiling'] as const) {
+      expect(albedoStats(loaded[name].geometry).mean, name).toBeLessThanOrEqual(
+        BACKGROUND_MAX_ALBEDO,
+      );
     }
   });
 
@@ -146,7 +155,7 @@ describe('scene resources: content (3.2, 3.3, 3.4, 3.6)', () => {
 
 describe('applyFrame', () => {
   it('changes no material version, creates nothing and keeps every light visible (8.6)', () => {
-    const res = buildSceneResources(makeRenderTarget);
+    const res = buildSceneResources(makeRenderTarget, loaded);
     const camera = new PerspectiveCamera();
     const versions = (): number[] =>
       allMeshes(res).map((m) => (m.material as Material).version);
@@ -171,7 +180,7 @@ describe('applyFrame', () => {
   });
 
   it('follows the notes with the ink lines', () => {
-    const res = buildSceneResources(makeRenderTarget);
+    const res = buildSceneResources(makeRenderTarget, loaded);
     const camera = new PerspectiveCamera();
     const witnesses = (night: boolean, day: boolean) =>
       makeModel().witnesses.map((w) => ({
@@ -187,7 +196,7 @@ describe('applyFrame', () => {
   });
 
   it('hides the beacon cones at level 0 and shows them when the beacon is lit', () => {
-    const res = buildSceneResources(makeRenderTarget);
+    const res = buildSceneResources(makeRenderTarget, loaded);
     const camera = new PerspectiveCamera();
     applyFrame(res, frameFor(res, makeModel({ beaconOn: false })).frame, camera);
     expect(res.parts.beaconCones.visible).toBe(false);
@@ -196,7 +205,7 @@ describe('applyFrame', () => {
   });
 
   it('with the lights out the bay keeps only the ambient light', () => {
-    const res = buildSceneResources(makeRenderTarget);
+    const res = buildSceneResources(makeRenderTarget, loaded);
     const camera = new PerspectiveCamera();
     const out = makeModel({ lightsOn: false, cursor: 700, beaconOn: false });
     applyFrame(res, frameFor(res, out).frame, camera);
@@ -205,7 +214,7 @@ describe('applyFrame', () => {
   });
 
   it('shows the selected marker and the focus outline separately', () => {
-    const res = buildSceneResources(makeRenderTarget);
+    const res = buildSceneResources(makeRenderTarget, loaded);
     const camera = new PerspectiveCamera();
     const frame = frameFor(res, makeModel({ selectedWitness: 'bearing' })).frame;
     applyFrame(res, frame, camera, null);
@@ -216,7 +225,7 @@ describe('applyFrame', () => {
   });
 
   it('applies a whole-pixel view offset for shake and clears it otherwise', () => {
-    const res = buildSceneResources(makeRenderTarget);
+    const res = buildSceneResources(makeRenderTarget, loaded);
     const camera = new PerspectiveCamera();
     const calm = frameFor(res, makeModel()).frame;
     calm.sample.shake = { x: 0, y: 0 };
@@ -238,7 +247,7 @@ describe('resize and disposal', () => {
       const t = makeRenderTarget(w, h);
       made.push(t);
       return t;
-    });
+    }, loaded);
     const spy = vi.spyOn(res.target, 'setSize');
     resizeResources(res, 1920, 1080);
     expect(spy).toHaveBeenCalledWith(427, 240);
@@ -248,7 +257,7 @@ describe('resize and disposal', () => {
   });
 
   it('disposeAll disposes every registered resource', () => {
-    const res = buildSceneResources(makeRenderTarget);
+    const res = buildSceneResources(makeRenderTarget, loaded);
     const spies = res.registry.map((r) => vi.spyOn(r, 'dispose'));
     expect(res.registry.length).toBeGreaterThan(0);
     disposeAll(res);
@@ -256,7 +265,7 @@ describe('resize and disposal', () => {
   });
 
   it('registers every geometry, material and texture of the scene', () => {
-    const res = buildSceneResources(makeRenderTarget);
+    const res = buildSceneResources(makeRenderTarget, loaded);
     const registered = new Set<unknown>(res.registry);
     for (const m of allMeshes(res)) {
       expect(registered.has(m.geometry), m.name).toBe(true);
@@ -269,5 +278,75 @@ describe('resize and disposal', () => {
     expect(registered.has(res.target)).toBe(true);
     expect(registered.has(res.post.quad.geometry)).toBe(true);
     expect(registered.has(res.post.quad.material)).toBe(true);
+  });
+});
+
+describe('scene resources built from the GLB (6.5 to 6.8)', () => {
+  const res = buildSceneResources(makeRenderTarget, loaded);
+
+  it('makes one mesh per group, named as the group', () => {
+    expect(Object.keys(res.parts).sort()).toEqual([...GEOMETRY_GROUPS].sort());
+    for (const name of GEOMETRY_GROUPS) expect(res.parts[name].name).toBe(name);
+  });
+
+  it('places each mesh at its group origin', () => {
+    for (const name of GEOMETRY_GROUPS) {
+      expect(res.parts[name].position.toArray(), name).toEqual(loaded[name].origin);
+    }
+  });
+
+  it('shades the colour groups from their vertex colours', () => {
+    for (const name of VERTEX_COLOR_GROUPS) {
+      const mat = res.parts[name].material as MeshLambertMaterial;
+      expect(mat.vertexColors, name).toBe(true);
+    }
+  });
+
+  it('uses a clone of each loaded geometry, never the loader copy', () => {
+    for (const name of GEOMETRY_GROUPS) {
+      expect(res.parts[name].geometry, name).not.toBe(loaded[name].geometry);
+    }
+  });
+
+  it('disposes the clones and leaves the loader copies alone', () => {
+    const fresh = buildSceneResources(makeRenderTarget, loaded);
+    const originals = GEOMETRY_GROUPS.map((n) => vi.spyOn(loaded[n].geometry, 'dispose'));
+    const clones = GEOMETRY_GROUPS.map((n) => vi.spyOn(fresh.parts[n].geometry, 'dispose'));
+    disposeAll(fresh);
+    for (const s of clones) expect(s).toHaveBeenCalledTimes(1);
+    for (const s of originals) expect(s).not.toHaveBeenCalled();
+    for (const s of [...originals, ...clones]) s.mockRestore();
+  });
+
+  it('keeps the encoder turning about its pivot at belt phases 0 and 0.37', () => {
+    const fresh = buildSceneResources(makeRenderTarget, loaded);
+    const camera = new PerspectiveCamera();
+    const centreAt = (phase: number): Vector3 => {
+      const frame = frameFor(fresh, makeModel()).frame;
+      frame.sample.beltPhase = phase;
+      applyFrame(fresh, frame, camera, null);
+      return new Box3().setFromObject(fresh.parts.encoder, true).getCenter(new Vector3());
+    };
+    const pivot = new Vector3(-3.7, 0.83, 0.58);
+    expect(centreAt(0).distanceTo(pivot)).toBeLessThanOrEqual(0.02);
+    expect(centreAt(0.37).distanceTo(pivot)).toBeLessThanOrEqual(0.02);
+  });
+
+  it('changes no material version over 200 random frames', () => {
+    const fresh = buildSceneResources(makeRenderTarget, loaded);
+    const meshes = allMeshes(fresh);
+    const before = meshes.map((m) => (m.material as Material).version);
+    const camera = new PerspectiveCamera();
+    let state = createAnimator();
+    let now = 0;
+    for (const m of fc.sample(arbModel(), 200)) {
+      now += 16;
+      const params = toVisualParams(m);
+      state = onModel(state, params, Number.isFinite(m.cursor) ? m.cursor : 0, now);
+      const r = stepAnimator(state, params, now);
+      state = r.state;
+      applyFrame(fresh, r.frame, camera, null);
+    }
+    expect(meshes.map((m) => (m.material as Material).version)).toEqual(before);
   });
 });

@@ -1,6 +1,9 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { GEOMETRY_GROUPS } from './assets/groups';
 import { CAMERA_FAR, CAMERA_NEAR, CAMERA_PRESETS } from './look';
+import { loadLine3FromDisk } from './test-support/line3-disk';
+import { groupBounds, minDistanceTo } from './test-support/line3-stats';
 import { PART_ORDER, WITNESS_PARTS } from './witness-parts';
 import type { Witness } from './model';
 
@@ -8,6 +11,8 @@ import type { Witness } from './model';
  * Example checks for the investigation camera (3.3, 3.5, R13). P13 in
  * `framing.pbt.test.ts` covers centring and containment (3.1, 3.2).
  */
+
+const parts = await loadLine3FromDisk();
 
 function cameraFor(aspect: number): PerspectiveCamera {
   const { position, target, fov } = CAMERA_PRESETS.investigation;
@@ -107,69 +112,30 @@ describe('hit box size in CSS pixels (3.3)', () => {
 });
 
 describe('camera position inside the room (3.5)', () => {
-  // Copied from src/scene/geometry/builders.ts: floor 16 x 12 centred at z -1
-  // (so x -8..8, z -7..5); the walls stand on those edges; the ceiling beams
-  // are boxes at y 4.8 with height 0.2, and the two light fixtures hang at
-  // y 4.3 (height 0.12) and 4.2 (tube, height 0.05).
+  // The camera must keep at least this distance from every triangle of the shed (the GLB).
   const MARGIN = 0.05;
-  const ROOM = { xMin: -8, xMax: 8, zMin: -7, zMax: 5, ceilingBeamBottom: 4.7 };
-  /** [size, centre] of every box that hangs in the room, from builders.ts. */
-  const HANGING: readonly (readonly [
-    readonly [number, number, number],
-    readonly [number, number, number],
-  ])[] = [
-    [
-      [16, 0.2, 0.25],
-      [0, 4.8, -2],
-    ],
-    [
-      [16, 0.2, 0.25],
-      [0, 4.8, 2],
-    ],
-    [
-      [0.25, 0.2, 12],
-      [-4, 4.8, -1],
-    ],
-    [
-      [0.25, 0.2, 12],
-      [4, 4.8, -1],
-    ],
-    [
-      [1.4, 0.12, 0.3],
-      [-2, 4.3, 0],
-    ],
-    [
-      [1.4, 0.12, 0.3],
-      [1.5, 4.3, 0],
-    ],
-    [
-      [1.2, 0.05, 0.12],
-      [-2, 4.2, 0],
-    ],
-    [
-      [1.2, 0.05, 0.12],
-      [1.5, 4.2, 0],
-    ],
-  ];
   const [x, y, z] = CAMERA_PRESETS.investigation.position;
+  const camera = new Vector3(x, y, z);
 
-  it('is at least 0.05 m inside the walls and below the ceiling beams', () => {
-    expect(x).toBeLessThanOrEqual(ROOM.xMax - MARGIN);
-    expect(x).toBeGreaterThanOrEqual(ROOM.xMin + MARGIN);
-    expect(z).toBeLessThanOrEqual(ROOM.zMax - MARGIN);
-    expect(z).toBeGreaterThanOrEqual(ROOM.zMin + MARGIN);
-    expect(y).toBeLessThanOrEqual(ROOM.ceilingBeamBottom - MARGIN);
-    expect(y).toBeGreaterThan(0);
+  it('is at least 0.05 m from every triangle of the shed, walls, beams and fixtures included', () => {
+    for (const name of GEOMETRY_GROUPS) {
+      expect(minDistanceTo(parts[name], camera), name).toBeGreaterThanOrEqual(
+        MARGIN,
+      );
+    }
   });
 
-  it('is outside every hanging box by at least 0.05 m', () => {
-    for (const [size, c] of HANGING) {
-      const inside =
-        Math.abs(x - c[0]) < size[0] / 2 + MARGIN &&
-        Math.abs(y - c[1]) < size[1] / 2 + MARGIN &&
-        Math.abs(z - c[2]) < size[2] / 2 + MARGIN;
-      expect(inside, `inside box at ${c.join(',')}`).toBe(false);
-    }
+  it('is at least 0.05 m inside the walls of the shed', () => {
+    const walls = groupBounds(parts, ['walls']);
+    expect(x).toBeGreaterThanOrEqual(walls.min.x + MARGIN);
+    expect(x).toBeLessThanOrEqual(walls.max.x - MARGIN);
+    expect(z).toBeGreaterThanOrEqual(walls.min.z + MARGIN);
+    expect(z).toBeLessThanOrEqual(walls.max.z - MARGIN);
+  });
+
+  it('is above the floor and below the ceiling beams', () => {
+    expect(y).toBeGreaterThan(0);
+    expect(y).toBeLessThanOrEqual(4.7 - MARGIN);
   });
 
   it('keeps the camera clear of the ceiling and not inside any witness hit box', () => {

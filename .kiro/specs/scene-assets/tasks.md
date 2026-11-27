@@ -119,24 +119,24 @@ A task is done when its own acceptance commands pass and, for `src` changes, `np
     - _Requirements: 4.3, 4.4, 4.7, 9.2_
   - [x] 3.7 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test`; all pass. Append a `docs/kiro-log.md` row.
 
-- [ ] 4. Switch the app to the GLB and remove the primitives
-  - [ ] 4.1 Load and use the GLB (`builders.ts` stays as the fallback path)
+- [x] 4. Switch the app to the GLB and remove the primitives
+  - [x] 4.1 Load and use the GLB (`builders.ts` stays as the fallback path)
     - Add `'asset-error'` to `FailReason`. Create `src/scene/assets/use-line3.ts` and `src/scene/assets/use-line3.test.ts` (`// @vitest-environment jsdom`, `React.createElement`, RTL `renderHook`, `cleanup()` in `afterEach`; `loadLine3` mocked): initial `peekLine3` value returned at once; a resolved load sets the parts; a rejection calls `onFail('asset-error')` exactly once; nothing is called after unmount.
     - `CanvasContent.tsx`: move the current component into `LoadedScene` (gains a `parts` prop); the exported `CanvasContent` calls `useLine3(props.onFail)` and renders `LoadedScene` or `null` (design S7).
     - `resources.ts`: `buildSceneResources(makeTarget, parts?)`. With `parts`: clone each geometry, register the clones, set `mesh.position` from `part.origin`, use `makePsxMaterial({ color: 0xffffff, vertexColors: true, emissive })` for `VERTEX_COLOR_GROUPS`, keep the belt and cones materials, drop the two `BEACON_LAMP_AT` position lines for that path. Without `parts`, the old `buildGeometries()` path runs unchanged (so existing tests pass).
     - Add resource tests (new `describe` in `resources.test.ts`, built from `loadLine3FromDisk()` with top-level `await`): mesh names equal the groups; each mesh position equals its origin; colour groups use `vertexColors`; the loader's geometry is not the mesh's geometry (cloned); `disposeAll` disposes the clones and not the originals; `applyFrame` over 200 random frames changes no `material.version`.
     - Acceptance: `npx vitest run src/scene` passes; `npm run typecheck`; `npm run lint`; `npm run build`. Optional smoke when a browser can be driven: `npx vite preview`, open the printed URL, dismiss the cold open, confirm the scene draws, `/models/line3.glb` returns 200 and the belt, beacon and lights behave as before. Otherwise the check waits for 7.2.
     - _Requirements: 6.1, 6.2, 6.5 to 6.8, 7.2, 7.3_
-  - [ ] 4.2 Migrate the tests that read geometry
+  - [x] 4.2 Migrate the tests that read geometry
     - Allowed edits only: `resources.test.ts`, `picking.test.ts`, `lights-out.test.ts` and `framing.test.ts` build from `loadLine3FromDisk()` (top-level `await`) and pass `parts`; in `resources.test.ts` the triangle target becomes 8,000 and the colour test reads `albedoStats` (selectable mean ≥ 0.35, background mean ≤ 0.08) instead of `COLORS` and `PART_COLOR`; in `lights-out.test.ts` the part and neighbour albedo come from `albedoStats` (belt: stripe mean from `COLORS.beltLight` and `COLORS.beltDark`; neighbours use `max`); in `framing.test.ts` the copied `ROOM` and `HANGING` constants are replaced by the GLB camera-clearance check (0.05 m margin, as before) and every other case stays; add a case in `resources.test.ts` that after `applyFrame` at belt phase 0 and at 0.37 the world-space bounds centre of the encoder is within 0.02 m of (−3.7, 0.83, 0.58).
     - Do not delete or weaken any other assertion. In the report list every edited assertion.
     - Acceptance: `npx vitest run src/scene` passes (the raster picking tests take about a minute); every `buildSceneResources(` call in `src` passes `parts`.
     - _Requirements: 7.3, 7.4, 9.2_
-  - [ ] 4.3 Delete `builders.ts` and the superseded colours
+  - [x] 4.3 Delete `builders.ts` and the superseded colours
     - Make `parts` required in `buildSceneResources`; remove the old path and the `buildGeometries()` call. Delete `src/scene/geometry/builders.ts`. Remove the group entries of `COLORS` and `PART_COLOR` from `look.ts` (keep `beltLight`, `beltDark`, `SELECTABLE_MIN_ALBEDO`, `BACKGROUND_MAX_ALBEDO`); drop the unused colour lookups in `resources.ts`. Update comments that name `builders.ts` as a source.
     - Acceptance: `Get-ChildItem src -Recurse -Include *.ts,*.tsx | Select-String -Pattern 'geometry/builders','buildGeometries','PART_COLOR'` prints nothing; `Test-Path src/scene/geometry/builders.ts` is False; `npm run typecheck`; `npm run lint`; `npx vitest run src/scene`; `npm run build`.
     - _Requirements: 8.1 to 8.3_
-  - [ ] 4.4 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario`, `npm run build` (including `check-bundle`) all pass. From the `vite build` output record the entry chunk gzip size (baseline 121.15 kB) and the scene chunk gzip size (baseline 252.92 kB). Append a `docs/kiro-log.md` row with both numbers.
+  - [x] 4.4 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario`, `npm run build` (including `check-bundle`) all pass. From the `vite build` output record the entry chunk gzip size (baseline 121.15 kB) and the scene chunk gzip size (baseline 252.92 kB). Append a `docs/kiro-log.md` row with both numbers.
     - _Requirements: 10.1 to 10.3_
 
 - [ ] 5. Art, group by group (edit Python, regenerate, test, look)

@@ -10,6 +10,8 @@ import {
 } from './animator';
 import { frameloopFor } from './health/frameloop';
 import type { FailReason } from './health/fail-reason';
+import type { Line3Parts } from './assets/line3';
+import { useLine3 } from './assets/use-line3';
 import {
   initFps,
   pauseFps,
@@ -44,8 +46,18 @@ export interface CanvasContentProps {
   onHover: (witness: Witness | null) => void;
 }
 
-/** Inside `<Canvas>`: resources, the priority-1 frame callback, resize and frame-loop control. */
-export function CanvasContent({
+/** Inside `<Canvas>`: waits for the shed's GLB, then mounts the scene; nothing is drawn before that. */
+export function CanvasContent(props: CanvasContentProps): JSX.Element | null {
+  const parts = useLine3(props.onFail);
+  return parts === null ? null : <LoadedScene {...props} parts={parts} />;
+}
+
+interface LoadedSceneProps extends CanvasContentProps {
+  parts: Line3Parts;
+}
+
+/** Resources, the priority-1 frame callback, resize and frame-loop control, once the parts are loaded. */
+function LoadedScene({
   latest,
   visible,
   onFail,
@@ -54,8 +66,9 @@ export function CanvasContent({
   proxiesActive,
   onSelectWitness,
   onHover,
-}: CanvasContentProps): JSX.Element {
-  const [res] = useState(() => buildSceneResources(makeRenderTarget));
+  parts,
+}: LoadedSceneProps): JSX.Element {
+  const [res] = useState(() => buildSceneResources(makeRenderTarget, parts));
   const scene = useThree((s) => s.scene);
   const size = useThree((s) => s.size);
   const invalidate = useThree((s) => s.invalidate);

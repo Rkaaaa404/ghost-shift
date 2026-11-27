@@ -68,7 +68,6 @@ const PURE_MODULES = [
   'health/frameloop.ts',
   'health/fps-monitor.ts',
   'health/session.ts',
-  'geometry/builders.ts',
   'assets/groups.ts',
   'assets/line3.ts',
   'materials/psx-material.ts',

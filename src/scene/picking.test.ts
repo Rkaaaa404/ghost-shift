@@ -6,7 +6,10 @@ import type { Witness } from './model';
 import { ndcFromOffset, outlineTarget, proxyBoxes, selectTarget } from './picking';
 import { buildSceneResources } from './resources';
 import { makeRenderTarget } from './materials/upscale';
+import { loadLine3FromDisk } from './test-support/line3-disk';
 import { PART_ORDER } from './witness-parts';
+
+const parts = await loadLine3FromDisk();
 
 const W = 427;
 const H = 240;
@@ -160,7 +163,7 @@ const OWN_GROUPS: Record<Witness, readonly string[]> = {
 
 describe('picking against the drawn scene', () => {
   const cam = makeCamera();
-  const res = buildSceneResources(makeRenderTarget);
+  const res = buildSceneResources(makeRenderTarget, parts);
   res.parts.clipboardInk.visible = true;
   res.parts.noteInk.visible = true;
   res.root.updateMatrixWorld(true);
@@ -228,7 +231,7 @@ describe('picking at the notebook-open internal size (278 x 240)', () => {
   cam.updateMatrixWorld(true);
   cam.updateProjectionMatrix();
 
-  const res = buildSceneResources(makeRenderTarget);
+  const res = buildSceneResources(makeRenderTarget, parts);
   res.parts.clipboardInk.visible = true;
   res.parts.noteInk.visible = true;
   res.root.updateMatrixWorld(true);

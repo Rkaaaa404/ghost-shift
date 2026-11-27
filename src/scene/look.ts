@@ -66,34 +66,9 @@ export const MOTOR_LIGHT_DISTANCE = 2.5;
 export const MOTOR_LIGHT_AT: Vec3 = [1.6, 1.3, -0.9];
 export const BEACON_CONE_OPACITY = 0.35;
 
-/** Hex albedo per object group (sRGB). Selectable parts are bright, the room is dark. */
+/** Belt stripe colours (sRGB). The other groups take their colours from the GLB vertices. */
 export const COLORS = {
-  floor: 0x1c1e1f,
-  walls: 0x25282a,
-  ceiling: 0x1a1c1e,
-  tubes: 0x303436,
-  conveyor: 0x6a7a86,
   beltDark: 0x4a5058,
   beltLight: 0xd2d6d0,
-  encoder: 0xc8d0d4,
-  motor: 0x6fa8c8,
-  bearing: 0xd0c88a,
-  drive: 0x9cb4c8,
-  booth: 0x3a3f43,
-  plc: 0xa8c8a0,
-  desk: 0x4a3f36,
-  clipboard: 0xd8c898,
-  ink: 0x101214,
-  wallNote: 0xe0d8a8,
-  beaconBase: 0x30363a,
 } as const;
 
-/** Albedo of each witness part (belt: the mean of its two stripe colours is checked instead). */
-export const PART_COLOR = {
-  drive: COLORS.drive,
-  stator: COLORS.motor,
-  logbook: COLORS.plc,
-  bearing: COLORS.bearing,
-  'day-shift': COLORS.wallNote,
-  'night-watch': COLORS.clipboard,
-} as const;

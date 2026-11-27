@@ -16,30 +16,32 @@ import {
   SpotLight,
 } from 'three';
 import type {
+  BufferGeometry,
   DataTexture,
   Material,
   MeshLambertMaterial,
   WebGLRenderTarget,
 } from 'three';
 import type { AnimatorFrame } from './animator';
+import type { Line3Parts } from './assets/line3';
 import {
-  buildGeometries,
-  BEACON_LAMP_AT,
+  GEOMETRY_GROUPS,
+  VERTEX_COLOR_GROUPS,
   type GeometryGroup,
-} from './geometry/builders';
-import { buildBeltTexture } from './geometry/overlays';
+} from './assets/groups';
+import { buildBeltTexture, buildOverlayGeometries } from './geometry/overlays';
 import {
   AMBIENT_BASE,
   AMBIENT_SWING,
   BEACON_AMBER,
   BEACON_CONE_OPACITY,
+  BEACON_LAMP_AT,
   BEACON_SPOT_ANGLE,
   BEACON_SPOT_INTENSITY,
   BEACON_SPOT_PENUMBRA,
   CAMERA_FAR,
   CAMERA_NEAR,
   CLEAR_COLOR,
-  COLORS,
   FOG,
   LIGHT_GAIN,
   MOTOR_AMBER,
@@ -108,51 +110,55 @@ function selectableEmissive(): Color {
 
 export function buildSceneResources(
   makeTarget: (w: number, h: number) => WebGLRenderTarget,
+  loaded: Line3Parts,
 ): SceneResources {
   const registry: Disposable[] = [];
   const track = <T extends Disposable>(item: T): T => {
     registry.push(item);
     return item;
   };
-  const geo = buildGeometries();
-  for (const g of Object.values(geo.groups)) track(g);
+  // Clones of the loaded parts, so the loader's copies are never uploaded or disposed (S6).
+  const groups = {} as Record<GeometryGroup, BufferGeometry>;
+  for (const name of GEOMETRY_GROUPS) groups[name] = track(loaded[name].geometry.clone());
+  const geo = { groups, ...buildOverlayGeometries() };
   for (const g of Object.values(geo.proxies)) track(g);
   track(geo.outlineBox);
   track(geo.marker);
   const beltTexture = track(buildBeltTexture());
 
+  // Colour groups take their colour from the vertices of the GLB; the belt takes its stripe texture.
   const material = (
     group: GeometryGroup,
-    color: number,
-    extra: { map?: DataTexture; emissive?: Color } = {},
+    extra: { map?: DataTexture } = {},
   ): MeshLambertMaterial =>
     track(
       makePsxMaterial({
-        color,
+        color: 0xffffff,
+        vertexColors: VERTEX_COLOR_GROUPS.includes(group),
         ...(extra.map ? { map: extra.map } : {}),
-        emissive: extra.emissive ?? (SELECTABLE_GROUPS.includes(group) ? selectableEmissive() : new Color(0, 0, 0)),
+        emissive: SELECTABLE_GROUPS.includes(group) ? selectableEmissive() : new Color(0, 0, 0),
       }),
     );
 
   const materials: Record<GeometryGroup, Material> = {
-    floor: material('floor', COLORS.floor),
-    walls: material('walls', COLORS.walls),
-    ceiling: material('ceiling', COLORS.ceiling),
-    tubes: material('tubes', COLORS.tubes),
-    conveyor: material('conveyor', COLORS.conveyor),
-    belt: material('belt', 0xffffff, { map: beltTexture }),
-    encoder: material('encoder', COLORS.encoder),
-    motor: material('motor', COLORS.motor),
-    bearing: material('bearing', COLORS.bearing),
-    drive: material('drive', COLORS.drive),
-    booth: material('booth', COLORS.booth),
-    plc: material('plc', COLORS.plc),
-    desk: material('desk', COLORS.desk),
-    clipboard: material('clipboard', COLORS.clipboard),
-    clipboardInk: material('clipboardInk', COLORS.ink),
-    wallNote: material('wallNote', COLORS.wallNote),
-    noteInk: material('noteInk', COLORS.ink),
-    beaconLamp: material('beaconLamp', COLORS.beaconBase),
+    floor: material('floor'),
+    walls: material('walls'),
+    ceiling: material('ceiling'),
+    tubes: material('tubes'),
+    conveyor: material('conveyor'),
+    belt: material('belt', { map: beltTexture }),
+    encoder: material('encoder'),
+    motor: material('motor'),
+    bearing: material('bearing'),
+    drive: material('drive'),
+    booth: material('booth'),
+    plc: material('plc'),
+    desk: material('desk'),
+    clipboard: material('clipboard'),
+    clipboardInk: material('clipboardInk'),
+    wallNote: material('wallNote'),
+    noteInk: material('noteInk'),
+    beaconLamp: material('beaconLamp'),
     beaconCones: track(
       new MeshBasicMaterial({
         color: BEACON_AMBER,
@@ -174,11 +180,10 @@ export function buildSceneResources(
     parts[name] = mesh;
     root.add(mesh);
   }
-  parts.beaconLamp.position.set(...BEACON_LAMP_AT);
-  parts.beaconCones.position.set(...BEACON_LAMP_AT);
   parts.beaconCones.visible = false;
   parts.clipboardInk.visible = false;
   parts.noteInk.visible = false;
+  for (const name of GEOMETRY_GROUPS) parts[name].position.set(...loaded[name].origin);
 
   const outline = new LineSegments(
     track(new EdgesGeometry(geo.outlineBox)),
