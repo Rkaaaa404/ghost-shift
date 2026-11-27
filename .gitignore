@@ -18,3 +18,4 @@ Thumbs.db
 *.log
 
 # NOTE: never ignore /.kiro or any of its subfolders (contest requirement)
+.kiro/agents/*.bak
