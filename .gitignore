@@ -12,6 +12,9 @@ coverage/
 .env.*
 !.env.example
 
+# Generated art previews (art/build.ps1 -Preview)
+art/previews/
+
 # Editor / OS
 .DS_Store
 Thumbs.db
@@ -19,3 +22,4 @@ Thumbs.db
 
 # NOTE: never ignore /.kiro or any of its subfolders (contest requirement)
 .kiro/agents/*.bak
+__pycache__/

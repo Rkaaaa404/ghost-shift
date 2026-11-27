@@ -1,0 +1,505 @@
+{
+  "blender": "5.3.0",
+  "generator": "art/blender/build_line3.py",
+  "glb": {
+    "bytes": 83272,
+    "file": "public/models/line3.glb"
+  },
+  "groups": {
+    "beaconCones": {
+      "albedo": null,
+      "bounds": {
+        "max": [
+          8.2,
+          3.4,
+          -3.9
+        ],
+        "min": [
+          2.2,
+          2.2,
+          -5.1
+        ]
+      },
+      "budget": 24,
+      "origin": [
+        5.2,
+        2.8,
+        -4.5
+      ],
+      "triangles": 24,
+      "vertices": 72
+    },
+    "beaconLamp": {
+      "albedo": {
+        "max": 0.03572,
+        "mean": 0.03572
+      },
+      "bounds": {
+        "max": [
+          5.34,
+          2.92,
+          -4.36
+        ],
+        "min": [
+          5.06,
+          2.68,
+          -4.64
+        ]
+      },
+      "budget": 120,
+      "origin": [
+        5.2,
+        2.8,
+        -4.5
+      ],
+      "triangles": 28,
+      "vertices": 48
+    },
+    "bearing": {
+      "albedo": {
+        "max": 0.56553,
+        "mean": 0.56553
+      },
+      "bounds": {
+        "max": [
+          2.25,
+          1.09021,
+          -0.45
+        ],
+        "min": [
+          1.75,
+          0.6,
+          -0.85
+        ]
+      },
+      "budget": 250,
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 48,
+      "vertices": 84
+    },
+    "belt": {
+      "albedo": null,
+      "bounds": {
+        "max": [
+          2.0,
+          0.9,
+          0.5
+        ],
+        "min": [
+          -4.0,
+          0.8,
+          -0.3
+        ]
+      },
+      "budget": 120,
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 12,
+      "vertices": 24
+    },
+    "booth": {
+      "albedo": {
+        "max": 0.0486,
+        "mean": 0.0486
+      },
+      "bounds": {
+        "max": [
+          7.1,
+          2.775,
+          -2.9
+        ],
+        "min": [
+          3.4,
+          0.0,
+          -6.1
+        ]
+      },
+      "budget": 1000,
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 108,
+      "vertices": 216
+    },
+    "ceiling": {
+      "albedo": {
+        "max": 0.01144,
+        "mean": 0.01144
+      },
+      "bounds": {
+        "max": [
+          8.0,
+          4.9,
+          5.0
+        ],
+        "min": [
+          -8.0,
+          4.24,
+          -7.0
+        ]
+      },
+      "budget": 900,
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 72,
+      "vertices": 144
+    },
+    "clipboard": {
+      "albedo": {
+        "max": 0.58174,
+        "mean": 0.58174
+      },
+      "bounds": {
+        "max": [
+          5.625,
+          1.285,
+          -3.875
+        ],
+        "min": [
+          5.175,
+          0.8,
+          -3.925
+        ]
+      },
+      "budget": 100,
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 24,
+      "vertices": 48
+    },
+    "clipboardInk": {
+      "albedo": {
+        "max": 0.00593,
+        "mean": 0.00593
+      },
+      "bounds": {
+        "max": [
+          5.56,
+          1.17,
+          -3.875
+        ],
+        "min": [
+          5.24,
+          0.89,
+          -3.885
+        ]
+      },
+      "budget": 40,
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 36,
+      "vertices": 72
+    },
+    "conveyor": {
+      "albedo": {
+        "max": 0.18704,
+        "mean": 0.18704
+      },
+      "bounds": {
+        "max": [
+          2.1,
+          1.04,
+          0.655
+        ],
+        "min": [
+          -4.1,
+          0.0,
+          -0.92
+        ]
+      },
+      "budget": 1100,
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 232,
+      "vertices": 444
+    },
+    "desk": {
+      "albedo": {
+        "max": 0.05277,
+        "mean": 0.05277
+      },
+      "bounds": {
+        "max": [
+          6.2,
+          0.8,
+          -3.55
+        ],
+        "min": [
+          4.6,
+          0.15,
+          -4.35
+        ]
+      },
+      "budget": 350,
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 60,
+      "vertices": 120
+    },
+    "drive": {
+      "albedo": {
+        "max": 0.43881,
+        "mean": 0.43881
+      },
+      "bounds": {
+        "max": [
+          3.4,
+          1.4,
+          -1.17
+        ],
+        "min": [
+          2.8,
+          0.0,
+          -1.6
+        ]
+      },
+      "budget": 500,
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 48,
+      "vertices": 96
+    },
+    "encoder": {
+      "albedo": {
+        "max": 0.62145,
+        "mean": 0.62145
+      },
+      "bounds": {
+        "max": [
+          -3.58,
+          0.95,
+          0.61
+        ],
+        "min": [
+          -3.82,
+          0.71,
+          0.55
+        ]
+      },
+      "budget": 120,
+      "origin": [
+        -3.7,
+        0.83,
+        0.58
+      ],
+      "triangles": 56,
+      "vertices": 96
+    },
+    "floor": {
+      "albedo": {
+        "max": 0.01274,
+        "mean": 0.01274
+      },
+      "bounds": {
+        "max": [
+          8.0,
+          0.0,
+          5.0
+        ],
+        "min": [
+          -8.0,
+          -0.2,
+          -7.0
+        ]
+      },
+      "budget": 300,
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 12,
+      "vertices": 24
+    },
+    "motor": {
+      "albedo": {
+        "max": 0.41681,
+        "mean": 0.41681
+      },
+      "bounds": {
+        "max": [
+          2.35,
+          1.36,
+          -0.95
+        ],
+        "min": [
+          1.65,
+          0.49,
+          -1.95
+        ]
+      },
+      "budget": 650,
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 112,
+      "vertices": 192
+    },
+    "noteInk": {
+      "albedo": {
+        "max": 0.00593,
+        "mean": 0.00593
+      },
+      "bounds": {
+        "max": [
+          3.94,
+          1.74,
+          -2.96
+        ],
+        "min": [
+          3.66,
+          1.46,
+          -2.97
+        ]
+      },
+      "budget": 40,
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 36,
+      "vertices": 72
+    },
+    "plc": {
+      "albedo": {
+        "max": 0.52171,
+        "mean": 0.52171
+      },
+      "bounds": {
+        "max": [
+          4.6,
+          1.85,
+          -5.255
+        ],
+        "min": [
+          3.8,
+          0.15,
+          -5.9
+        ]
+      },
+      "budget": 450,
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 60,
+      "vertices": 120
+    },
+    "tubes": {
+      "albedo": {
+        "max": 0.03351,
+        "mean": 0.03351
+      },
+      "bounds": {
+        "max": [
+          2.1,
+          4.225,
+          0.06
+        ],
+        "min": [
+          -2.6,
+          4.175,
+          -0.06
+        ]
+      },
+      "budget": 120,
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 24,
+      "vertices": 48
+    },
+    "wallNote": {
+      "albedo": {
+        "max": 0.67786,
+        "mean": 0.67786
+      },
+      "bounds": {
+        "max": [
+          4.0,
+          1.85,
+          -2.97
+        ],
+        "min": [
+          3.6,
+          1.35,
+          -3.0
+        ]
+      },
+      "budget": 40,
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 12,
+      "vertices": 24
+    },
+    "walls": {
+      "albedo": {
+        "max": 0.02078,
+        "mean": 0.02078
+      },
+      "bounds": {
+        "max": [
+          8.2,
+          6.0,
+          5.0
+        ],
+        "min": [
+          -8.2,
+          0.0,
+          -7.2
+        ]
+      },
+      "budget": 900,
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 36,
+      "vertices": 72
+    }
+  },
+  "schema": 1,
+  "totals": {
+    "groups": 19,
+    "triangles": 1040,
+    "vertices": 2016
+  },
+  "units": "metres, three.js world axes (Y up)"
+}

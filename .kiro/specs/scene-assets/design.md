@@ -159,7 +159,7 @@ World bounds (min, max) in game axes. The legacy shapes (`builders.ts`) define t
 | `plc` | 0,0,0 | 3.7…4.7 | 0.1…1.95 | −5.95…−5.2 | 450 | Cabinet 0.8 × 1.7 × 0.6 at (4.2, 1.0, −5.6): door, rack units, neutral lamps (no status colours). |
 | `desk` | 0,0,0 | 4.5…6.3 | 0.1…0.85 | −4.4…−3.5 | 350 | Top at y 0.75 to 0.8 (x 4.6 to 6.2, z −4.35 to −3.55), legs, drawer front, a stool pushed under. |
 | `clipboard` | 0,0,0 | 5.1…5.7 | 0.78…1.35 | −4.15…−3.75 | 100 | Board 0.45 × 0.45 standing at (5.4, 1.025, −3.9) facing +z, clip on top, a small foot or stand behind it. |
-| `clipboardInk` | 0,0,0 | 5.2…5.6 | 0.9…1.2 | −3.9…−3.8 | 40 | Three plain bars on the board front (lengths 0.32, 0.32, 0.22). |
+| `clipboardInk` | 0,0,0 | 5.2…5.6 | 0.885…1.2 | −3.9…−3.8 | 40 | Three plain bars on the board front (lengths 0.32, 0.32, 0.22). |
 | `wallNote` | 0,0,0 | 3.55…4.05 | 1.3…1.9 | −3.02…−2.93 | 40 | Paper 0.4 × 0.5 on the front-left pillar at (3.8, 1.6, −2.985). |
 | `noteInk` | 0,0,0 | 3.6…4.0 | 1.4…1.8 | −2.99…−2.93 | 40 | Three plain bars proud of the paper face (z −2.965). |
 | `beaconLamp` | lamp (5.2, 2.8, −4.5) | 5.03…5.37 | 2.65…2.95 | −4.67…−4.33 | 120 | Dome or short cylinder (radius 0.14, height 0.24) with a dark ring. |

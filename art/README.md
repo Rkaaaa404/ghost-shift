@@ -1,6 +1,37 @@
 # Art
 
-Developer tooling for the Line 3 shed. Blender writes `public/models/line3.glb`; the game never runs Blender.
+Developer tooling for the Line 3 shed. Blender writes `public/models/line3.glb` and `art/blender/line3.manifest.json`. The game never runs Blender, and tests, CI and `npm run build` never start it. Only the artist needs Blender 5.3.
+
+## How to run
+
+From the repository root:
+
+```powershell
+powershell -NoProfile -File art/build.ps1                 # rebuild the GLB and manifest
+powershell -NoProfile -File art/build.ps1 -SelfTest       # geometry checks only
+powershell -NoProfile -File art/build.ps1 -BlenderExe "D:\Tools\blender.exe"
+```
+
+The wrapper looks for Blender at `C:\Program Files\Blender Foundation\Blender 5.3\blender.exe`, or at `$env:BLENDER_EXE` when set. It runs the Asset_Script (`blender/build_line3.py`) headless and stops with a non-zero exit code when Blender fails or a self-check fails.
+
+The Asset_Script writes only the two files it is given (`--out`, `--manifest`). It prints one `[line3] group=<name> tris=<n> budget=<n>` line per group and one `[line3] total tris=<n> glb_bytes=<n>` line.
+
+## Rules
+
+- **Never edit the GLB by hand.** Change `blender/build_line3.py` (or `geom.py`), run `build.ps1`, and commit the regenerated `public/models/line3.glb` and manifest together.
+- **Determinism.** The build uses no random numbers, clock, host or absolute path. Two runs give byte-identical files (equal SHA-256). Check it by hashing the two files before and after a rebuild.
+- **Content rules.** No people or body-shaped objects, no debris on or against the belt or guide rail, no text, numbers, arrows, hazard stripes, gauges or status-coloured lamps. The automated tests in `src/scene/assets/` enforce the zones and budgets.
+- **Previews.** `build.ps1 -Preview` writes PNGs to `art/previews/` (git-ignored). Previews show the shapes, not the game's fog, dim light or dither.
+
+## Vendoring a CC0 kit (optional)
+
+A third-party kit is optional. When one is used:
+
+- It must be CC0. Put its files under `art/vendor/<kit>/` with its licence file.
+- The user supplies the files. Nothing is downloaded during a build or an agent run.
+- The Asset_Script imports the kit from that path only.
+- Its meshes are recoloured into the palette, reduced to the group budgets, flat shaded, and must pass the same checks as the rest of the art.
+- `art/CREDITS.md` lists each file with its source, author, URL and licence. The README Credits section links to it.
 
 ## Confirmed exporter settings
 
