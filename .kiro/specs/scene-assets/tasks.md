@@ -26,18 +26,18 @@ A task is done when its own acceptance commands pass and, for `src` changes, `np
 
 ## Tasks
 
-- [ ] 0. Steering and ownership
-  - [ ] 0.1 Update `.kiro/steering/structure.md`
+- [x] 0. Steering and ownership
+  - [x] 0.1 Update `.kiro/steering/structure.md`
     - Layout: add `art/` (blender scripts, `build.ps1`, manifest, previews git-ignored, vendor), `public/models/line3.glb` and `src/scene/assets/`. Dependency rules: one sentence that `src/scene/assets` loads the GLB by URL and never imports it.
     - Ownership table: add the `scene-assets` row exactly as in `design.md` (Ownership).
     - Acceptance: `Select-String -Path .kiro/steering/structure.md -Pattern 'scene-assets','art/blender','public/models'` finds all three; no other line of the file changed.
     - _Requirements: 14.1_
-  - [ ] 0.2 Update `.kiro/steering/tech.md`
+  - [x] 0.2 Update `.kiro/steering/tech.md`
     - In the 3D scene bullet add: geometry is authored by `art/blender/build_line3.py` (headless Blender), committed as `public/models/line3.glb`, loaded with `GLTFLoader` from `three/addons` inside the lazy chunk; Blender is needed only to regenerate it; the tests never run Blender. Keep "Geometry is built in code from primitives or taken from CC0 packs" true by naming the script as the code.
     - Acceptance: `Select-String -Path .kiro/steering/tech.md -Pattern 'line3.glb'` finds the line.
     - _Requirements: 14.2_
 
-- [ ] 1. Facts, spikes and lint
+- [x] 1. Facts, spikes and lint
   - [x] 1.1 Probe Blender 5.3 and the glTF exporter (`design.md` facts F1 to F6)
     - Create `art/blender/probe_export.py`. It prints `[probe] blender <version>`, the exporter option names from `bpy.ops.export_scene.gltf.get_rna_type().properties` that match the options in `design.md` (Exporter settings), and the ones missing. It builds one object `probe` (a 1 m cube, local coordinates ±0.5, six faces with six different linear face colours, a UV map) at three-world position (1, 2, 3), converted with `(x, -z, y)`, from pure `from_pydata` data, flat shaded, with a `FLOAT_COLOR` corner attribute. It exports to the `--out` path with the settings of `design.md`, then reads the GLB back with `struct` and `json` and prints: node names and translation; `POSITION` min and max; `COLOR_0` present, its `componentType`, `normalized` and values; whether every triangle's three normals are equal (flat); `TEXCOORD_0` present; counts of `images`, `materials`, `textures`. Finally it imports the file with `bpy.ops.import_scene.gltf` into an empty scene and prints the mesh's colour attribute names.
     - Run: `& $blender -b --factory-startup --python-exit-code 1 -P art/blender/probe_export.py -- --out "$env:TEMP\probe-cube.glb"`.
@@ -56,7 +56,7 @@ A task is done when its own acceptance commands pass and, for `src` changes, `np
     - In `eslint.config.js` append, after the existing scene blocks, a block for `src/scene/test-support/**/*.ts` identical to the existing scene test block (`paths: scenePaths`, `patterns: scenePatterns`). In `scripts/lint-rules.test.ts` add cases: `import { readFileSync } from 'node:fs'` in `src/scene/test-support/x.ts` gives 0 errors; the same line in `src/scene/x.ts` still gives an error; `import '../engine'` in `src/scene/test-support/x.ts` still gives an error.
     - Acceptance: `npx vitest run scripts/lint-rules.test.ts` passes; `npm run lint` passes.
     - _Requirements: 14.3_
-  - [ ] 1.4 Checkpoint: `npm run typecheck`, `npm run lint`, `npx vitest run src/scene scripts`; all pass. Append a `docs/kiro-log.md` row for group 0 and 1 (facts confirmed, any changed exporter setting).
+  - [x] 1.4 Checkpoint: `npm run typecheck`, `npm run lint`, `npx vitest run src/scene scripts`; all pass. Append a `docs/kiro-log.md` row for group 0 and 1 (facts confirmed, any changed exporter setting).
 
 - [ ] 2. Generator and baseline port
   - [ ] 2.1 Geometry core `art/blender/geom.py` and `--selftest`
