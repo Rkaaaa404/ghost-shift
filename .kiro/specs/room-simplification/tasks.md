@@ -16,7 +16,7 @@ Manual results (browser, GPU) are never invented. A task that needs a browser th
 
 ## Tasks
 
-- [ ] 1. Prerequisites and baseline
+- [x] 1. Prerequisites and baseline
   - [x] 1.1 Record the baseline (no source edits)
     - Run `npm run typecheck`, `npm run lint`, `npm test` and `npm run test:scenario`. Write the test file and test counts into this task's note.
     - Count the border lines of `src/ui/theme/app.css` with: `(Select-String -Path src/ui/theme/app.css -Pattern '^\s*border(-(top|right|bottom|left))?(-(width|style|color))?\s*:').Count`. Write the number into this task's note as `BORDER_BASELINE`. Task 11.3 limits the count to two thirds of it.
@@ -36,13 +36,13 @@ Manual results (browser, GPU) are never invented. A task that needs a browser th
     - Acceptance: `Select-String -Path .kiro/steering/product.md -Pattern 'Machines \(plain-language|four pages|rewind, step'` finds nothing; `Select-String -Path .kiro/steering/structure.md -Pattern 'room-simplification'` finds both lines.
     - _Requirements: 12.4, D20_
 
-- [ ] 2. Copy additions
-  - [ ] 2.1 Add the new copy keys (additive; nothing removed)
+- [x] 2. Copy additions
+  - [x] 2.1 Add the new copy keys (additive; nothing removed)
     - In `src/ui/copy.ts` add: `room.narrator.{offline,live,unreachable}`; `menu.{help,settings,hint,glossary,stopAtAlarms,stopAtAlarmsDescription}`; `deck.{speedName,stopAtAlarmsFlag,stopAtAlarmsAnnounce}`; `witness.{region,close,conversation,noNote,quick}`. Use the wording of the design's Copy plan. `room.narrator.unreachable` may reuse `seance.unreachable`.
     - Do not add the new guide or hint wording here (task 10).
     - Test: `npx vitest run src/ui/copy-length.test.ts src/ui/copy-rules.test.ts src/ui/no-html.test.ts`.
     - _Requirements: 1.2, 1.4, 3.3, 5.9, 6.4_
-  - [ ] 2.2 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test` all pass
+  - [x] 2.2 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test` all pass
 
 - [ ] 3. Move and extend the reading pieces (no behaviour change)
   - [ ] 3.1 Move the machine pieces to `src/ui/room/witness/`

@@ -289,11 +289,22 @@ export const copy = {
     menu: 'Menu',
     /** The accessible name of a Backdrop Hotspot: witness name, then part word. */
     hotspotName: (name: string, part: string): string => `${name}, ${part}`,
+    narrator: {
+      offline: 'Séance offline',
+      live: 'Séance live',
+      unreachable: 'Séance unreachable: offline testimony',
+    },
   },
   menu: {
     replayGuide: 'Replay the guide',
     keys: 'Keys',
     close: 'Close menu',
+    help: 'Help',
+    settings: 'Settings',
+    hint: 'Hint',
+    glossary: 'Glossary',
+    stopAtAlarms: 'Stop at alarms',
+    stopAtAlarmsDescription: 'Pause the replay when an alarm sounds',
   },
   deck: {
     heading: 'Replay deck',
@@ -310,6 +321,11 @@ export const copy = {
     speed: 'Playback speed',
     speeds: ['1x', '4x', '16x'] as readonly string[],
     stopAtAlarms: 'Stop at alarms',
+    stopAtAlarmsFlag: 'Stops at alarms',
+    stopAtAlarmsAnnounce: (on: boolean): string =>
+      on ? 'Stop at alarms on' : 'Stop at alarms off',
+    speedName: (current: string, next: string): string =>
+      `Playback speed ${current}. Press to change to ${next}`,
     previousEvent: 'Previous event',
     window: '01:50:00–02:05:00',
     ticks: 'Alarms so far',
@@ -327,6 +343,13 @@ export const copy = {
       'Space or K: play or pause',
       'Escape: close the open window',
     ] as readonly string[],
+  },
+  witness: {
+    region: (name: string): string => `Witness: ${name}`,
+    close: 'Close panel',
+    conversation: 'Conversation',
+    noNote: 'No note from this witness yet.',
+    quick: 'Quick questions',
   },
   notebook: {
     machines: 'Machines',
