@@ -1,8 +1,8 @@
 import type { Witness } from '../../sim';
 import type { LedgerIndex } from '../data/ledger-index';
-import { LogbookCard } from './LogbookCard';
-import { MachineCard } from './MachineCard';
-import { UnderTheHood } from './UnderTheHood';
+import { LogbookCard } from '../room/witness/LogbookCard';
+import { MachineCard } from '../room/witness/MachineCard';
+import { UnderTheHood } from '../room/witness/UnderTheHood';
 
 interface MachinesPageProps {
   cursor: number;
@@ -37,6 +37,7 @@ export function MachinesPage({
         cursor={cursor}
         index={index}
         worker={worker}
+        pins
       />
     </div>
   );

@@ -1,10 +1,10 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { copy } from '../copy';
-import type { UiState } from '../state/state';
-import { caseDataFor, readyState } from '../test-support/arbitraries';
-import { createFakeWorker } from '../test-support/fake-worker';
-import { renderWithReducer } from '../test-support/render';
+import { copy } from '../../copy';
+import type { UiState } from '../../state/state';
+import { caseDataFor, readyState } from '../../test-support/arbitraries';
+import { createFakeWorker } from '../../test-support/fake-worker';
+import { renderWithReducer } from '../../test-support/render';
 import { UnderTheHood } from './UnderTheHood';
 
 const data = caseDataFor();

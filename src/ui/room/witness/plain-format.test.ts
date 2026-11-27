@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { caseDataFor } from '../test-support/arbitraries';
+import { caseDataFor } from '../../test-support/arbitraries';
 import { plainRange, plainReading, plainValue } from './plain-format';
 
 const data = caseDataFor();

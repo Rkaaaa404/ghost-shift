@@ -176,4 +176,11 @@ describe('copy rules (19.1, 19.2)', () => {
     expect(sourceFiles(join(uiRoot, 'panels')).length).toBeGreaterThan(0);
     expect(sourceFiles(join(uiRoot, 'does-not-exist'))).toEqual([]);
   });
+
+  it('reaches files below room/, such as room/witness/', () => {
+    const found = sourceFiles(join(uiRoot, 'room')).map((path) =>
+      relative(uiRoot, path).split(/[\\/]/).join('/'),
+    );
+    expect(found).toContain('room/witness/MachineCard.tsx');
+  });
 });

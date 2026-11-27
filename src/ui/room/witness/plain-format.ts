@@ -1,7 +1,7 @@
-import { formatValue } from '../../engine';
-import { copy } from '../copy';
-import { SIGNAL_AXES, bandStatus } from '../panels/charts/axes';
-import type { ChartCode } from '../panels/charts/axes';
+import { formatValue } from '../../../engine';
+import { copy } from '../../copy';
+import { SIGNAL_AXES, bandStatus } from '../../panels/charts/axes';
+import type { ChartCode } from '../../panels/charts/axes';
 
 /** Puts a comma between thousands in the integer part: "1197" gives "1,197" (D19). */
 function grouped(text: string): string {

@@ -44,24 +44,24 @@ Manual results (browser, GPU) are never invented. A task that needs a browser th
     - _Requirements: 1.2, 1.4, 3.3, 5.9, 6.4_
   - [x] 2.2 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test` all pass
 
-- [ ] 3. Move and extend the reading pieces (no behaviour change)
-  - [ ] 3.1 Move the machine pieces to `src/ui/room/witness/`
+- [x] 3. Move and extend the reading pieces (no behaviour change)
+  - [x] 3.1 Move the machine pieces to `src/ui/room/witness/`
     - Move (use `git mv`, no commit) `notebook/MachineCard.tsx`, `LogbookCard.tsx`, `UnderTheHood.tsx`, `plain-format.ts`, `UnderTheHood.test.tsx` and `plain-format.test.ts` to `src/ui/room/witness/`. Fix imports. `MachinesPage.tsx` imports from the new path.
     - `MachineCard` and `LogbookCard`: make `onAsk` optional; the Ask button renders only when `onAsk` is given. `UnderTheHood`: add `pins?: boolean` (default `false`), passed to `WireTapPanel`; `MachinesPage` passes `pins` so the old page keeps its pins. Add `onToggle?: () => void`; when absent it dispatches `underTheHoodToggled` as today.
     - In `src/ui/copy-rules.test.ts` add a case showing the scan reaches files below `room/` (for example, a file under `room/witness/` is among those scanned).
     - Test: `npx vitest run src/ui/room/witness src/ui/notebook src/ui/copy-rules.test.ts`.
     - _Requirements: 3.3, 3.7, D14, D16_
-  - [ ] 3.2 Filter shift notes by witness
+  - [x] 3.2 Filter shift notes by witness
     - `panels/NotesPanel.tsx`: optional `witness?: Witness`. When set, show only that witness's notes, and show `copy.witness.noNote` when none is visible. Without it, behaviour is unchanged.
     - Add cases to `panels/NotesPanel.test.tsx` (default seed): `day-shift` at 0 shows `EV-NOTE-1` only; `night-watch` at 300 shows none; at 340 shows `EV-NOTE-2`; at 660 shows `EV-NOTE-2` and `EV-NOTE-3`.
     - Test: `npx vitest run src/ui/panels/NotesPanel.test.tsx src/ui/panels/NotesPanel.pbt.test.tsx`.
     - _Requirements: 3.3, 3.11_
-  - [ ] 3.3 Extract `AskBox`
+  - [x] 3.3 Extract `AskBox`
     - New `src/ui/room/witness/AskBox.tsx`: the intent buttons (in a `role="group"` named `copy.witness.quick`) and the free-text form with its limit, count and Ask button, lifted unchanged from `panels/WitnessPanel.tsx`. `WitnessPanel` renders its radio group and then `<AskBox ask={ask} />`.
     - New `AskBox.test.tsx`: an intent button calls `ask({ intent })`; submitting text calls `ask({ text })` and clears the field; empty text disables Ask; the 200-character limit and count show.
     - Test: `npx vitest run src/ui/room/witness/AskBox.test.tsx src/ui/panels/WitnessPanel.test.tsx` (the second passes unchanged).
     - _Requirements: 3.6_
-  - [ ] 3.4 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test` all pass
+  - [x] 3.4 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test` all pass
 
 - [ ] 4. State: the witness panel slice
   - [ ] 4.1 Add `witnessPanel` to the state (additive)

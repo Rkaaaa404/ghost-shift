@@ -52,3 +52,38 @@ describe('NotesPanel (8.1 to 8.4)', () => {
     }
   });
 });
+
+describe('NotesPanel for one witness (3.11)', () => {
+  it('day-shift at 0 shows EV-NOTE-1 only', () => {
+    const { container } = renderPanel(
+      <NotesPanel cursor={0} index={data.index} witness="day-shift" />,
+      { data },
+    );
+    expect(noteIds(container)).toEqual(['EV-NOTE-1']);
+  });
+
+  it('night-watch at 300 shows the no-note text and no note', () => {
+    const { container } = renderPanel(
+      <NotesPanel cursor={300} index={data.index} witness="night-watch" />,
+      { data },
+    );
+    expect(noteIds(container)).toEqual([]);
+    expect(screen.getByText(copy.witness.noNote)).toBeDefined();
+  });
+
+  it('night-watch at 340 shows EV-NOTE-2 only', () => {
+    const { container } = renderPanel(
+      <NotesPanel cursor={340} index={data.index} witness="night-watch" />,
+      { data },
+    );
+    expect(noteIds(container)).toEqual(['EV-NOTE-2']);
+  });
+
+  it('night-watch at 660 shows EV-NOTE-2 and EV-NOTE-3', () => {
+    const { container } = renderPanel(
+      <NotesPanel cursor={660} index={data.index} witness="night-watch" />,
+      { data },
+    );
+    expect(noteIds(container)).toEqual(['EV-NOTE-2', 'EV-NOTE-3']);
+  });
+});

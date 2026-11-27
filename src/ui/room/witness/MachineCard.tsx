@@ -1,14 +1,14 @@
 import { memo, useId, useState } from 'react';
-import { WITNESS_NAMES } from '../../engine';
-import type { Witness } from '../../sim';
-import { PinControl } from '../components/PinControl';
-import { copy } from '../copy';
-import type { LedgerIndex } from '../data/ledger-index';
-import { SIGNAL_AXES, bandStatus } from '../panels/charts/axes';
-import type { ChartCode, TrendCode } from '../panels/charts/axes';
-import { SignalChart } from '../panels/charts/SignalChart';
-import { TrendChart } from '../panels/charts/TrendChart';
-import { TermButton } from '../onboarding/TermButton';
+import { WITNESS_NAMES } from '../../../engine';
+import type { Witness } from '../../../sim';
+import { PinControl } from '../../components/PinControl';
+import { copy } from '../../copy';
+import type { LedgerIndex } from '../../data/ledger-index';
+import { SIGNAL_AXES, bandStatus } from '../../panels/charts/axes';
+import type { ChartCode, TrendCode } from '../../panels/charts/axes';
+import { SignalChart } from '../../panels/charts/SignalChart';
+import { TrendChart } from '../../panels/charts/TrendChart';
+import { TermButton } from '../../onboarding/TermButton';
 import { plainRange, plainReading } from './plain-format';
 
 /** The witness that owns each charted signal (register-map.md). */
@@ -48,7 +48,8 @@ export const MachineCard = memo(function MachineCard({
   code: ChartCode;
   cursor: number;
   index: LedgerIndex;
-  onAsk: (witness: Witness) => void;
+  /** Shows the Ask button only when given. */
+  onAsk?: ((witness: Witness) => void) | undefined;
 }): React.JSX.Element {
   const baseId = useId();
   const titleId = `${baseId}-title`;
@@ -86,9 +87,11 @@ export const MachineCard = memo(function MachineCard({
       />
       <div className="gs-readout-row">
         {sample === undefined ? null : <PinControl id={sample.id} />}
-        <button type="button" onClick={() => onAsk(witness)}>
-          {copy.machines.ask(name)}
-        </button>
+        {onAsk === undefined ? null : (
+          <button type="button" onClick={() => onAsk(witness)}>
+            {copy.machines.ask(name)}
+          </button>
+        )}
       </div>
       {isTrend(code) ? (
         <div>
