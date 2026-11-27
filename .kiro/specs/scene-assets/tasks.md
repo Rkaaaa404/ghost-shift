@@ -45,7 +45,7 @@ A task is done when its own acceptance commands pass and, for `src` changes, `np
     - Record every confirmed or changed fact in a new section "Confirmed exporter settings" of `art/README.md` (a table: option name, value used, confirmed or changed). Copy `$env:TEMP\probe-cube.glb` to `src/scene/assets/fixtures/probe-cube.glb` (under 10 KB: `(Get-Item src/scene/assets/fixtures/probe-cube.glb).Length`). Delete `art/blender/probe_export.py`.
     - If `COLOR_0` is not written without a material under any option combination: stop. The fallback (one shared material with a Color Attribute node) changes requirement 3.5 and needs the user's decision.
     - _Requirements: 1.5, 1.6, A3_
-  - [ ] 1.2 Parse a glb in Node
+  - [x] 1.2 Parse a glb in Node
     - Create `src/scene/assets/read-glb.ts`: `export async function readGlb(data: ArrayBuffer): Promise<Group>` using `new GLTFLoader().parseAsync(data, '')` from `three/addons/loaders/GLTFLoader.js` and returning `gltf.scene`.
     - Create `src/scene/test-support/glb-json.ts`: `readGlbJson(data: ArrayBuffer)` that checks the `glTF` magic and returns the parsed JSON chunk (plain `DataView` and `TextDecoder`; no Node import).
     - Create `src/scene/assets/read-glb.test.ts` (node environment): reads the fixture with `node:fs`; asserts one top-level `Mesh` named `probe`; `position` has 24 vertices; `color` attribute exists; for every triangle the three normals are equal (flat); `uv` exists; the JSON has no `images`, `materials` or `textures`; the node translation is (1, 2, 3).
