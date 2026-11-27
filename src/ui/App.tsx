@@ -108,6 +108,12 @@ export function App({ deps }: { deps: AppDeps }): React.JSX.Element {
     storedHood.current = state.notebook.underTheHood;
     deps.underTheHood?.write(state.notebook.underTheHood);
   }, [deps, state.notebook.underTheHood]);
+  const storedSheetHood = useRef(state.witnessPanel.underTheHood);
+  useEffect(() => {
+    if (storedSheetHood.current === state.witnessPanel.underTheHood) return;
+    storedSheetHood.current = state.witnessPanel.underTheHood;
+    deps.underTheHood?.write(state.witnessPanel.underTheHood);
+  }, [deps, state.witnessPanel.underTheHood]);
 
   // The style sheet mirrors its reduced-motion media query on this attribute (Should 23.3).
   useEffect(() => {

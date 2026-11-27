@@ -48,6 +48,14 @@ export interface NotebookState {
   revealSeq: number | null;
 }
 
+/** The Witness_Sheet: open or closed, its Under the hood disclosure, and an exchange shown again (D24). */
+export interface WitnessPanelState {
+  open: boolean;
+  underTheHood: boolean;
+  /** Seq of an existing exchange shown again by a room ask; null otherwise. */
+  revealSeq: number | null;
+}
+
 export type GuideStep = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 /** Guide_Progress, as stored (16.8). */
 export type GuideProgress =
@@ -144,6 +152,7 @@ export interface UiState {
   seq: number;
   playback: PlaybackState;
   notebook: NotebookState;
+  witnessPanel: WitnessPanelState;
   guide: GuideState;
   guideProgress: GuideProgress;
   hints: HintsState;
@@ -186,6 +195,11 @@ export function createInitialState(options: {
     notebook: {
       open: false,
       page: options.notebookPage ?? 'machines',
+      underTheHood: options.underTheHood ?? false,
+      revealSeq: null,
+    },
+    witnessPanel: {
+      open: false,
       underTheHood: options.underTheHood ?? false,
       revealSeq: null,
     },

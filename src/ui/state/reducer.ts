@@ -50,6 +50,10 @@ function moveCursor(
       state.notebook.revealSeq === null
         ? state.notebook
         : { ...state.notebook, revealSeq: null },
+    witnessPanel:
+      state.witnessPanel.revealSeq === null
+        ? state.witnessPanel
+        : { ...state.witnessPanel, revealSeq: null },
   };
   if (state.detail !== null && !data.index.isVisible(state.detail.id, t)) {
     next = { ...next, detail: null };
@@ -238,14 +242,17 @@ function applyAction(state: UiState, action: Action): UiState {
         : { ...state, playback: { ...state.playback, status: 'playing' } };
     case 'playbackPaused':
       return pauseNow(state);
-    case 'stopAtAlarmsToggled':
-      return {
-        ...state,
-        playback: {
-          ...state.playback,
-          stopAtAlarms: !state.playback.stopAtAlarms,
+    case 'stopAtAlarmsToggled': {
+      const on = !state.playback.stopAtAlarms;
+      return withPolite(
+        {
+          ...state,
+          playback: { ...state.playback, stopAtAlarms: on },
         },
-      };
+        copy.deck.stopAtAlarmsAnnounce(on),
+        { cursor: 0 },
+      );
+    }
     case 'speedSet':
       return state.playback.speed === action.speed
         ? state
@@ -253,17 +260,47 @@ function applyAction(state: UiState, action: Action): UiState {
 
     case 'notebookOpened': {
       const page = action.page ?? state.notebook.page;
-      return state.notebook.open && state.notebook.page === page
+      const sheetClosed =
+        !state.witnessPanel.open && state.witnessPanel.revealSeq === null;
+      return state.notebook.open && state.notebook.page === page && sheetClosed
         ? state
-        : { ...state, notebook: { ...state.notebook, open: true, page } };
+        : {
+            ...state,
+            notebook: { ...state.notebook, open: true, page },
+            witnessPanel: {
+              ...state.witnessPanel,
+              open: false,
+              revealSeq: null,
+            },
+          };
     }
+    case 'witnessPanelClosed':
+      return state.witnessPanel.open || state.witnessPanel.revealSeq !== null
+        ? {
+            ...state,
+            witnessPanel: {
+              ...state.witnessPanel,
+              open: false,
+              revealSeq: null,
+            },
+          }
+        : state;
+    case 'witnessHoodToggled':
+      return {
+        ...state,
+        witnessPanel: {
+          ...state.witnessPanel,
+          underTheHood: !state.witnessPanel.underTheHood,
+        },
+      };
     case 'notebookClosed':
       return state.notebook.open
         ? { ...state, notebook: { ...state.notebook, open: false } }
         : state;
     case 'pageSelected':
       return state.notebook.page === action.page &&
-        state.notebook.revealSeq === null
+        state.notebook.revealSeq === null &&
+        state.witnessPanel.revealSeq === null
         ? state
         : {
             ...state,
@@ -272,6 +309,7 @@ function applyAction(state: UiState, action: Action): UiState {
               page: action.page,
               revealSeq: null,
             },
+            witnessPanel: { ...state.witnessPanel, revealSeq: null },
           };
     case 'underTheHoodToggled':
       return {
@@ -385,6 +423,7 @@ function applyAction(state: UiState, action: Action): UiState {
           question: action.question,
         },
         notebook: { ...state.notebook, revealSeq: null },
+        witnessPanel: { ...state.witnessPanel, revealSeq: null },
       };
     case 'narrationReceived': {
       let { consecutiveFailures, endpoint } = state;

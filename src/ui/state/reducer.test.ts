@@ -851,6 +851,110 @@ describe('notebook (8.4, 8.5, 10.1)', () => {
   });
 });
 
+describe('witness panel state (D2, D3, D12)', () => {
+  const withSheet = (
+    cursor: number,
+    witnessPanel: UiState['witnessPanel'],
+  ): UiState => ({ ...at(cursor), witnessPanel });
+
+  it('takes the stored Under the hood flag into both copies', () => {
+    const s = createInitialState({ seanceOffline: false, underTheHood: true });
+    expect(s.witnessPanel).toEqual({
+      open: false,
+      underTheHood: true,
+      revealSeq: null,
+    });
+    expect(s.notebook.underTheHood).toBe(true);
+    expect(
+      createInitialState({ seanceOffline: false }).witnessPanel.underTheHood,
+    ).toBe(false);
+  });
+
+  it('witnessPanelClosed closes the sheet and drops its revealSeq', () => {
+    const s = withSheet(660, { open: true, underTheHood: true, revealSeq: 4 });
+    expect(reducer(s, { type: 'witnessPanelClosed' }).witnessPanel).toEqual({
+      open: false,
+      underTheHood: true,
+      revealSeq: null,
+    });
+    expect(reducer(s, { type: 'witnessPanelClosed' }).seq).toBe(s.seq);
+  });
+
+  it('witnessHoodToggled flips only the sheet flag', () => {
+    const s = at(660);
+    const on = reducer(s, { type: 'witnessHoodToggled' });
+    expect(on.witnessPanel.underTheHood).toBe(true);
+    expect(on.notebook.underTheHood).toBe(false);
+    expect(
+      reducer(on, { type: 'witnessHoodToggled' }).witnessPanel.underTheHood,
+    ).toBe(false);
+  });
+
+  it('notebookOpened closes a sheet and clears its revealSeq', () => {
+    const sheet = withSheet(660, {
+      open: true,
+      underTheHood: false,
+      revealSeq: 2,
+    });
+    const s = reducer(sheet, { type: 'notebookOpened' });
+    expect(s.notebook.open).toBe(true);
+    expect(s.witnessPanel).toEqual({
+      open: false,
+      underTheHood: false,
+      revealSeq: null,
+    });
+  });
+
+  it('a cursor step clears the sheet revealSeq, as it clears the notebook one', () => {
+    const shown = withSheet(660, {
+      open: true,
+      underTheHood: false,
+      revealSeq: 3,
+    });
+    expect(
+      reducer(shown, { type: 'cursorSet', t: 300 }).witnessPanel.revealSeq,
+    ).toBeNull();
+    expect(
+      reducer(shown, { type: 'cursorStepped', delta: 1 }).witnessPanel
+        .revealSeq,
+    ).toBeNull();
+    expect(
+      reducer(shown, { type: 'previousEvent' }).witnessPanel.revealSeq,
+    ).toBeNull();
+  });
+
+  it('a new question clears the sheet revealSeq', () => {
+    const shown = withSheet(660, {
+      open: true,
+      underTheHood: false,
+      revealSeq: 3,
+    });
+    const asked = reducer(shown, {
+      type: 'questionSent',
+      seq: 9,
+      witness: 'belt',
+      cursor: 660,
+      question: OBSERVE,
+    });
+    expect(asked.witnessPanel.revealSeq).toBeNull();
+  });
+
+  it('announces the stop-at-alarms state once per toggle', () => {
+    const s = at(700);
+    const on = reducer(s, { type: 'stopAtAlarmsToggled' });
+    expect(on.announce.polite).toMatchObject({
+      text: copy.deck.stopAtAlarmsAnnounce(true),
+      cursor: 0,
+    });
+    expect(on.seq - s.seq).toBe(1);
+    const off = reducer(on, { type: 'stopAtAlarmsToggled' });
+    expect(off.announce.polite?.text).toBe(
+      copy.deck.stopAtAlarmsAnnounce(false),
+    );
+    expect(off.seq - on.seq).toBe(1);
+  });
+});
+
 describe('question labels and the conversation log (11.2, 11.6, 11.7, 11.10)', () => {
   const ask = (
     seq: number,

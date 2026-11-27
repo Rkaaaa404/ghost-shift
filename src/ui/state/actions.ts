@@ -57,6 +57,8 @@ export type Action =
   | { type: 'notebookClosed' }
   | { type: 'pageSelected'; page: NotebookPage }
   | { type: 'underTheHoodToggled' }
+  | { type: 'witnessPanelClosed' }
+  | { type: 'witnessHoodToggled' }
   | { type: 'roomWitnessActivated'; witness: Witness; reuse: RoomAskDecision }
   | { type: 'guideAcknowledged' }
   | { type: 'guideSkipped' }

@@ -63,8 +63,8 @@ Manual results (browser, GPU) are never invented. A task that needs a browser th
     - _Requirements: 3.6_
   - [x] 3.4 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test` all pass
 
-- [ ] 4. State: the witness panel slice
-  - [ ] 4.1 Add `witnessPanel` to the state (additive)
+- [x] 4. State: the witness panel slice
+  - [x] 4.1 Add `witnessPanel` to the state (additive)
     - `state/state.ts`: `WitnessPanelState { open, underTheHood, revealSeq }`; `UiState.witnessPanel`; `createInitialState` takes the stored Under the hood flag into both `notebook.underTheHood` and `witnessPanel.underTheHood`.
     - `state/actions.ts` and `reducer.ts`: `witnessPanelClosed` (open false, `revealSeq` null); `witnessHoodToggled` (flips `witnessPanel.underTheHood`). `notebookOpened` also sets `witnessPanel.open` false and `revealSeq` null. Wherever the reducer clears `notebook.revealSeq` (cursor moves, `questionSent`), it clears `witnessPanel.revealSeq` too. `stopAtAlarmsToggled` adds one polite announcement from `copy.deck.stopAtAlarmsAnnounce(on)` with cursor 0.
     - Nothing opens the panel yet. `roomWitnessActivated` is unchanged.
@@ -72,7 +72,7 @@ Manual results (browser, GPU) are never invented. A task that needs a browser th
     - Tests in `state/reducer.test.ts`: `witnessPanelClosed` and `witnessHoodToggled` examples; `notebookOpened` closes a sheet built by object spread; each cursor action clears `witnessPanel.revealSeq`; the stop-at-alarms announcement text and that it is made once per toggle.
     - Test: `npx vitest run src/ui/state src/ui/App.shell.test.tsx`.
     - _Requirements: 3.7, 6.4, 7.6, D2, D3, D12_
-  - [ ] 4.2 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test` all pass
+  - [x] 4.2 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test` all pass
 
 - [ ] 5. The witness sheet, in isolation
   - [ ] 5.1 `SensorReading` and `WitnessReadings`
