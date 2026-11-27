@@ -235,7 +235,7 @@ The `belt` mean is computed from `beltLight` and `beltDark` in `look.ts`, as `li
 Open each PNG with the file-view tool and answer yes or no. A "no" means the task is not done.
 
 1. Seven witness parts are each identifiable by shape alone (drive cabinet, motor, belt with wheel, PLC cabinet, bearing block, wall note, clipboard).
-2. The whole line is centred and nothing cuts off or hides a witness part.
+ 2. The whole line is centred and nothing solid cuts off or hides a witness part. The `beaconCones` are a translucent light sweep that rotates at runtime; they are judged only on hiding no witness part, not on crossing the booth (advisor decision, 5.6).
 3. No person, body part, clothing or helmet shape appears anywhere.
 4. Nothing sits on or against the belt or guide rail except the rail and its four brackets.
 5. No letter, number, symbol, arrow, hazard stripe, dial or gauge appears.

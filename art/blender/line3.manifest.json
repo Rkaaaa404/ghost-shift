@@ -2,7 +2,7 @@
   "blender": "5.3.0",
   "generator": "art/blender/build_line3.py",
   "glb": {
-    "bytes": 189208,
+    "bytes": 194712,
     "file": "public/models/line3.glb"
   },
   "groups": {
@@ -32,18 +32,18 @@
     "beaconLamp": {
       "albedo": {
         "max": 0.03572,
-        "mean": 0.03572
+        "mean": 0.02543
       },
       "bounds": {
         "max": [
-          5.34,
+          5.35,
           2.92,
-          -4.36
+          -4.35
         ],
         "min": [
-          5.06,
+          5.05,
           2.68,
-          -4.64
+          -4.65
         ]
       },
       "budget": 120,
@@ -52,8 +52,8 @@
         2.8,
         -4.5
       ],
-      "triangles": 28,
-      "vertices": 48
+      "triangles": 88,
+      "vertices": 144
     },
     "bearing": {
       "albedo": {
@@ -170,7 +170,7 @@
         "min": [
           5.175,
           0.8,
-          -3.925
+          -4.15
         ]
       },
       "budget": 100,
@@ -179,8 +179,8 @@
         0.0,
         0.0
       ],
-      "triangles": 24,
-      "vertices": 48
+      "triangles": 48,
+      "vertices": 96
     },
     "clipboardInk": {
       "albedo": {
@@ -190,12 +190,12 @@
       "bounds": {
         "max": [
           5.56,
-          1.17,
+          1.2,
           -3.875
         ],
         "min": [
           5.24,
-          0.89,
+          0.885,
           -3.885
         ]
       },
@@ -372,13 +372,13 @@
       "bounds": {
         "max": [
           3.94,
-          1.74,
-          -2.96
+          1.8,
+          -2.958
         ],
         "min": [
           3.66,
-          1.46,
-          -2.97
+          1.4,
+          -2.968
         ]
       },
       "budget": 40,
@@ -445,13 +445,13 @@
     "wallNote": {
       "albedo": {
         "max": 0.67786,
-        "mean": 0.67786
+        "mean": 0.67107
       },
       "bounds": {
         "max": [
           4.0,
           1.85,
-          -2.97
+          -2.968
         ],
         "min": [
           3.6,
@@ -465,8 +465,8 @@
         0.0,
         0.0
       ],
-      "triangles": 12,
-      "vertices": 24
+      "triangles": 13,
+      "vertices": 27
     },
     "walls": {
       "albedo": {
@@ -498,8 +498,8 @@
   "schema": 1,
   "totals": {
     "groups": 19,
-    "triangles": 2584,
-    "vertices": 5028
+    "triangles": 2669,
+    "vertices": 5175
   },
   "units": "metres, three.js world axes (Y up)"
 }

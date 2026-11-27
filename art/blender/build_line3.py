@@ -101,6 +101,7 @@ PALETTE = {
     "clipboard": 0xD8C898,
     "ink": 0x101214,
     "wallNote": 0xE0D8A8,
+    "wallNoteFold": 0xB8B088,
     "beaconBase": 0x30363A,
     "floorSeam": 0x141617,
     "drain": 0x2A2D2F,
@@ -155,6 +156,17 @@ def rgb(name: str) -> Vec3:
 def bx(size: Vec3, at: Vec3, color) -> geom.Mesh:
     """Box given as legacy (size, centre) so the numbers read like builders.ts."""
     return geom.box(at, size, color)
+
+
+def form_lines(left: float, rows: list[tuple[float, float]], z: float, color) -> geom.Mesh:
+    """Printed form lines: solid bars 8 cm tall and 1 cm thick, all starting at x = left.
+
+    rows holds (y centre, length) per line. Equal heights and no offsets, so they read as
+    printed rules and not as handwriting.
+    """
+    return geom.merge(
+        *[bx((length, 0.08, 0.01), (left + length / 2, y, z), color) for y, length in rows]
+    )
 
 
 BAKE = {"up": 1.0, "side": 0.85, "down": 0.7}  # baked light for background groups (design Art rules)
@@ -375,38 +387,45 @@ def build_desk() -> geom.Mesh:
 
 
 def build_clipboard() -> geom.Mesh:
+    # Board stood at z -3.9 facing +z. The clip sits on top; a base plate and an upright
+    # behind the board hold it up, reaching back to z -4.15.
     c = rgb("clipboard")
     return geom.merge(
         bx((0.45, 0.45, 0.03), (5.4, 1.025, -3.9), c),
         bx((0.14, 0.05, 0.05), (5.4, 1.26, -3.9), c),
+        bx((0.3, 0.02, 0.23), (5.4, 0.81, -4.035), c),
+        bx((0.05, 0.3, 0.04), (5.4, 0.97, -3.935), c),
     )
 
 
 def build_clipboard_ink() -> geom.Mesh:
-    c = rgb("ink")
-    return geom.merge(
-        bx((0.32, 0.04, 0.01), (5.4, 1.15, -3.88), c),
-        bx((0.32, 0.04, 0.01), (5.4, 1.03, -3.88), c),
-        bx((0.22, 0.04, 0.01), (5.35, 0.91, -3.88), c),
-    )
+    # Three form lines on the board front (z -3.885 to -3.875), left-aligned at x 5.24.
+    return form_lines(5.24, [(0.925, 0.32), (1.0425, 0.32), (1.16, 0.22)], -3.88, rgb("ink"))
 
 
 def build_wall_note() -> geom.Mesh:
-    return bx((0.4, 0.5, 0.03), (3.8, 1.6, -2.985), rgb("wallNote"))
+    # Paper with its top-right corner folded down onto the face: a plain triangle, 2 mm proud.
+    paper = bx((0.4, 0.5, 0.03), (3.8, 1.6, -2.985), rgb("wallNote"))
+    fold = geom.Mesh(
+        [(3.84, 1.85, -2.968), (4.0, 1.69, -2.968), (4.0, 1.85, -2.968)],
+        [(0, 1, 2)],
+        [rgb("wallNoteFold")],
+    )
+    return geom.merge(paper, fold)
 
 
 def build_note_ink() -> geom.Mesh:
-    c = rgb("ink")
-    return geom.merge(
-        bx((0.28, 0.04, 0.01), (3.8, 1.72, -2.965), c),
-        bx((0.28, 0.04, 0.01), (3.8, 1.6, -2.965), c),
-        bx((0.2, 0.04, 0.01), (3.76, 1.48, -2.965), c),
-    )
+    # Three form lines proud of the paper face (z -2.968 to -2.958), left-aligned at x 3.66.
+    return form_lines(3.66, [(1.44, 0.28), (1.60, 0.28), (1.76, 0.20)], -2.963, rgb("ink"))
 
 
 def build_beacon_lamp() -> geom.Mesh:
-    # Upright cylinder centred on its origin (the lamp centre).
-    return geom.cyl("y", PIVOT["beaconLamp"], 0.14, 0.24, 8, rgb("beaconBase"))
+    # Short cylinder centred on the lamp origin, with a thin dark ring at its middle.
+    centre = PIVOT["beaconLamp"]
+    return geom.merge(
+        geom.cyl("y", centre, 0.14, 0.24, 12, rgb("beaconBase")),
+        geom.cyl("y", centre, 0.15, 0.04, 12, rgb("ink")),
+    )
 
 
 def build_beacon_cones() -> geom.Mesh:

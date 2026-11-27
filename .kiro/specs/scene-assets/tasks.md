@@ -166,11 +166,11 @@ A task is done when its own acceptance commands pass and, for `src` changes, `np
     - `desk`: top at y 0.75 to 0.8, four legs, a drawer front with a plain handle, a stool pushed under (a seat on a post; no backrest).
     - Budgets: 1000 / 450 / 350.
     - _Requirements: 2.1, 2.2, 2.7, 3.1, 3.4, 4_
-  - [ ] 5.5 Paper: `clipboard`, `clipboardInk`, `wallNote`, `noteInk`
+  - [x] 5.5 Paper: `clipboard`, `clipboardInk`, `wallNote`, `noteInk`
     - `clipboard`: board 0.45 × 0.45 standing at (5.4, 1.025, −3.9) facing +z, clip on top, a small stand behind it (z up to −4.15). `clipboardInk`: three plain bars on the board front (0.32, 0.32, 0.22 long, 8 cm tall) with z in [−3.885, −3.875]. `wallNote`: paper 0.4 × 0.5 at (3.8, 1.6, −2.985) with one folded corner. `noteInk`: three plain bars proud of the paper face, z about −2.965. The bars must not look like letters.
     - Budgets: 100 / 40 / 40 / 40.
     - _Requirements: 3.3, 4_
-  - [ ] 5.6 Beacon: `beaconLamp`, `beaconCones`
+  - [x] 5.6 Beacon: `beaconLamp`, `beaconCones`
     - `beaconLamp`: dome or short cylinder, radius 0.14, height 0.24, a dark ring; origin at (5.2, 2.8, −4.5). `beaconCones`: the legacy two open 12-segment cones (apex at the lamp, 3 m along ±x, radius 0.6; 24 triangles), unchanged.
     - Acceptance adds: `line3.manifest.test.ts` origin check for both groups passes.
     - Budgets: 120 / 24.
