@@ -110,6 +110,9 @@ PALETTE = {
     "fuse": 0x5A4E3E,
     "vent": 0x15171A,
     "roof": 0x141618,
+    "fan": 0x4E5E68,
+    "louvre": 0x56656F,
+    "rack": 0x7E9878,
 }
 
 # Groups without vertex colours: the belt takes its stripe texture, the cones use a material.
@@ -276,32 +279,49 @@ def build_encoder() -> geom.Mesh:
 
 
 def build_motor() -> geom.Mesh:
-    # Base colour 0x7cb4d4 (legacy 0x6fa8c8 darkened by details; see PALETTE).
+    # Barrel on the z axis (legacy centre (2.0, 0.9, -1.4), radius 0.32). Base colour 0x7cb4d4
+    # (see PALETTE); it stays above the 0.37 selectable floor even with the fan cover darkened.
     c = rgb("motor")
-    return geom.merge(
-        geom.cyl("z", (2.0, 0.9, -1.4), 0.32, 0.9, 12, c),
-        geom.cyl("z", (2.0, 0.9, -1.9), 0.26, 0.1, 12, c),
-        bx((0.7, 0.12, 0.7), (2.0, 0.55, -1.4), c),
-        bx((0.25, 0.2, 0.25), (2.0, 1.26, -1.4), c),
-    )
+    parts = [geom.cyl("z", (2.0, 0.9, -1.4), 0.32, 0.9, 12, c)]
+    for z in (-1.15, -1.4, -1.65):  # three cooling rings, 10 cm thick
+        parts.append(geom.cyl("z", (2.0, 0.9, z), 0.34, 0.1, 12, c))
+    parts.append(geom.cyl("z", (2.0, 0.9, -1.85), 0.26, 0.1, 12, c))  # end bell, far end
+    parts.append(geom.cyl("z", (2.0, 0.9, -2.0), 0.3, 0.08, 12, rgb("fan")))  # fan cover
+    parts.append(geom.bevel_box((2.0, 0.55, -1.4), (0.7, 0.12, 0.7), 0.03, c))  # foot plate
+    parts.append(geom.bevel_box((1.72, 0.6, -1.4), (0.1, 0.12, 0.2), 0.02, c))  # lug, left
+    parts.append(geom.bevel_box((2.28, 0.6, -1.4), (0.1, 0.12, 0.2), 0.02, c))  # lug, right
+    parts.append(geom.bevel_box((2.0, 1.33, -1.2), (0.36, 0.22, 0.4), 0.03, c))  # terminal box
+    return geom.merge(*parts)
 
 
 def build_bearing() -> geom.Mesh:
+    # Pillow block on the shaft at (2.0, 0.9, -0.65): base plate with bolt pads, housing, two collars.
     c = rgb("bearing")
-    return geom.merge(
-        geom.cyl("z", (2.0, 0.9, -0.65), 0.2, 0.4, 10, c),
-        bx((0.5, 0.3, 0.4), (2.0, 0.75, -0.65), c),
-    )
+    parts = [
+        geom.bevel_box((2.0, 0.6, -0.65), (0.5, 0.1, 0.4), 0.02, c),
+        geom.bevel_box((2.0, 0.8, -0.65), (0.38, 0.3, 0.34), 0.03, c),
+        geom.cyl("z", (2.0, 0.9, -0.45), 0.22, 0.05, 10, c),
+        geom.cyl("z", (2.0, 0.9, -0.85), 0.22, 0.05, 10, c),
+    ]
+    for x in (1.8, 2.2):  # bolt pads on the base plate, 10 cm square
+        for z in (-0.5, -0.78):
+            parts.append(geom.box((x, 0.67, z), (0.1, 0.04, 0.1), c))
+    return geom.merge(*parts)
 
 
 def build_drive() -> geom.Mesh:
+    # Cabinet 0.6 x 1.4 x 0.4 at (3.1, 0.7, -1.4). Its silhouette is the louvred door and the
+    # conduit stub on top; the PLC cabinet has rack panels and a taller door instead.
     c = rgb("drive")
-    return geom.merge(
-        bx((0.6, 1.4, 0.4), (3.1, 0.7, -1.4), c),
-        bx((0.5, 1.2, 0.02), (3.1, 0.7, -1.19), c),
-        bx((0.4, 0.08, 0.02), (3.1, 1.2, -1.18), c),
-        bx((0.06, 0.06, 0.02), (3.3, 0.5, -1.18), c),
-    )
+    parts = [
+        geom.bevel_box((3.1, 0.7, -1.4), (0.6, 1.4, 0.4), 0.03, c),
+        geom.box((3.1, 0.7, -1.19), (0.5, 1.26, 0.02), c),  # door, 2 cm proud of the front
+        geom.box((3.28, 0.7, -1.14), (0.05, 0.2, 0.04), c),  # handle
+        geom.cyl("y", (3.1, 1.475, -1.4), 0.045, 0.15, 8, c),  # conduit stub on top
+    ]
+    for y in (0.9, 1.0, 1.1, 1.2):  # four louvre slats, 9 cm tall, on the upper door
+        parts.append(geom.box((3.1, y, -1.17), (0.36, 0.09, 0.03), rgb("louvre")))
+    return geom.merge(*parts)
 
 
 def build_booth() -> geom.Mesh:
@@ -316,26 +336,41 @@ def build_booth() -> geom.Mesh:
         bx((2.3, 0.35, 0.1), (5.25, 0.325, -3.05), c),
         bx((2.3, 0.2, 0.1), (5.25, 2.4, -3.05), c),
         bx((0.3, 0.15, 0.3), (5.2, 2.7, -4.5), c),
+        # plain shelf in the back-right corner: two boards and two brackets, nothing on it
+        geom.box((6.4, 1.2, -5.6), (0.9, 0.04, 0.35), c),
+        geom.box((6.4, 1.6, -5.6), (0.9, 0.04, 0.35), c),
+        geom.box((6.0, 1.4, -5.85), (0.04, 0.44, 0.1), c),
+        geom.box((6.8, 1.4, -5.85), (0.04, 0.44, 0.1), c),
     )
 
 
 def build_plc() -> geom.Mesh:
+    # Cabinet 0.8 x 1.7 x 0.6 at (4.2, 1.0, -5.6). Its silhouette is a taller door with five
+    # rack-unit panels. No lamps: the cabinet shows no status.
     c = rgb("plc")
-    return geom.merge(
-        bx((0.8, 1.7, 0.6), (4.2, 1.0, -5.6), c),
-        bx((0.7, 1.5, 0.02), (4.2, 1.0, -5.29), c),
-        bx((0.08, 0.08, 0.02), (4.0, 1.6, -5.28), c),
-        bx((0.08, 0.08, 0.02), (4.2, 1.6, -5.28), c),
-        bx((0.04, 0.3, 0.03), (4.5, 1.0, -5.27), c),
-    )
+    parts = [
+        geom.bevel_box((4.2, 1.0, -5.6), (0.8, 1.7, 0.6), 0.04, c),
+        geom.box((4.2, 1.0, -5.29), (0.72, 1.6, 0.02), c),  # tall door, proud of the front
+        geom.box((4.5, 0.35, -5.25), (0.04, 0.22, 0.03), c),  # handle
+    ]
+    for y in (0.5, 0.75, 1.0, 1.25, 1.5):  # rack-unit panels, 20 cm tall
+        parts.append(geom.box((4.2, y, -5.27), (0.6, 0.2, 0.02), rgb("rack")))
+    return geom.merge(*parts)
 
 
 def build_desk() -> geom.Mesh:
+    # Top at y 0.75 to 0.8, four legs, a drawer front with a plain handle, and a stool pushed
+    # under the desk: a seat on a post with a base disc, no backrest.
     c = rgb("desk")
-    parts = [bx((1.6, 0.05, 0.8), (5.4, 0.775, -3.95), c)]
+    parts = [geom.box((5.4, 0.775, -3.95), (1.6, 0.05, 0.8), c)]
     for x in (4.65, 6.15):
         for z in (-4.3, -3.6):
-            parts.append(bx((0.06, 0.62, 0.06), (x, 0.46, z), c))
+            parts.append(geom.box((x, 0.46, z), (0.06, 0.62, 0.06), c))
+    parts.append(geom.box((5.0, 0.66, -3.56), (0.6, 0.12, 0.03), c))  # drawer front
+    parts.append(geom.box((5.0, 0.66, -3.53), (0.14, 0.02, 0.02), rgb("ink")))  # plain handle
+    parts.append(geom.box((5.4, 0.45, -3.9), (0.36, 0.06, 0.36), c))  # stool seat
+    parts.append(geom.cyl("y", (5.4, 0.28, -3.9), 0.03, 0.28, 8, c))  # stool post
+    parts.append(geom.cyl("y", (5.4, 0.12, -3.9), 0.15, 0.04, 8, c))  # stool base disc
     return geom.merge(*parts)
 
 

@@ -2,7 +2,7 @@
   "blender": "5.3.0",
   "generator": "art/blender/build_line3.py",
   "glb": {
-    "bytes": 135472,
+    "bytes": 189208,
     "file": "public/models/line3.glb"
   },
   "groups": {
@@ -63,13 +63,13 @@
       "bounds": {
         "max": [
           2.25,
-          1.09021,
-          -0.45
+          1.10923,
+          -0.425
         ],
         "min": [
           1.75,
-          0.6,
-          -0.85
+          0.55,
+          -0.875
         ]
       },
       "budget": 250,
@@ -78,8 +78,8 @@
         0.0,
         0.0
       ],
-      "triangles": 48,
-      "vertices": 84
+      "triangles": 208,
+      "vertices": 408
     },
     "belt": {
       "albedo": null,
@@ -127,8 +127,8 @@
         0.0,
         0.0
       ],
-      "triangles": 108,
-      "vertices": 216
+      "triangles": 156,
+      "vertices": 312
     },
     "ceiling": {
       "albedo": {
@@ -237,17 +237,17 @@
     "desk": {
       "albedo": {
         "max": 0.05277,
-        "mean": 0.05277
+        "mean": 0.05264
       },
       "bounds": {
         "max": [
           6.2,
           0.8,
-          -3.55
+          -3.52
         ],
         "min": [
           4.6,
-          0.15,
+          0.1,
           -4.35
         ]
       },
@@ -257,19 +257,19 @@
         0.0,
         0.0
       ],
-      "triangles": 60,
-      "vertices": 120
+      "triangles": 152,
+      "vertices": 288
     },
     "drive": {
       "albedo": {
         "max": 0.43881,
-        "mean": 0.43881
+        "mean": 0.41523
       },
       "bounds": {
         "max": [
           3.4,
-          1.4,
-          -1.17
+          1.55,
+          -1.12
         ],
         "min": [
           2.8,
@@ -283,8 +283,8 @@
         0.0,
         0.0
       ],
-      "triangles": 48,
-      "vertices": 96
+      "triangles": 144,
+      "vertices": 288
     },
     "encoder": {
       "albedo": {
@@ -341,18 +341,18 @@
     "motor": {
       "albedo": {
         "max": 0.41681,
-        "mean": 0.41681
+        "mean": 0.39107
       },
       "bounds": {
         "max": [
           2.35,
-          1.36,
+          1.44,
           -0.95
         ],
         "min": [
           1.65,
           0.49,
-          -1.95
+          -2.04
         ]
       },
       "budget": 650,
@@ -361,8 +361,8 @@
         0.0,
         0.0
       ],
-      "triangles": 112,
-      "vertices": 192
+      "triangles": 440,
+      "vertices": 816
     },
     "noteInk": {
       "albedo": {
@@ -393,13 +393,13 @@
     "plc": {
       "albedo": {
         "max": 0.52171,
-        "mean": 0.52171
+        "mean": 0.48641
       },
       "bounds": {
         "max": [
           4.6,
           1.85,
-          -5.255
+          -5.235
         ],
         "min": [
           3.8,
@@ -413,8 +413,8 @@
         0.0,
         0.0
       ],
-      "triangles": 60,
-      "vertices": 120
+      "triangles": 128,
+      "vertices": 264
     },
     "tubes": {
       "albedo": {
@@ -498,8 +498,8 @@
   "schema": 1,
   "totals": {
     "groups": 19,
-    "triangles": 1792,
-    "vertices": 3480
+    "triangles": 2584,
+    "vertices": 5028
   },
   "units": "metres, three.js world axes (Y up)"
 }

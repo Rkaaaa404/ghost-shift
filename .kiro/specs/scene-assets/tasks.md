@@ -154,13 +154,13 @@ A task is done when its own acceptance commands pass and, for `src` changes, `np
     - `encoder`: 12-segment wheel and a centred cross arm, origin on the wheel axis (−3.7, 0.83, 0.58); mount hardware stays in `conveyor`.
     - Budgets: 1100 / 120 / 120.
     - _Requirements: 2.3, 2.6, 3.2, 4_
-  - [ ] 5.3 Drive train: `motor`, `bearing`, `drive`
+  - [x] 5.3 Drive train: `motor`, `bearing`, `drive`
     - `motor`: barrel on the z axis at (2.0, 0.9, −1.4), radius 0.32, three ring bands (thickness at least 8 cm) for cooling fins, end bell (radius 0.26) at the far end, fan cover (radius 0.3, darker) at z −1.9 to −2.0, foot plate and two lugs, a chamfered terminal box on top. Base colour `0x7cb4d4` or brighter; mean albedo stays at or above 0.37.
     - `bearing`: pillow block on the shaft at (2.0, 0.9, −0.65): base with two bolt pads, housing, collar ring.
     - `drive`: cabinet 0.6 × 1.4 × 0.4 at (3.1, 0.7, −1.4) with a chamfered door on the camera side, handle, a louvre block of 4 slats at least 8 cm tall, a conduit stub on top. Nothing at x < 2.7. No lamps.
     - Budgets: 650 / 250 / 500.
     - _Requirements: 2.1, 2.2, 2.7, 3.4, 4_
-  - [ ] 5.4 Booth: `booth`, `plc`, `desk`
+  - [x] 5.4 Booth: `booth`, `plc`, `desk`
     - `booth`: slab, back wall, right wall, roof with a lip, two front pillars (front face on z = −3.0, so the note stays on it), sill (y 0.15 to 0.5), header (y 2.3 to 2.5), beacon base on the roof at (5.2, 2.7, −4.5), a plain shelf (boards and brackets only, no objects on it) in the back-right corner, away from the PLC. Left side and the front window stay open: nothing inside `Z_window`.
     - `plc`: cabinet 0.8 × 1.7 × 0.6 at (4.2, 1.0, −5.6) with a door, a rack-unit block of plain coloured panels, neutral dark lamps or none (no status colours).
     - `desk`: top at y 0.75 to 0.8, four legs, a drawer front with a plain handle, a stool pushed under (a seat on a post; no backrest).
