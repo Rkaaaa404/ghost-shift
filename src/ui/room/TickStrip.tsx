@@ -98,9 +98,8 @@ function MarkerRow({
 
 /**
  * One marker per alarm time, up to the Cursor and no later (7.1, 7.2). Shift
- * notes written during the window (t from 0 to the Cursor) get their own row
- * of ◆ markers labelled "NOTE-2" (Should 30.3). The note before the window has
- * no place on the tape, so it is not marked.
+ * notes are not marked on the tape: they stay on the Clues page and in the
+ * shift-note sheets (Requirement 5.5).
  */
 export const TickStrip = memo(function TickStrip({
   cursor,
@@ -119,39 +118,12 @@ export const TickStrip = memo(function TickStrip({
     glyph: copy.glyph.alarm,
     className: 'gs-tick',
   }));
-  // Two notes at one second share a marker, like alarms do.
-  const notes: Marker[] = [];
-  for (const note of index.notesUpTo(cursor)) {
-    if (note.t < 0 || note.t > cursor) continue;
-    const last = notes[notes.length - 1];
-    if (last !== undefined && last.t === note.t) {
-      last.name = `${last.name}, ${note.summary}`;
-      last.label = `${last.label}, ${shortId(note.id)}`;
-    } else {
-      notes.push({
-        t: note.t,
-        name: copy.deck.tickName(wallClock(note.t), note.summary),
-        label: shortId(note.id),
-        glyph: copy.glyph.note,
-        className: 'gs-tick gs-tick-note',
-      });
-    }
-  }
 
   return (
-    <>
-      <MarkerRow
-        markers={alarms}
-        toolbarLabel={copy.deck.ticks}
-        className="gs-ticks"
-      />
-      {notes.length === 0 ? null : (
-        <MarkerRow
-          markers={notes}
-          toolbarLabel={copy.deck.noteTicks}
-          className="gs-ticks gs-ticks-notes"
-        />
-      )}
-    </>
+    <MarkerRow
+      markers={alarms}
+      toolbarLabel={copy.deck.ticks}
+      className="gs-ticks"
+    />
   );
 });

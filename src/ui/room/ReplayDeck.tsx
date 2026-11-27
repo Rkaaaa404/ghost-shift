@@ -1,9 +1,6 @@
 import { memo, useId } from 'react';
 import type { KeyboardEvent, Ref } from 'react';
 import { wallClock } from '../../engine';
-import { RadioGroup } from '../a11y/RadioGroup';
-import { VisuallyHidden } from '../a11y/VisuallyHidden';
-import { PlayerTimeText } from '../components/PlayerTime';
 import { PLAYBACK_SPEEDS, WINDOW_END_T } from '../constants';
 import { copy } from '../copy';
 import type { LedgerIndex } from '../data/ledger-index';
@@ -11,15 +8,14 @@ import { useGuideTarget } from '../onboarding/GuideContext';
 import { GuideTag } from '../onboarding/GuideTag';
 import { Scrubber } from '../panels/Scrubber';
 import { useDispatch } from '../state/context';
-import type { PlaybackState } from '../state/state';
+import type { PlaybackSpeed, PlaybackState } from '../state/state';
 import { TickStrip } from './TickStrip';
+import { deckKeyAction, type DeckKeyTarget } from './deck-keys';
 import type { Ticker } from './ticker';
 import { usePlayback } from './use-playback';
 
 interface ReplayDeckProps {
   cursor: number;
-  /** Known_End: the latest time the player has reached (D6). */
-  knownEnd: number;
   playback: PlaybackState;
   index: LedgerIndex;
   ticker: Ticker;
@@ -29,25 +25,50 @@ interface ReplayDeckProps {
   playRef?: Ref<HTMLButtonElement>;
 }
 
-function speedOptions(guided16: boolean) {
-  return PLAYBACK_SPEEDS.map((speed, i) => ({
-    value: String(speed),
-    label: copy.deck.speeds[i] ?? `${speed}x`,
-    data: {
-      'data-gs-speed': String(speed),
-      ...(guided16 && speed === 16 ? { 'data-guide-active': '' } : {}),
-    } as Readonly<Record<`data-${string}`, string>>,
-  }));
+/** Input types that take no typed text, so a Deck_Shortcut still works on them (6.6). */
+const NON_TEXT_INPUT_TYPES: ReadonlySet<string> = new Set([
+  'button',
+  'checkbox',
+  'radio',
+  'range',
+  'submit',
+  'reset',
+]);
+
+/** The kind of element a key was pressed on, for `deckKeyAction`. */
+function deckKeyTarget(target: EventTarget): DeckKeyTarget {
+  const el = target as HTMLElement;
+  if (el.isContentEditable || el.tagName === 'TEXTAREA') return 'text';
+  if (el.tagName === 'INPUT') {
+    const type = (el as HTMLInputElement).type;
+    return NON_TEXT_INPUT_TYPES.has(type) ? 'other' : 'text';
+  }
+  if (el.getAttribute('role') === 'slider') return 'slider';
+  if (el.tagName === 'BUTTON') return 'button';
+  return 'other';
+}
+
+/** The text of a speed: "1x", "4x" or "16x". */
+function speedText(speed: PlaybackSpeed): string {
+  return copy.deck.speeds[PLAYBACK_SPEEDS.indexOf(speed)] ?? `${speed}x`;
+}
+
+/** The speed after `speed` in the order 1x, 4x, 16x, wrapping to 1x (D8). */
+function nextSpeed(speed: PlaybackSpeed): PlaybackSpeed {
+  const i = PLAYBACK_SPEEDS.indexOf(speed);
+  return (
+    PLAYBACK_SPEEDS[(i + 1) % PLAYBACK_SPEEDS.length] ?? PLAYBACK_SPEEDS[0]
+  );
 }
 
 /**
- * The tape-deck controls (Requirement 5): transport, speed, Known_End jump,
- * the Big_Clock, the track with its alarm ticks and the key list. The deck
- * holds no text field, so K is safe from any control inside it (R6).
+ * The tape-deck controls (Requirement 5): Play/Pause, the Speed_Button, the
+ * Big_Clock, the track with its alarm ticks, and a visually hidden key list.
+ * The deck holds no text field, so the Deck_Shortcuts work from any control
+ * in it (6.2).
  */
 export const ReplayDeck = memo(function ReplayDeck({
   cursor,
-  knownEnd,
   playback,
   index,
   ticker,
@@ -57,24 +78,30 @@ export const ReplayDeck = memo(function ReplayDeck({
   const dispatch = useDispatch();
   const headingId = useId();
   usePlayback({ playback, cursor, dispatch, ticker });
-  const rewindGuide = useGuideTarget('rewind');
   const playGuide = useGuideTarget('play');
-  const speedGuide = useGuideTarget('speed-16');
-  const backGuide = useGuideTarget('step-back');
+  const speedGuide = useGuideTarget('speed');
   const trackGuide = useGuideTarget('track');
 
   const atEnd = cursor >= WINDOW_END_T;
   const playing = playback.status === 'playing';
   const toggle = (): void => dispatch({ type: 'playToggled' });
+  const next = nextSpeed(playback.speed);
 
-  // K works from any deck control. The slider handles its own keys and marks
-  // them as handled, so a handled event is not toggled twice.
+  // The Deck_Shortcuts (6.2). The slider and the alarm ticks handle their own
+  // keys and mark them as handled, so a handled event is not applied twice.
   const onKeyDown = (e: KeyboardEvent<HTMLElement>): void => {
-    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === 'k' || e.key === 'K') {
-      e.preventDefault();
-      toggle();
-    }
+    if (e.defaultPrevented) return;
+    const action = deckKeyAction({
+      key: e.key,
+      shiftKey: e.shiftKey,
+      ctrlKey: e.ctrlKey,
+      metaKey: e.metaKey,
+      altKey: e.altKey,
+      target: deckKeyTarget(e.target),
+    });
+    if (action === null) return;
+    e.preventDefault();
+    dispatch(action);
   };
 
   const playGlyph = atEnd ? '■' : playing ? '❚❚' : '▶';
@@ -95,25 +122,6 @@ export const ReplayDeck = memo(function ReplayDeck({
       </h2>
       <div className="gs-deck-row">
         <button
-          type="button"
-          aria-label={copy.deck.rewindName}
-          {...rewindGuide}
-          onClick={() => dispatch({ type: 'cursorSet', t: 0 })}
-        >
-          <span aria-hidden="true">⏮</span>{' '}
-          <span className="gs-deck-label">{copy.deck.rewind}</span>
-        </button>
-        <button
-          type="button"
-          aria-label={copy.deck.backName}
-          {...backGuide}
-          onClick={() => dispatch({ type: 'cursorStepped', delta: -1 })}
-        >
-          <span aria-hidden="true">◀</span>{' '}
-          <span className="gs-deck-label">{copy.deck.back}</span>
-        </button>
-        <GuideTag target="step-back" />
-        <button
           ref={playRef}
           type="button"
           className="gs-deck-play"
@@ -126,61 +134,26 @@ export const ReplayDeck = memo(function ReplayDeck({
         <GuideTag target="play" />
         <button
           type="button"
-          aria-label={copy.deck.forwardName}
-          onClick={() => dispatch({ type: 'cursorStepped', delta: 1 })}
+          aria-label={copy.deck.speedName(
+            speedText(playback.speed),
+            speedText(next),
+          )}
+          {...speedGuide}
+          onClick={() => dispatch({ type: 'speedSet', speed: next })}
         >
-          <span className="gs-deck-label">{copy.deck.forward}</span>{' '}
-          <span aria-hidden="true">▶</span>
-        </button>
-        <button
-          type="button"
-          disabled={cursor === knownEnd}
-          onClick={(e) => {
-            dispatch({ type: 'knownEndJump' });
-            // The button disables itself at Known_End, so focus moves to the
-            // Track and does not fall to the page, as "Return to" did.
-            e.currentTarget
-              .closest('.gs-deck')
-              ?.querySelector<HTMLElement>('[role="slider"]')
-              ?.focus();
-          }}
-        >
-          <PlayerTimeText
-            template={copy.deck.jumpTo}
-            time={wallClock(knownEnd)}
-          />
-        </button>
-        <RadioGroup
-          label={copy.deck.speed}
-          options={speedOptions('data-guide-active' in speedGuide)}
-          value={String(playback.speed)}
-          onChange={(v) => {
-            const speed = PLAYBACK_SPEEDS.find((s) => String(s) === v);
-            if (speed !== undefined) dispatch({ type: 'speedSet', speed });
-          }}
-        />
-        <button
-          type="button"
-          aria-label={copy.deck.previousEvent}
-          disabled={index.previousEventT(cursor) === null}
-          onClick={() => dispatch({ type: 'previousEvent' })}
-        >
-          <span aria-hidden="true">[</span>{' '}
-          <span className="gs-deck-label">{copy.deck.previousEvent}</span>
-        </button>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={playback.stopAtAlarms}
-          onClick={() => dispatch({ type: 'stopAtAlarmsToggled' })}
-        >
-          {copy.deck.stopAtAlarms}
+          {speedText(playback.speed)}
         </button>
         <div className="gs-deck-clock">
           <p className="gs-bigclock gs-mono">{wallClock(cursor)}</p>
           <p className="gs-deck-window gs-muted gs-mono">{copy.deck.window}</p>
+          {playback.stopAtAlarms ? (
+            <p className="gs-deck-window gs-muted">
+              {copy.deck.stopAtAlarmsFlag}
+            </p>
+          ) : null}
         </div>
       </div>
+      <GuideTag target="track" />
       <div className="gs-deck-track" {...trackGuide}>
         <Scrubber
           chrome="track"
@@ -191,8 +164,7 @@ export const ReplayDeck = memo(function ReplayDeck({
         />
         <TickStrip cursor={cursor} index={index} />
       </div>
-      <p id="gs-deck-keys" className="gs-deck-keys gs-muted">
-        <VisuallyHidden>{copy.deck.heading}: </VisuallyHidden>
+      <p id="gs-deck-keys" className="gs-visually-hidden">
         {copy.deck.keys}
       </p>
     </section>

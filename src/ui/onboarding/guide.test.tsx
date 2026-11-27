@@ -62,8 +62,10 @@ const hotspot = (witness: string, part: string): HTMLElement =>
   screen.getByRole('button', { name: copy.room.hotspotName(witness, part) });
 const playButton = (): HTMLElement =>
   screen.getByRole('button', {
-    name: new RegExp(`^(${copy.deck.play}|${copy.deck.pause})`),
+    name: new RegExp(`^(${copy.deck.play}|${copy.deck.pause})$`),
   });
+const speedButton = (): HTMLElement =>
+  screen.getByRole('button', { name: /^Playback speed/ });
 
 /** Shows step `n`: the counter, the title and the text. */
 function expectNote(n: number, title: string, text: string): void {
@@ -96,16 +98,23 @@ describe('guide: the seven steps in order, each waiting for its action (15.1, 16
     const second = copy.foreman.steps[1] as { title: string; text: string };
     expectNote(2, second.title, second.text);
     expect(marked()).toHaveLength(3);
-    expect(button(copy.deck.rewindName)).toHaveAttribute('data-guide-active');
-    expect(screen.getByRole('radio', { name: '16x' })).toHaveAttribute(
+    expect(speedButton()).toHaveAttribute('data-guide-active');
+    expect(document.querySelector('.gs-deck-track')).toHaveAttribute(
       'data-guide-active',
     );
     expect(playButton()).toHaveAttribute('data-guide-active');
-    expect(tags()).toEqual([copy.foreman.tag('Start, 16x, then Play')]);
+    expect(tags()).toEqual([
+      copy.foreman.tag('Speed, then Play'),
+      copy.foreman.tag('the track'),
+    ]);
     // The step 2 text names no case time (interpretation 7).
     expect(second.text).not.toMatch(/\d\d:\d\d/);
     // One of the three alone completes nothing; Play does, and focus stays on it.
-    await user.click(screen.getByRole('radio', { name: '16x' }));
+    await user.click(speedButton());
+    await user.click(speedButton());
+    expect(speedButton()).toHaveAccessibleName(
+      copy.deck.speedName('16x', '1x'),
+    );
     expect(within(note()).getByText(copy.foreman.counter(2))).toBeTruthy();
     const play = playButton();
     await user.click(play);
@@ -121,12 +130,11 @@ describe('guide: the seven steps in order, each waiting for its action (15.1, 16
     // Step 4 at Cursor 660: the alarm variant, and the step back and the track.
     const fourth = copy.foreman.steps[3] as { title: string; text: string };
     expectNote(4, fourth.title, fourth.text);
-    expect(marked()).toHaveLength(2);
-    expect(button(copy.deck.backName)).toHaveAttribute('data-guide-active');
+    expect(marked()).toHaveLength(1);
     expect(document.querySelector('.gs-deck-track')).toHaveAttribute(
       'data-guide-active',
     );
-    expect(tags()).toEqual([copy.foreman.tag('1 s back or the track')]);
+    expect(tags()).toEqual([copy.foreman.tag('the track')]);
 
     // 15.5: moving to 500 does not complete it; moving below 380 does.
     await keys(user, '{PageDown}{PageDown}');
@@ -195,11 +203,7 @@ describe('guide: the seven steps in order, each waiting for its action (15.1, 16
     expect(within(note()).getByText(copy.foreman.counter(5))).toBeTruthy();
 
     // Back at 660 the same witness already answered: its exchange is shown, and step 5 completes.
-    await user.click(
-      screen.getByRole('button', {
-        name: new RegExp(`^${copy.deck.jumpTo('')}`),
-      }),
-    );
+    await keys(user, 'J');
     expect(slider().getAttribute('aria-valuenow')).toBe('660');
     expect(within(note()).getByText(copy.foreman.counter(5))).toBeTruthy();
     await user.click(hotspot('The Belt', copy.backdrop.belt));
@@ -533,6 +537,9 @@ describe('guide: the highlight and the note never animate (16.11)', () => {
     expect(document.documentElement.dataset['effects']).toBe('reduced');
     await user.click(button(copy.foreman.gotIt));
     expect(marked()).toHaveLength(3);
-    expect(tags()).toEqual([copy.foreman.tag('Start, 16x, then Play')]);
+    expect(tags()).toEqual([
+      copy.foreman.tag('Speed, then Play'),
+      copy.foreman.tag('the track'),
+    ]);
   });
 });

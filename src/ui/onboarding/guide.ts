@@ -78,11 +78,9 @@ export function currentNote(
 /** Names of the controls a step can point at (the step table, Highlight). */
 export type GuideTarget =
   | 'got-it'
-  | 'rewind'
-  | 'speed-16'
+  | 'speed'
   | 'play'
   | 'notebook-button'
-  | 'step-back'
   | 'track'
   | 'room-witness'
   | 'witnesses-tab'
@@ -103,11 +101,11 @@ export function highlightTargets(
     case 1:
       return new Set<GuideTarget>(['got-it']);
     case 2:
-      return new Set<GuideTarget>(['rewind', 'speed-16', 'play']);
+      return new Set<GuideTarget>(['track', 'speed', 'play']);
     case 3:
       return new Set<GuideTarget>(['notebook-button']);
     case 4:
-      return new Set<GuideTarget>(['step-back', 'track']);
+      return new Set<GuideTarget>(['track']);
     case 5:
       return new Set<GuideTarget>([open ? 'witnesses-tab' : 'room-witness']);
     case 6:

@@ -131,7 +131,6 @@ export const copy = {
   /** Shape glyphs: alarm states are never colour alone. */
   glyph: {
     alarm: '▲',
-    note: '◆',
     status: '◆',
     on: '■',
     off: '□',
@@ -306,38 +305,29 @@ export const copy = {
   },
   deck: {
     heading: 'Replay deck',
-    rewind: 'Start',
-    rewindName: 'Rewind to start',
-    back: '1 s',
-    backName: 'Back one second',
     play: 'Play',
     pause: 'Pause',
     endOfTape: 'End of tape',
-    forward: '1 s',
-    forwardName: 'Forward one second',
-    jumpTo: (time: string): string => `Jump to ${time}`,
-    speed: 'Playback speed',
     speeds: ['1x', '4x', '16x'] as readonly string[],
-    stopAtAlarms: 'Stop at alarms',
     stopAtAlarmsFlag: 'Stops at alarms',
     stopAtAlarmsAnnounce: (on: boolean): string =>
       on ? 'Stop at alarms on' : 'Stop at alarms off',
     speedName: (current: string, next: string): string =>
       `Playback speed ${current}. Press to change to ${next}`,
-    previousEvent: 'Previous event',
     window: '01:50:00–02:05:00',
     ticks: 'Alarms so far',
-    noteTicks: 'Shift notes so far',
     tickName: (time: string, summaries: string): string =>
       `${time}: ${summaries}`,
     pausedAt: (time: string): string => `Paused at ${time}`,
-    keys: 'Space or K: play/pause · ←/→: 1 s · Shift+←/→: 10 s · Home/End: start/end · [: previous event',
+    keys: 'Space or K: play/pause · ←/→: 1 s · Shift+←/→: 10 s · Page Up/Down: 1 min · Home/End: start/end · [: previous event · J: jump to furthest · A: stop at alarms',
     keysFull: [
       'Left and Right arrows: 1 second',
       'Shift with the arrows: 10 seconds',
       'Page Up and Page Down: 60 seconds',
       'Home and End: start and end of the tape',
       '[ : previous event',
+      'J: jump to the furthest time you reached',
+      'A: stop at alarms on or off',
       'Space or K: play or pause',
       'Escape: close the open window',
     ] as readonly string[],
@@ -446,9 +436,9 @@ export const copy = {
     /** The target named in each step's tag. */
     tags: [
       'Got it',
-      'Start, 16x, then Play',
+      'Speed, then Play',
       'Notebook',
-      '1 s back or the track',
+      'the track',
       'a machine',
       'a Pin button',
       'Accuse',
@@ -463,7 +453,7 @@ export const copy = {
       },
       {
         title: 'Play the replay',
-        text: 'This deck replays the night like a tape. Press Start, choose 16x, then press Play. At 16x the whole night plays in under a minute.',
+        text: 'This deck replays the night like a tape. Press the speed button until it shows 16x, then press Play. At 16x the whole night plays in under a minute.',
       },
       {
         title: 'Open the notebook',
@@ -471,7 +461,7 @@ export const copy = {
       },
       {
         title: 'The loudest alarm is not always the cause',
-        text: 'The last alarm is the loudest one. Trouble usually starts earlier and quieter. Go back before the first alarm and find the reading that left normal first.',
+        text: 'The last alarm is the loudest one. Trouble usually starts earlier and quieter. Go back before the first alarm. Use the track or the left arrow to find the reading that left normal first.',
       },
       {
         title: 'Ask a machine',

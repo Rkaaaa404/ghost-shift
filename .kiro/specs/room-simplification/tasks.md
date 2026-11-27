@@ -109,15 +109,15 @@ Manual results (browser, GPU) are never invented. A task that needs a browser th
     - _Requirements: 1.1, 1.2, 1.3, 1.8, 1.9, 2.1, 2.2, 2.3, 2.4_
   - [x] 6.3 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test` all pass
 
-- [ ] 7. Replay deck
-  - [ ] 7.1 Deck shortcuts (additive)
+- [x] 7. Replay deck
+  - [x] 7.1 Deck shortcuts (additive)
     - New `room/deck-keys.ts`: `deckKeyAction(event)` as in the design's table. It returns `null` for modified keys, for a text-field target and for Space or Enter on a button.
     - `room/ReplayDeck.tsx`: its `onKeyDown` calls `deckKeyAction` when `!e.defaultPrevented`, prevents default and dispatches. K keeps working. The old buttons stay.
     - New `room/deck-keys.test.ts` (Node): every row of the table, the `null` cases, and that Shift changes arrows to 10.
     - New `room/deck-keys.pbt.test.tsx` (P-S4): for all sequences of keys from the table, the state after sending them to the Track equals the state after sending them to the Play button, on a rendered deck over the real reducer. `numRuns` 100; dedicated arbitraries for step keys, jump keys (`J` after a backward scrub, so it moves the Cursor), and `A`; each counted. Run three times.
     - Test: `npx vitest run src/ui/room/deck-keys.test.ts src/ui/room/deck-keys.pbt.test.tsx src/ui/room/ReplayDeck.test.tsx`.
     - _Requirements: 6.1, 6.2, 6.3, 6.6, D7, D9_
-  - [ ] 7.2 Simplify the deck
+  - [x] 7.2 Simplify the deck
     - `room/ReplayDeck.tsx`: keep Play/Pause, add `SpeedButton` (text from `copy.deck.speeds`, `aria-label` from `copy.deck.speedName(current, next)`, cycles with `speedSet`), the Big_Clock and window, the Track and `TickStrip`. Remove the Rewind, Step back, Step forward, Jump, Previous event, Stop at alarms and `RadioGroup` controls. Show `copy.deck.stopAtAlarmsFlag` beside the clock only while `playback.stopAtAlarms`. The key list becomes a visually hidden `p#gs-deck-keys` with the text of `copy.deck.keys`.
     - `copy.deck.keysFull` gains "J: jump to the furthest time you reached" and "A: stop at alarms on or off". Remove the dead `copy.deck` keys of the design's removed list that now have no reader.
     - Guide wiring for the removed controls (minimal; task 10 rewrites the guide): in `onboarding/guide.ts` rename `GuideTarget` `speed-16` to `speed`, drop `rewind` and `step-back`; step 2 targets `track`, `speed`, `play`; step 4 target `track`. Change the text of step 2 and step 4 in `copy.foreman` so they name the speed button, the track and the left arrow, not the removed buttons, and update `copy.foreman.tags`.
@@ -126,11 +126,11 @@ Manual results (browser, GPU) are never invented. A task that needs a browser th
     - New cases: the deck's interactive items are exactly Play, the Speed_Button, the slider and the alarm toolbar; the Speed_Button cycles 1x → 4x → 16x → 1x and its name states current and next; the "Stops at alarms" text shows only while on.
     - Test: `npx vitest run src/ui`.
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.7, 5.8, 5.9, 6.5_
-  - [ ] 7.3 Remove the note tick row
+  - [x] 7.3 Remove the note tick row
     - `room/TickStrip.tsx`: drop the note `MarkerRow` and its code. `copy.deck.noteTicks` goes. Update `TickStrip.test.tsx` and `TickStrip.pbt.test.tsx` (note cases removed, alarm cases and the tick no-future property kept; vacuity guards still counted). Run the pbt file three times.
     - Test: `npx vitest run src/ui/room/TickStrip.test.tsx src/ui/room/TickStrip.pbt.test.tsx`.
     - _Requirements: 5.4, 5.5_
-  - [ ] 7.4 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test` all pass
+  - [x] 7.4 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test` all pass
 
 - [ ] 8. Room controls and the switch to the witness sheet
   - [ ] 8.1 Collapse the scene's Witness_List (`src/scene/scene.css` and its tests only)

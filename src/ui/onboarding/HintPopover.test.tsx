@@ -135,9 +135,8 @@ describe('hint popover: tier 3 behind a confirmation (18.4, 18.11, R10)', () => 
     const { user } = await openRoom();
     await scrubTo(user, 371);
     await pin(user, A);
-    await user.click(
-      screen.getByRole('button', { name: copy.deck.jumpTo('02:01:00') }),
-    );
+    screen.getByRole('slider', { name: copy.scrub.label }).focus();
+    await user.keyboard('J');
     await toTier3(user);
     await user.click(another());
     await user.click(

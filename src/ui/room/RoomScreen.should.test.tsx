@@ -27,8 +27,6 @@ const slider = (): HTMLElement =>
   screen.getByRole('slider', { name: copy.scrub.label });
 const polite = (): string =>
   document.querySelector('[data-live="polite"]')?.textContent ?? '';
-const deck = (): HTMLElement =>
-  screen.getByRole('region', { name: copy.deck.heading });
 
 /** Pins an entry from its Machine_Card, the place a sample's Pin_Control lives. */
 async function pinFromMachines(user: RoomUser, id: string): Promise<void> {
@@ -37,26 +35,25 @@ async function pinFromMachines(user: RoomUser, id: string): Promise<void> {
 }
 
 describe('Jump to Known_End (replaces Return to, Should 24.2; 5.6, R3)', () => {
-  const jump = (name: string | RegExp): HTMLElement =>
-    within(deck()).getByRole('button', { name });
+  /** The J key on the Track, the one way to jump now that the button is gone (6.2). */
+  const jumpKey = async (user: RoomUser): Promise<void> => {
+    slider().focus();
+    await user.keyboard('J');
+  };
 
-  it('is disabled while the cursor is at the furthest second visited', async () => {
-    await openRoom();
-    expect(jump(/^Jump to/)).toBeDisabled();
+  it('does nothing while the cursor is at the furthest second visited', async () => {
+    const { user } = await openRoom();
+    expect(slider().getAttribute('aria-valuenow')).toBe('660');
+    await jumpKey(user);
+    expect(slider().getAttribute('aria-valuenow')).toBe('660');
   });
 
-  it('names the furthest second, marks it as a time the player chose, and jumps to it', async () => {
+  it('jumps to the furthest second with J, and the Track keeps focus', async () => {
     const { user } = await openRoom();
     await scrubTo(user, 400);
-    const button = jump(copy.deck.jumpTo(wallClock(660)));
-    expect(button).toBeEnabled();
-    expect(button.querySelector('time[data-player-time]')?.textContent).toBe(
-      wallClock(660),
-    );
-    await user.click(button);
+    await jumpKey(user);
     expect(slider().getAttribute('aria-valuenow')).toBe('660');
-    // The button stays in the deck and is disabled again; focus moves to the Track instead of falling to the page.
-    expect(jump(/^Jump to/)).toBeDisabled();
+    // Focus stays on the Track; it does not fall to the page.
     expect(document.activeElement).toBe(slider());
   });
 
@@ -64,7 +61,7 @@ describe('Jump to Known_End (replaces Return to, Should 24.2; 5.6, R3)', () => {
     const { user } = await openRoom();
     await scrubTo(user, 800);
     await scrubTo(user, 100);
-    await user.click(jump(copy.deck.jumpTo(wallClock(800))));
+    await jumpKey(user);
     expect(slider().getAttribute('aria-valuenow')).toBe('800');
   });
 });
@@ -445,8 +442,10 @@ describe('Guide dim layer (Should 32.2)', () => {
       'aria-selected',
       'true',
     );
-    await user.click(screen.getByRole('button', { name: /Play/ }));
-    expect(screen.getByRole('button', { name: /Pause/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: copy.deck.play }));
+    expect(
+      screen.getByRole('button', { name: copy.deck.pause }),
+    ).toBeInTheDocument();
   });
 
   it('is a static layer that takes no pointer events', () => {

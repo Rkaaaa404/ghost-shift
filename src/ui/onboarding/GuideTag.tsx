@@ -6,11 +6,9 @@ import type { GuideTarget } from './guide';
 /** Index into `copy.foreman.tags` for each target: the words the tag names. */
 const TAG_INDEX: Readonly<Record<GuideTarget, number>> = {
   'got-it': 0,
-  rewind: 1,
-  'speed-16': 1,
+  speed: 1,
   play: 1,
   'notebook-button': 2,
-  'step-back': 3,
   track: 3,
   'room-witness': 4,
   'witnesses-tab': 4,

@@ -85,61 +85,12 @@ describe('TickStrip (7.1 to 7.7)', () => {
   });
 });
 
-describe('TickStrip shift notes (Should 30.3)', () => {
-  const noteTicks = (): HTMLElement[] =>
-    within(
-      screen.getByRole('toolbar', { name: 'Shift notes so far' }),
-    ).queryAllByRole('button');
-
-  it('has no note row before the first note on the tape (339)', () => {
-    setup(339);
-    expect(screen.queryByRole('toolbar', { name: 'Shift notes so far' })).toBe(
-      null,
-    );
-  });
-
-  it('marks NOTE-2 at 340 with a diamond, a label and a time, and never the note from before the shift', () => {
-    setup(340);
-    const [only, ...rest] = noteTicks();
-    expect(rest).toHaveLength(0);
-    expect(only?.textContent).toContain('◆');
-    expect(only?.textContent).toContain('NOTE-2');
-    expect(only?.textContent).not.toContain('NOTE-1');
-    expect(only?.getAttribute('aria-label')).toMatch(/^01:55:40: /);
-    expect(parseFloat(only?.style.left ?? '')).toBeCloseTo(
-      (340 / 900) * 100,
-      2,
-    );
-  });
-
-  it('adds NOTE-3 at 660 and keeps the alarm row unchanged', () => {
-    const { ticks } = setup(660);
-    expect(noteTicks().map((b) => b.textContent)).toEqual([
-      '◆ NOTE-2',
-      '◆ NOTE-3',
-    ]);
-    expect(ticks().map((b) => b.textContent)).toEqual([
-      '▲ ALM-1',
-      '▲ ALM-2, ALM-3',
-    ]);
-  });
-
-  it('jumps back to the note time and pauses', async () => {
-    const { user } = setup(660, {
-      playback: { status: 'playing', speed: 1, stopAtAlarms: false },
-    });
-    await user.click(noteTicks()[0] as HTMLElement);
-    expect(screen.getByTestId('cursor').textContent).toBe('340');
-    expect(screen.getByTestId('status').textContent).toBe('paused');
-  });
-
-  it('is its own tab stop with arrow keys', async () => {
-    const { user } = setup(660);
-    const [a, b] = noteTicks();
-    expect(a).toHaveAttribute('tabindex', '0');
-    expect(b).toHaveAttribute('tabindex', '-1');
-    a?.focus();
-    await user.keyboard('{ArrowRight}');
-    expect(b).toHaveFocus();
+describe('TickStrip has no shift-note row (Requirement 5.5)', () => {
+  it('shows only the alarm toolbar once notes are on the tape, at 660', () => {
+    setup(660);
+    expect(screen.getAllByRole('toolbar')).toHaveLength(1);
+    expect(screen.getByRole('toolbar', { name: 'Alarms so far' })).toBeTruthy();
+    expect(screen.queryByRole('toolbar', { name: /Shift notes/ })).toBeNull();
+    expect(screen.queryByText(/NOTE-/)).toBeNull();
   });
 });

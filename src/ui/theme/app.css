@@ -800,11 +800,6 @@ html[data-effects='reduced'] *::after {
   white-space: nowrap;
 }
 
-.gs-deck-keys {
-  margin: 0.25rem 0 0;
-  font-size: 0.8rem;
-}
-
 /* Term buttons and popovers (investigation-room 6). */
 .gs-term {
   position: relative;

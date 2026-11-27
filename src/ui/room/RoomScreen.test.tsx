@@ -152,7 +152,7 @@ describe('Top_Bar (1.3)', () => {
   it('moves focus to Play/Pause when the room opens', async () => {
     await openRoom();
     expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: new RegExp(copy.deck.play) }),
+      screen.getByRole('button', { name: copy.deck.play }),
     );
   });
 });
@@ -211,9 +211,8 @@ describe('error boundaries (1.8)', () => {
     expect(screen.queryByRole('main')).toBeNull();
     await user.click(screen.getByRole('button', { name: copy.room.notebook }));
     expect(screen.getByRole('tablist')).toBeInTheDocument();
-    await user.click(
-      screen.getByRole('button', { name: copy.deck.forwardName }),
-    );
+    screen.getByRole('slider', { name: copy.scrub.label }).focus();
+    await user.keyboard('{ArrowRight}');
     expect(
       screen
         .getByRole('slider', { name: copy.scrub.label })
@@ -381,9 +380,8 @@ describe('the deck and the Top_Bar with the Notebook open (8.2)', () => {
     const { user } = await openRoom();
     await openPage(user, 'machines');
     const slider = screen.getByRole('slider', { name: copy.scrub.label });
-    await user.click(
-      screen.getByRole('button', { name: copy.deck.forwardName }),
-    );
+    slider.focus();
+    await user.keyboard('{ArrowRight}');
     expect(slider.getAttribute('aria-valuenow')).toBe('661');
     await user.click(screen.getByRole('button', { name: copy.room.menu }));
     expect(
@@ -589,9 +587,7 @@ describe('motion and flashing (6.9, 23.1, 23.2, 23.3)', () => {
       });
       const slider = screen.getByRole('slider', { name: copy.scrub.label });
       const before = Number(slider.getAttribute('aria-valuenow'));
-      await user.click(
-        screen.getByRole('button', { name: new RegExp(copy.deck.play) }),
-      );
+      await user.click(screen.getByRole('button', { name: copy.deck.play }));
       act(() => {
         vi.advanceTimersByTime(3000);
       });

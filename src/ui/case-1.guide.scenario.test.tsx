@@ -95,19 +95,20 @@ describe('Case 1, the guided first case with the keyboard alone (4.9, 21.3, 22.1
     await user.keyboard('{Enter}');
     expectStep(2);
 
-    // (2) Start, 16x, Play. Playing completes the step; the guide never waits on a timer.
-    await tabTo(user, copy.deck.rewindName);
-    await user.keyboard('{Enter}');
+    // (2) Home on the Track, speed 16x, then Play. Playing completes the step; the guide never waits on a timer.
+    await tabTo(user, copy.scrub.label);
+    await user.keyboard('{Home}');
     expect(cursor()).toBe(0);
     expectStep(2);
-    await tabTo(user, '1x', 'radio');
-    await press(user, '{ArrowRight}', 2);
-    expect(screen.getByRole('radio', { name: '16x' })).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
+    await user.tab({ shift: true });
+    expect(document.activeElement).toHaveAccessibleName(/^Playback speed/);
+    await user.keyboard('{Enter}{Enter}');
+    expect(
+      screen.getByRole('button', { name: /^Playback speed/ }),
+    ).toHaveTextContent(/^16x$/);
     expectStep(2);
-    await tabTo(user, new RegExp(copy.deck.play));
+    await user.tab({ shift: true });
+    expect(document.activeElement).toHaveAccessibleName(copy.deck.play);
     await user.keyboard('{Enter}');
     expectStep(3);
     // A few seconds of tape at 16x, then Pause.
@@ -131,10 +132,10 @@ describe('Case 1, the guided first case with the keyboard alone (4.9, 21.3, 22.1
     expect(document.activeElement).toHaveAccessibleName(copy.notebook.machines);
     expectStep(4);
 
-    // (4) No alarm is visible at the Cursor, so the note says so and one Step back completes it.
+    // (4) No alarm is visible at the Cursor, so the note says so and one step back on the Track completes it.
     expect(within(note()).getByText(copy.foreman.step4NoAlarm)).toBeDefined();
-    await tabTo(user, copy.deck.backName);
-    await user.keyboard('{Enter}');
+    await tabTo(user, copy.scrub.label);
+    await user.keyboard('{ArrowLeft}');
     expect(cursor()).toBe(paused - 1);
     expectStep(5);
 

@@ -22,7 +22,6 @@ function setup(cursor: number, extra: Partial<UiState> = {}) {
       <>
         <ReplayDeck
           cursor={s.cursor}
-          knownEnd={s.maxVisited}
           playback={s.playback}
           index={data.index}
           ticker={fakeTicker()}
@@ -46,26 +45,22 @@ function setup(cursor: number, extra: Partial<UiState> = {}) {
   return { ...out, read };
 }
 
-describe('ReplayDeck controls (5.1 to 5.11)', () => {
-  it('lists the controls in the 5.2 order', () => {
+/** The deck's buttons that sit outside the alarm toolbar. */
+function deckButtons(): HTMLElement[] {
+  const deck = screen.getByRole('region', { name: copy.deck.heading });
+  return [...deck.querySelectorAll<HTMLElement>('button')].filter(
+    (b) => !b.closest('[role="toolbar"]'),
+  );
+}
+
+describe('ReplayDeck controls (5.1 to 5.9)', () => {
+  it('offers exactly Play/Pause and the Speed_Button, then the Track and its alarm ticks', () => {
     setup(380);
+    const names = deckButtons().map(
+      (b) => b.getAttribute('aria-label') ?? b.textContent?.trim(),
+    );
+    expect(names).toEqual(['▶ Play', copy.deck.speedName('1x', '4x')]);
     const deck = screen.getByRole('region', { name: copy.deck.heading });
-    const names = [...deck.querySelectorAll<HTMLElement>('button')]
-      .filter((b) => !b.closest('[role="toolbar"]'))
-      .map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim());
-    expect(names).toEqual([
-      'Rewind to start',
-      'Back one second',
-      '▶ Play',
-      'Forward one second',
-      'Jump to 02:01:00',
-      '1x',
-      '4x',
-      '16x',
-      'Previous event',
-      // The optional Should 30.1 switch comes after the required controls (5.2).
-      'Stop at alarms',
-    ]);
     expect(
       within(deck).getByRole('slider', { name: 'Scrub time' }),
     ).toBeTruthy();
@@ -74,42 +69,31 @@ describe('ReplayDeck controls (5.1 to 5.11)', () => {
     ).toBeTruthy();
   });
 
-  it('keeps the transport words in label spans, so a narrow deck can shorten them and the names stay', () => {
+  it('has no Rewind, step, Jump, Previous event, speed radio or Stop-at-alarms control', () => {
     setup(380);
-    const deck = screen.getByRole('region', { name: copy.deck.heading });
-    for (const name of [
-      'Rewind to start',
-      'Back one second',
-      'Forward one second',
-      'Previous event',
-    ]) {
-      const button = within(deck).getByRole('button', { name });
-      expect(button.getAttribute('aria-label')).toBe(name);
-      expect(button.querySelector('.gs-deck-label')).not.toBeNull();
-    }
+    expect(
+      screen.queryByRole('button', {
+        name: /Rewind|Back one second|Forward one second|Jump to|Previous event/,
+      }),
+    ).toBeNull();
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.queryByRole('switch')).toBeNull();
   });
-  it('Start, step back and step forward move the cursor', async () => {
-    const { user, read } = setup(380);
-    await user.click(screen.getByRole('button', { name: 'Back one second' }));
-    expect(read('cursor')).toBe('379');
-    await user.click(
-      screen.getByRole('button', { name: 'Forward one second' }),
-    );
-    await user.click(
-      screen.getByRole('button', { name: 'Forward one second' }),
-    );
-    expect(read('cursor')).toBe('381');
-    await user.click(screen.getByRole('button', { name: 'Rewind to start' }));
-    expect(read('cursor')).toBe('0');
+
+  it('shows the Big_Clock and the fixed window', () => {
+    setup(380);
+    expect(screen.getByText('01:56:20')).toBeInTheDocument();
+    expect(screen.getByText(copy.deck.window)).toBeInTheDocument();
   });
 
   it('Play changes both shape and word, and Pause changes them back', async () => {
     const { user, read } = setup(380);
-    const play = screen.getByRole('button', { name: /Play/ });
+    const play = screen.getByRole('button', { name: /^Play$/ });
     expect(play.textContent).toContain('▶');
     await user.click(play);
     expect(read('status')).toBe('playing');
-    const pause = screen.getByRole('button', { name: /Pause/ });
+    const pause = screen.getByRole('button', { name: /^Pause$/ });
     expect(pause.textContent).toContain('❚❚');
     expect(pause.textContent).not.toContain('Play');
     await user.click(pause);
@@ -123,53 +107,51 @@ describe('ReplayDeck controls (5.1 to 5.11)', () => {
     expect(end.textContent).toContain('■');
   });
 
-  it('Jump to the Known_End is a Player_Time and is disabled at Known_End', async () => {
+  it('the Speed_Button cycles 1x, 4x, 16x and back, and its name states the current and the next speed (5.2)', async () => {
     const { user, read } = setup(380);
-    const jump = screen.getByRole('button', { name: 'Jump to 02:01:00' });
-    expect(jump.querySelector('time[data-player-time]')?.textContent).toBe(
-      '02:01:00',
-    );
-    expect(jump).toBeEnabled();
-    await user.click(jump);
-    expect(read('cursor')).toBe('660');
-    expect(jump).toBeDisabled();
-  });
+    const speed = (): HTMLElement =>
+      screen.getByRole('button', { name: /^Playback speed/ });
 
-  it('Speed is a radio group that defaults to 1x and keeps the play status', async () => {
-    const { user, read } = setup(380);
-    const group = screen.getByRole('radiogroup', { name: copy.deck.speed });
-    expect(within(group).getByRole('radio', { name: '1x' })).toBeChecked();
-    await user.click(screen.getByRole('button', { name: /Play/ }));
-    await user.click(within(group).getByRole('radio', { name: '16x' }));
+    expect(speed()).toHaveTextContent(/^1x$/);
+    expect(speed()).toHaveAccessibleName(copy.deck.speedName('1x', '4x'));
+
+    await user.click(speed());
+    expect(read('speed')).toBe('4');
+    expect(speed()).toHaveTextContent(/^4x$/);
+    expect(speed()).toHaveAccessibleName(copy.deck.speedName('4x', '16x'));
+
+    await user.click(speed());
     expect(read('speed')).toBe('16');
-    expect(read('status')).toBe('playing');
+    expect(speed()).toHaveAccessibleName(copy.deck.speedName('16x', '1x'));
+
+    await user.click(speed());
+    expect(read('speed')).toBe('1');
+    expect(speed()).toHaveTextContent(/^1x$/);
   });
 
-  it('Previous event jumps back and is disabled before the first event', async () => {
+  it('the speed persists while paused and does not change the status', async () => {
     const { user, read } = setup(380);
-    const prev = screen.getByRole('button', { name: /Previous event/ });
-    await user.click(prev);
-    expect(read('cursor')).toBe('340');
-    expect(prev).toBeDisabled();
-  });
-
-  it('"Stop at alarms" is an off-by-default switch that keeps the cursor and status (Should 30.1)', async () => {
-    const { user, read } = setup(380);
-    const stop = screen.getByRole('switch', { name: copy.deck.stopAtAlarms });
-    expect(stop).toHaveAttribute('aria-checked', 'false');
-    await user.click(stop);
-    expect(stop).toHaveAttribute('aria-checked', 'true');
-    expect(read('cursor')).toBe('380');
+    await user.click(screen.getByRole('button', { name: /^Playback speed/ }));
+    await user.click(screen.getByRole('button', { name: /^Playback speed/ }));
+    expect(read('speed')).toBe('16');
     expect(read('status')).toBe('paused');
-    await user.click(stop);
-    expect(stop).toHaveAttribute('aria-checked', 'false');
   });
 
-  it('shows the Big_Clock, the window line and the key list', () => {
+  it('shows "Stops at alarms" beside the clock only while the setting is on (5.9)', () => {
+    const { unmount } = setup(380);
+    expect(screen.queryByText(copy.deck.stopAtAlarmsFlag)).toBeNull();
+    unmount();
+    setup(380, {
+      playback: { status: 'paused', speed: 1, stopAtAlarms: true },
+    });
+    expect(screen.getByText(copy.deck.stopAtAlarmsFlag)).toBeInTheDocument();
+  });
+
+  it('keeps the key list as visually hidden text, and points the Track at it (5.8)', () => {
     setup(380);
-    expect(screen.getByText('01:56:20')).toBeInTheDocument();
-    expect(screen.getByText(copy.deck.window)).toBeInTheDocument();
-    expect(screen.getByText(copy.deck.keys)).toBeInTheDocument();
+    const keys = document.getElementById('gs-deck-keys');
+    expect(keys).toHaveClass('gs-visually-hidden');
+    expect(keys?.textContent).toBe(copy.deck.keys);
     expect(screen.getByRole('slider', { name: 'Scrub time' })).toHaveAttribute(
       'aria-describedby',
       'gs-deck-keys',
@@ -177,7 +159,7 @@ describe('ReplayDeck controls (5.1 to 5.11)', () => {
   });
 });
 
-describe('ReplayDeck keys (5.9, R6)', () => {
+describe('ReplayDeck keys (6.2, 6.6)', () => {
   it('K on the slider toggles once', async () => {
     const { user, read } = setup(380);
     screen.getByRole('slider').focus();
@@ -196,7 +178,7 @@ describe('ReplayDeck keys (5.9, R6)', () => {
 
   it('K on a deck button toggles', async () => {
     const { user, read } = setup(380);
-    screen.getByRole('button', { name: 'Back one second' }).focus();
+    screen.getByRole('button', { name: /^Playback speed/ }).focus();
     await user.keyboard('k');
     expect(read('status')).toBe('playing');
   });

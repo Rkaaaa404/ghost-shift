@@ -26,7 +26,7 @@ import { DEFAULT_SCENE_LOADER } from '../panels/SceneSlot';
 import type { SceneLoader } from '../panels/SceneSlot';
 import { PinStateContext } from '../state/context';
 import type { PinState } from '../state/context';
-import { knownEnd, visiblePins } from '../state/selectors';
+import { visiblePins } from '../state/selectors';
 import type { GuideState, UiState } from '../state/state';
 import { objectiveInput, objectiveText } from './objective';
 import { ReplayDeck } from './ReplayDeck';
@@ -274,7 +274,6 @@ export function RoomScreen({
             <PanelBoundary heading={copy.deck.heading}>
               <ReplayDeck
                 cursor={state.cursor}
-                knownEnd={knownEnd(state)}
                 playback={state.playback}
                 index={data.index}
                 ticker={ticker}

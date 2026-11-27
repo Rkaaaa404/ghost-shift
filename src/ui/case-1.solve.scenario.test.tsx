@@ -69,7 +69,7 @@ describe('Case 1, solved with the keyboard alone (22.3, 22.4, 27.3)', () => {
       screen.queryByRole('complementary', { name: copy.foreman.region }),
     ).toBeNull();
     expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: new RegExp(copy.deck.play) }),
+      screen.getByRole('button', { name: copy.deck.play }),
     );
     expect(document.querySelector('.gs-scene')).toBeNull();
 
