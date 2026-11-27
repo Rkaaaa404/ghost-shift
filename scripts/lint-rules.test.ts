@@ -329,3 +329,23 @@ describe('investigation-scene lint rules', () => {
     expect(await errorCount(code, filePath)).toBeGreaterThanOrEqual(1);
   });
 });
+
+describe('scene test-support lint rules', () => {
+  it('accepts node:fs in src/scene/test-support', async () => {
+    const code =
+      "import { readFileSync } from 'node:fs';\nexport const x = readFileSync;\n";
+    expect(await errorCount(code, 'src/scene/test-support/x.ts')).toBe(0);
+  });
+
+  it('still rejects node:fs in shipped src/scene files', async () => {
+    const code =
+      "import { readFileSync } from 'node:fs';\nexport const x = readFileSync;\n";
+    expect(await errorCount(code, 'src/scene/x.ts')).toBeGreaterThanOrEqual(1);
+  });
+
+  it('still rejects src/engine imports in src/scene/test-support', async () => {
+    expect(
+      await errorCount("import '../engine';\n", 'src/scene/test-support/x.ts'),
+    ).toBeGreaterThanOrEqual(1);
+  });
+});

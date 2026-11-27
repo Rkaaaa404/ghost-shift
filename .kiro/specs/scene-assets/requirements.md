@@ -41,7 +41,7 @@ Requirements 3.3 (no human figure), 3.4 (no foreign object or jam point) and 3.6
 ## Decisions made (override if you disagree)
 
 1. **D1 · One glb, one mesh per group.** Object names equal the `GEOMETRY_GROUPS` entries. The file holds no materials, textures, images, cameras, lights, animations or skins.
-2. **D2 · Vertex colours carry the palette.** Colours are a `FLOAT_COLOR` attribute with linear values, exported as `COLOR_0`. No palette texture. Reasons: the file stays parseable in Node, and no text or signage can hide in a texture.
+2. **D2 · Vertex colours carry the palette.** The script authors a `FLOAT_COLOR` corner attribute with linear values, and the exporter writes it as `COLOR_0` normalised `UNSIGNED_SHORT` (design.md F3). No palette texture. Reasons: the file stays parseable in Node, and no text or signage can hide in a texture.
 3. **D3 · Materials stay in code.** PSX Lambert materials, the belt stripe `DataTexture` and the additive cone material are created in `resources.ts`, as today. The glb supplies only geometry and group origins.
 4. **D4 · Authored in game coordinates.** The Python geometry core uses three.js world axes (X right, Y up, Z toward the camera) and the legacy numbers. Conversion to Blender Z-up happens once, when objects are created. The glTF exporter converts back to Y-up.
 5. **D5 · Origins.** Every group has its origin at the world origin except `encoder` (wheel axis), `beaconLamp` and `beaconCones` (lamp centre).

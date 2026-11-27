@@ -52,7 +52,7 @@ A task is done when its own acceptance commands pass and, for `src` changes, `np
     - Acceptance: `npx vitest run src/scene/assets/read-glb.test.ts` passes; `npm run typecheck`; `npm run lint`; `npx vitest run src/scene/imports.test.ts src/scene/source-rules.test.ts` pass (the new shipped file imports only `three/addons/*` and `three`).
     - If `parseAsync` throws in Node: stop and report (design Risks).
     - _Requirements: 6.1, 9.3, A5_
-  - [ ] 1.3 Let test-support helpers import Node built-ins
+  - [x] 1.3 Let test-support helpers import Node built-ins
     - In `eslint.config.js` append, after the existing scene blocks, a block for `src/scene/test-support/**/*.ts` identical to the existing scene test block (`paths: scenePaths`, `patterns: scenePatterns`). In `scripts/lint-rules.test.ts` add cases: `import { readFileSync } from 'node:fs'` in `src/scene/test-support/x.ts` gives 0 errors; the same line in `src/scene/x.ts` still gives an error; `import '../engine'` in `src/scene/test-support/x.ts` still gives an error.
     - Acceptance: `npx vitest run scripts/lint-rules.test.ts` passes; `npm run lint` passes.
     - _Requirements: 14.3_

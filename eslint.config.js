@@ -288,4 +288,14 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // scene-assets (Requirement 14.3): test-support helpers are test code and may import Node built-ins (node:fs).
+    files: ['src/scene/test-support/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { paths: scenePaths, patterns: scenePatterns },
+      ],
+    },
+  },
 );
