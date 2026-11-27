@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { copy } from '../../copy';
+import { useDispatch } from '../../state/context';
 import type { UiState } from '../../state/state';
 import { caseDataFor, readyState } from '../../test-support/arbitraries';
 import { createFakeWorker } from '../../test-support/fake-worker';
@@ -9,26 +10,38 @@ import { UnderTheHood } from './UnderTheHood';
 
 const data = caseDataFor();
 
+/** The disclosure as the Witness_Sheet renders it: its toggle dispatches `witnessHoodToggled`. */
+function Hood({
+  s,
+  worker,
+}: {
+  s: UiState;
+  worker?: Worker | undefined;
+}): React.JSX.Element {
+  const dispatch = useDispatch();
+  return (
+    <UnderTheHood
+      expanded={s.witnessPanel.underTheHood}
+      cursor={s.cursor}
+      index={data.index}
+      worker={worker}
+      onToggle={() => dispatch({ type: 'witnessHoodToggled' })}
+    />
+  );
+}
+
 function setup(options: { worker?: Worker; open?: boolean } = {}) {
   const state = readyState(data, {
     cursor: 380,
     maxVisited: 660,
-    notebook: {
+    witnessPanel: {
       open: true,
-      page: 'machines',
       underTheHood: options.open ?? false,
       revealSeq: null,
     },
   });
   return renderWithReducer(
-    (s: UiState) => (
-      <UnderTheHood
-        expanded={s.notebook.underTheHood}
-        cursor={s.cursor}
-        index={data.index}
-        worker={options.worker}
-      />
-    ),
+    (s: UiState) => <Hood s={s} worker={options.worker} />,
     { state, data },
   );
 }

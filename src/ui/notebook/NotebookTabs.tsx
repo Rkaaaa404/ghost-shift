@@ -5,12 +5,7 @@ import { useGuideTarget } from '../onboarding/GuideContext';
 import { useDispatch } from '../state/context';
 import type { NotebookPage } from '../state/state';
 
-export const NOTEBOOK_PAGES: readonly NotebookPage[] = [
-  'machines',
-  'witnesses',
-  'clues',
-  'accuse',
-];
+export const NOTEBOOK_PAGES: readonly NotebookPage[] = ['clues', 'accuse'];
 
 /** Element ids of a tab and its panel, from the notebook's id prefix. */
 export const tabId = (prefix: string, page: NotebookPage): string =>
@@ -18,37 +13,32 @@ export const tabId = (prefix: string, page: NotebookPage): string =>
 export const panelId = (prefix: string): string => `${prefix}-panel`;
 
 /**
- * The four Page tabs (8.3, 8.9): a roving tabindex, arrows, Home and End, and
- * selection that follows focus. The selected tab is marked by `aria-selected`,
- * a solid underline and bold text, never colour alone (22.8).
+ * The two Page tabs, Clues and Accuse (room-simplification 7.1): a roving
+ * tabindex, arrows, Home and End, and selection that follows focus. The
+ * selected tab is marked by `aria-selected`, a solid underline and bold text,
+ * never colour alone (22.8).
  */
 export function NotebookTabs({
   idPrefix,
   page,
-  witnessName,
   clueCount,
   activeTabRef,
 }: {
   idPrefix: string;
   page: NotebookPage;
-  witnessName: string;
   clueCount: number;
   /** The selected tab, so the Notebook can move focus to it on open. */
   activeTabRef?: Ref<HTMLButtonElement>;
 }): React.JSX.Element {
   const dispatch = useDispatch();
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
-  const witnessesGuide = useGuideTarget('witnesses-tab');
   const accuseGuide = useGuideTarget('accuse-tab');
   const tabGuide: Readonly<
     Partial<Record<NotebookPage, { 'data-guide-active'?: '' }>>
   > = {
-    witnesses: witnessesGuide,
     accuse: accuseGuide,
   };
   const labels: Readonly<Record<NotebookPage, string>> = {
-    machines: copy.notebook.machines,
-    witnesses: copy.notebook.witnessesTab(witnessName),
     clues: copy.notebook.cluesTab(clueCount),
     accuse: copy.notebook.accuse,
   };

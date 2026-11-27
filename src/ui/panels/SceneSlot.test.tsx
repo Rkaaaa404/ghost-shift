@@ -8,7 +8,7 @@ import type { SceneProps } from '../scene-model';
 import { caseDataFor } from '../test-support/arbitraries';
 import { defaultLedger } from '../test-support/ledgers';
 import { renderApp } from '../test-support/render';
-import { openPage, openRoom, section, sheet } from '../test-support/room';
+import { openRoom, openWitness, sheet } from '../test-support/room';
 import { ColdOpenScene, DEFAULT_SCENE_LOADER, SceneSlot } from './SceneSlot';
 
 const MODEL = deriveSceneViewModel(defaultLedger(), 660, {
@@ -97,8 +97,8 @@ describe('SceneSlot (16.7, 16.8)', () => {
         screen.getByRole('group', { name: copy.room.witnessGroup }),
       ).toBeDefined(),
     );
-    await openPage(user, 'witnesses');
-    expect(section(copy.h.witnesses)).toBeDefined();
+    await openWitness(user, 'belt');
+    expect(sheet('belt')).toBeDefined();
   });
 
   it('renders nothing when the module has no Scene export', async () => {
@@ -113,8 +113,8 @@ describe('SceneSlot (16.7, 16.8)', () => {
         screen.getByRole('group', { name: copy.room.witnessGroup }),
       ).toBeDefined(),
     );
-    await openPage(user, 'witnesses');
-    expect(section(copy.h.witnesses)).toBeDefined();
+    await openWitness(user, 'belt');
+    expect(sheet('belt')).toBeDefined();
   });
 
   it('selecting The Belt from the scene asks observe and leaves focus where it was', async () => {
@@ -183,17 +183,19 @@ describe('ColdOpenScene (3.8, 16.7)', () => {
   });
 });
 
-describe('Witness_Panel scene hook (11.3)', () => {
-  it('marks each witness radio with data-gs-witness', async () => {
-    const { user } = await openRoom();
-    await openPage(user, 'witnesses');
-    const radios = within(section(copy.h.witnesses)).getAllByRole('radio');
-    expect(radios.map((r) => r.getAttribute('data-gs-witness'))).toEqual([
+describe('Room_Witness_Control scene hook (11.3)', () => {
+  it('marks each Backdrop Hotspot with data-gs-witness and its name', async () => {
+    await openRoom();
+    const group = screen.getByRole('group', { name: copy.room.witnessGroup });
+    const buttons = within(group).getAllByRole('button');
+    expect(buttons.map((b) => b.getAttribute('data-gs-witness'))).toEqual([
       ...WITNESSES,
     ]);
-    expect(radios.map((r) => r.textContent)).toEqual(
-      WITNESSES.map((w) => `${WITNESS_NAMES[w]}${copy.source[w]}`),
-    );
+    WITNESSES.forEach((w, i) => {
+      expect(buttons[i]).toHaveAccessibleName(
+        copy.room.hotspotName(WITNESS_NAMES[w], copy.backdrop[w]),
+      );
+    });
   });
 });
 

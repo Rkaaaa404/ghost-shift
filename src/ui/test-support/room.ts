@@ -4,6 +4,7 @@ import { WITNESS_NAMES } from '../../engine';
 import type { Witness } from '../../sim';
 import { copy } from '../copy';
 import type { GuideProgress, NotebookPage } from '../state/state';
+import { defaultLedger } from './ledgers';
 import { createFakeFetch } from './fake-fetch';
 import type { FakeFetch } from './fake-fetch';
 import { memoryOnboarding, memoryPreferences, renderApp } from './render';
@@ -13,8 +14,6 @@ export type RoomUser = ReturnType<typeof renderApp>['user'];
 
 /** The Page tab names, in the Notebook's own words. */
 const TAB_NAMES: Readonly<Record<NotebookPage, string | RegExp>> = {
-  machines: copy.notebook.machines,
-  witnesses: /^Witnesses:/,
   clues: /^Clues \(/,
   accuse: copy.notebook.accuse,
 };
@@ -128,22 +127,22 @@ export function section(heading: string): HTMLElement {
   throw new Error(`No section is named by a heading "${heading}"`);
 }
 /**
- * Pins an entry through its first visible Pin control. When the open Page has
- * none, it tries the Machines page (the readings) and then the Clues page (the
- * alarm and note Printouts), where the controls for case evidence live.
+ * Pins an entry through its first visible Pin control. When none is visible,
+ * it opens the Witness_Sheet of the entry's witness (the readings and shift
+ * notes), and then the Clues page (the alarm and note Printouts), where the
+ * controls for case evidence live.
  */
 export async function pin(user: RoomUser, id: string): Promise<void> {
   const find = (): HTMLElement | undefined =>
     screen.queryAllByRole('button', { name: `Pin ${id}` })[0];
-  for (const page of [null, 'machines', 'clues'] as const) {
-    if (page !== null) await openPage(user, page);
-    const button = find();
-    if (button !== undefined) {
-      await user.click(button);
-      return;
-    }
+  if (find() === undefined) {
+    const witness = defaultLedger().byId(id)?.witness;
+    if (witness !== undefined) await openWitness(user, witness);
   }
-  throw new Error(`No Pin control for ${id}`);
+  if (find() === undefined) await openPage(user, 'clues');
+  const button = find();
+  if (button === undefined) throw new Error(`No Pin control for ${id}`);
+  await user.click(button);
 }
 /** Opens the Menu from its button when it is closed, and returns its dialog. */
 export async function openMenu(user: RoomUser): Promise<HTMLElement> {

@@ -70,13 +70,8 @@ export function createUnderTheHoodStore(
   return createBooleanStore(UNDER_THE_HOOD_STORAGE_KEY, getStorage);
 }
 
-/** The Notebook Pages a stored value may name. */
-const PAGES: readonly NotebookPage[] = [
-  'machines',
-  'witnesses',
-  'clues',
-  'accuse',
-];
+/** The Notebook Pages a stored value may name. An old `machines` or `witnesses` reads as nothing stored. */
+const PAGES: readonly NotebookPage[] = ['clues', 'accuse'];
 
 /**
  * The last active Notebook Page (Should 31.3), stored with the same pattern as

@@ -13,9 +13,11 @@ import {
   accuse,
   openPage,
   openRoom,
+  openWitness,
   pin,
   scrubTo,
   section,
+  sheet,
 } from '../test-support/room';
 import { renderWithReducer } from '../test-support/render';
 import { AlarmLog } from './AlarmLog';
@@ -244,13 +246,12 @@ describe('EvidenceBoard (13.1, 13.3 to 13.8)', () => {
     expect(stored.ok && stored.value.pins).toEqual([]);
 
     vi.mocked(narrate).mockClear();
-    await openPage(user, 'witnesses');
-    await user.click(screen.getByRole('radio', { name: 'The Belt' }));
-    await user.click(screen.getByRole('button', { name: copy.intent.observe }));
-    await within(section(copy.h.testimony)).findByText(
+    const callsBefore = f.calls.length;
+    await openWitness(user, 'belt');
+    await within(sheet('belt')).findByText(
       copy.conversation.askedAt('01:56:10'),
     );
-    const posted = f.calls.find((c) => c.method === 'POST');
+    const posted = f.calls.slice(callsBefore).find((c) => c.method === 'POST');
     expect(posted).toBeDefined();
     const body = JSON.parse(posted?.body ?? '{}') as {
       pins: string[];

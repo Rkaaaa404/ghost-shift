@@ -818,35 +818,35 @@ describe('playback (6.1 to 6.8, R3 to R5)', () => {
 });
 
 describe('notebook (8.4, 8.5, 10.1)', () => {
-  it('first opens on Machines and later opens on the last page', () => {
+  it('first opens on Clues and later opens on the last page', () => {
     const open = at(660, { type: 'notebookOpened' });
-    expect(open.notebook).toMatchObject({ open: true, page: 'machines' });
+    expect(open.notebook).toMatchObject({ open: true, page: 'clues' });
     const moved = applyActions(
       open,
-      { type: 'pageSelected', page: 'clues' },
+      { type: 'pageSelected', page: 'accuse' },
       { type: 'notebookClosed' },
     );
     expect(moved.notebook.open).toBe(false);
-    expect(moved.notebook.page).toBe('clues');
+    expect(moved.notebook.page).toBe('accuse');
     expect(reducer(moved, { type: 'notebookOpened' }).notebook.page).toBe(
-      'clues',
+      'accuse',
     );
     expect(
-      reducer(moved, { type: 'notebookOpened', page: 'accuse' }).notebook.page,
-    ).toBe('accuse');
+      reducer(moved, { type: 'notebookOpened', page: 'clues' }).notebook.page,
+    ).toBe('clues');
   });
 
   it('keeps Under_The_Hood across close and reopen', () => {
     const s = at(
       660,
+      { type: 'witnessHoodToggled' },
       { type: 'notebookOpened' },
-      { type: 'underTheHoodToggled' },
       { type: 'notebookClosed' },
       { type: 'notebookOpened' },
     );
-    expect(s.notebook.underTheHood).toBe(true);
+    expect(s.witnessPanel.underTheHood).toBe(true);
     expect(
-      reducer(s, { type: 'underTheHoodToggled' }).notebook.underTheHood,
+      reducer(s, { type: 'witnessHoodToggled' }).witnessPanel.underTheHood,
     ).toBe(false);
   });
 });
@@ -864,7 +864,6 @@ describe('witness panel state (D2, D3, D12)', () => {
       underTheHood: true,
       revealSeq: null,
     });
-    expect(s.notebook.underTheHood).toBe(true);
     expect(
       createInitialState({ seanceOffline: false }).witnessPanel.underTheHood,
     ).toBe(false);
@@ -884,7 +883,6 @@ describe('witness panel state (D2, D3, D12)', () => {
     const s = at(660);
     const on = reducer(s, { type: 'witnessHoodToggled' });
     expect(on.witnessPanel.underTheHood).toBe(true);
-    expect(on.notebook.underTheHood).toBe(false);
     expect(
       reducer(on, { type: 'witnessHoodToggled' }).witnessPanel.underTheHood,
     ).toBe(false);

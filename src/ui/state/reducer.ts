@@ -46,10 +46,6 @@ function moveCursor(
     cursor: t,
     maxVisited: Math.max(state.maxVisited, t),
     // An exchange shown again belongs to the Cursor it was asked at (D24, P15).
-    notebook:
-      state.notebook.revealSeq === null
-        ? state.notebook
-        : { ...state.notebook, revealSeq: null },
     witnessPanel:
       state.witnessPanel.revealSeq === null
         ? state.witnessPanel
@@ -298,28 +294,12 @@ function applyAction(state: UiState, action: Action): UiState {
         ? { ...state, notebook: { ...state.notebook, open: false } }
         : state;
     case 'pageSelected':
-      return state.notebook.page === action.page &&
-        state.notebook.revealSeq === null &&
-        state.witnessPanel.revealSeq === null
+      return state.notebook.page === action.page
         ? state
         : {
             ...state,
-            notebook: {
-              ...state.notebook,
-              page: action.page,
-              revealSeq: null,
-            },
-            witnessPanel: { ...state.witnessPanel, revealSeq: null },
+            notebook: { ...state.notebook, page: action.page },
           };
-    case 'underTheHoodToggled':
-      return {
-        ...state,
-        notebook: {
-          ...state.notebook,
-          underTheHood: !state.notebook.underTheHood,
-        },
-      };
-
     case 'roomWitnessActivated': {
       // The caller computed `reuse` from the same state; a stale value
       // sets no revealSeq and announces nothing, so it never points at a
@@ -418,7 +398,6 @@ function applyAction(state: UiState, action: Action): UiState {
           cursor: action.cursor,
           question: action.question,
         },
-        notebook: { ...state.notebook, revealSeq: null },
         witnessPanel: { ...state.witnessPanel, revealSeq: null },
       };
     case 'narrationReceived': {

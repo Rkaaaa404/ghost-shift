@@ -59,13 +59,14 @@ describe('CluesPage (12.1 to 12.5)', () => {
     ).toBeDefined();
   });
 
-  it('shows the alarm log as printouts, then the events so far', () => {
+  it('shows the alarm log as printouts and no events list', () => {
     const { container } = setup(readyState(data, { cursor: 660 }));
     const log = panelOf(copy.h.alarmLog);
     expect(log.querySelector('table')).toBeNull();
     const slips = log.querySelectorAll('.gs-printout');
     expect(slips.length).toBe(data.index.logRowsUpTo(660).length);
     expect(container.querySelector('.gs-printouts .gs-note')).not.toBeNull();
+    expect(container.querySelector('.gs-events')).toBeNull();
   });
 
   it('pins from an alarm printout and from a note printout', async () => {

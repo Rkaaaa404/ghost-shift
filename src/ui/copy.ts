@@ -41,8 +41,6 @@ export const copy = {
     alarmLog: 'Alarm log',
     status: 'Logbook status',
     notes: 'Shift notes',
-    witnesses: 'Witnesses',
-    testimony: 'Testimony',
     board: 'Pinned clues',
     accuse: 'Accusation',
     verdict: 'Verdict',
@@ -340,14 +338,10 @@ export const copy = {
     quick: 'Quick questions',
   },
   notebook: {
-    machines: 'Machines',
-    witnessesTab: (name: string): string => `Witnesses: ${name}`,
     cluesTab: (n: number): string => `Clues (${n})`,
     accuse: 'Accuse',
     close: 'Close notebook',
     pageHeadings: {
-      machines: 'Machine readings',
-      witnesses: 'Talk to the machines',
       clues: 'Clues',
       accuse: 'Incident report',
     },
@@ -373,7 +367,7 @@ export const copy = {
     ): string => `${short}: ${value} ${unit}, ${band}`,
     range: (lo: string, hi: string, unit: string): string =>
       `Normal: ${lo}–${hi} ${unit}`,
-    ask: (name: string): string => `Ask ${name}`,
+
     last8h: 'Last 8 hours',
     /** Title of the Logbook card (the plain description of The Logbook). */
     logbook: 'PLC status and alarms',

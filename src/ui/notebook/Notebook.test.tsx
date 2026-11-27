@@ -21,31 +21,24 @@ function Opener(): React.JSX.Element {
 }
 
 function setup(extra: Partial<UiState> = {}, caseData: CaseData = data) {
-  const ask = vi.fn();
-  const onAskMachine = vi.fn();
   const out = renderWithReducer(
     (s: UiState) => (
       <>
         <Opener />
-        <Notebook
-          state={s}
-          data={caseData}
-          ask={ask}
-          onAskMachine={onAskMachine}
-        />
+        <Notebook state={s} data={caseData} />
         <output data-testid="page">{s.notebook.page}</output>
       </>
     ),
     { state: readyState(caseData, { cursor: 660, ...extra }), data: caseData },
   );
-  return { ...out, ask, onAskMachine };
+  return out;
 }
 
 const tab = (name: string | RegExp): HTMLElement =>
   screen.getByRole('tab', { name });
 const page = (): string => screen.getByTestId('page').textContent ?? '';
 
-describe('Notebook (8.3 to 8.9)', () => {
+describe('Notebook (8.3 to 8.9, room-simplification 7.1)', () => {
   it('renders nothing while closed', () => {
     setup();
     expect(screen.queryByRole('region', { name: 'Notebook' })).toBeNull();
@@ -53,24 +46,19 @@ describe('Notebook (8.3 to 8.9)', () => {
     expect(screen.queryByRole('tabpanel')).toBeNull();
   });
 
-  it('opens on the Machines page with four tabs and labels with counts', async () => {
+  it('opens on the Clues page with two tabs and a label with the count', async () => {
     const { user } = setup({
       pinSet: PINS,
     });
     await user.click(screen.getByRole('button', { name: 'Open notebook' }));
     const names = screen.getAllByRole('tab').map((t) => t.textContent);
-    expect(names).toEqual([
-      'Machines',
-      'Witnesses: The Drive',
-      'Clues (2)',
-      'Accuse',
-    ]);
-    expect(tab('Machines')).toHaveAttribute('aria-selected', 'true');
-    expect(tab('Machines')).toHaveClass('gs-tab-selected');
+    expect(names).toEqual(['Clues (2)', 'Accuse']);
+    expect(tab(/^Clues/)).toHaveAttribute('aria-selected', 'true');
+    expect(tab(/^Clues/)).toHaveClass('gs-tab-selected');
     expect(tab('Accuse')).toHaveAttribute('aria-selected', 'false');
     expect(
       screen.getByRole('heading', {
-        name: copy.notebook.pageHeadings.machines,
+        name: copy.notebook.pageHeadings.clues,
       }),
     ).toBeInTheDocument();
   });
@@ -90,13 +78,13 @@ describe('Notebook (8.3 to 8.9)', () => {
     const { user } = setup();
     await user.click(screen.getByRole('button', { name: 'Open notebook' }));
     expect(screen.getAllByRole('tabpanel')).toHaveLength(1);
-    expect(screen.getByRole('tabpanel')).toHaveAccessibleName('Machines');
+    expect(screen.getByRole('tabpanel')).toHaveAccessibleName(/^Clues \(/);
     await user.click(tab('Accuse'));
     expect(screen.getAllByRole('tabpanel')).toHaveLength(1);
     expect(screen.getByRole('tabpanel')).toHaveAccessibleName('Accuse');
     expect(
       screen.queryByRole('heading', {
-        name: copy.notebook.pageHeadings.machines,
+        name: copy.notebook.pageHeadings.clues,
       }),
     ).toBeNull();
     expect(
@@ -107,23 +95,24 @@ describe('Notebook (8.3 to 8.9)', () => {
     ).toBeInTheDocument();
   });
 
-  it('moves with arrows, Home and End, and selection follows focus', async () => {
+  it('moves with arrows, Home and End over the two tabs, and selection follows focus', async () => {
     const { user } = setup();
     await user.click(screen.getByRole('button', { name: 'Open notebook' }));
-    expect(tab('Machines')).toHaveFocus();
+    expect(tab(/^Clues/)).toHaveFocus();
     await user.keyboard('{ArrowRight}');
-    expect(tab(/^Witnesses/)).toHaveFocus();
-    expect(page()).toBe('witnesses');
-    await user.keyboard('{End}');
     expect(tab('Accuse')).toHaveFocus();
     expect(page()).toBe('accuse');
     await user.keyboard('{ArrowRight}');
-    expect(tab('Machines')).toHaveFocus();
+    expect(tab(/^Clues/)).toHaveFocus();
+    expect(page()).toBe('clues');
     await user.keyboard('{ArrowLeft}');
     expect(tab('Accuse')).toHaveFocus();
     await user.keyboard('{Home}');
-    expect(tab('Machines')).toHaveFocus();
-    expect(page()).toBe('machines');
+    expect(tab(/^Clues/)).toHaveFocus();
+    expect(page()).toBe('clues');
+    await user.keyboard('{End}');
+    expect(tab('Accuse')).toHaveFocus();
+    expect(page()).toBe('accuse');
   });
 
   it('uses a roving tabindex: only the selected tab is a tab stop', async () => {
@@ -140,20 +129,20 @@ describe('Notebook (8.3 to 8.9)', () => {
     const { user } = setup();
     const open = screen.getByRole('button', { name: 'Open notebook' });
     await user.click(open);
-    expect(page()).toBe('machines');
-    await user.click(tab(/^Clues/));
+    expect(page()).toBe('clues');
+    await user.click(tab('Accuse'));
     await user.click(screen.getByRole('button', { name: copy.notebook.close }));
     expect(screen.queryByRole('tablist')).toBeNull();
     await user.click(open);
-    expect(page()).toBe('clues');
-    expect(tab(/^Clues/)).toHaveAttribute('aria-selected', 'true');
+    expect(page()).toBe('accuse');
+    expect(tab('Accuse')).toHaveAttribute('aria-selected', 'true');
   });
 
   it('moves focus to the active tab on open and back to the opener on Close', async () => {
     const { user } = setup();
     const open = screen.getByRole('button', { name: 'Open notebook' });
     await user.click(open);
-    expect(tab('Machines')).toHaveFocus();
+    expect(tab(/^Clues/)).toHaveFocus();
     await user.click(screen.getByRole('button', { name: copy.notebook.close }));
     expect(open).toHaveFocus();
   });
@@ -186,17 +175,9 @@ describe('Notebook (8.3 to 8.9)', () => {
     expect(screen.getByRole('tab', { selected: true })).toHaveFocus();
   });
 
-  it('wraps the existing panels on every page, with panel headings at level 3', async () => {
+  it('wraps the existing panels on each page, with panel headings at level 3', async () => {
     const { user } = setup();
     await user.click(screen.getByRole('button', { name: 'Open notebook' }));
-    await user.click(tab(/^Witnesses/));
-    expect(
-      screen.getByRole('heading', { name: copy.h.witnesses, level: 3 }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('heading', { name: copy.h.testimony, level: 3 }),
-    ).toBeInTheDocument();
-    await user.click(tab(/^Clues/));
     expect(
       screen.getByRole('heading', { name: copy.h.board, level: 3 }),
     ).toBeInTheDocument();
@@ -229,7 +210,7 @@ describe('Notebook (8.3 to 8.9)', () => {
       ...data,
       index: {
         ...data.index,
-        sampleAt: () => {
+        logRowsUpTo: () => {
           throw new Error('boom');
         },
       },

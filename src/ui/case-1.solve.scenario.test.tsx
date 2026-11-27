@@ -7,7 +7,7 @@ import {
   memoryPreferences,
   renderApp,
 } from './test-support/render';
-import { section, sheet } from './test-support/room';
+import { openPage, openWitness, section, sheet } from './test-support/room';
 
 type User = ReturnType<typeof renderApp>['user'];
 
@@ -77,7 +77,7 @@ describe('Case 1, solved with the keyboard alone (22.3, 22.4, 27.3)', () => {
     // blame the motor, with no evidence.
     await tabTo(user, copy.room.notebook);
     await user.keyboard('{Enter}');
-    expect(document.activeElement).toHaveAccessibleName(copy.notebook.machines);
+    expect(document.activeElement).toHaveAttribute('role', 'tab');
     await user.keyboard('{End}');
     expect(document.activeElement).toHaveAccessibleName(copy.notebook.accuse);
     await tabTo(user, copy.hyp['H1-motor-thermal']);
@@ -95,10 +95,8 @@ describe('Case 1, solved with the keyboard alone (22.3, 22.4, 27.3)', () => {
     await press(user, '{ArrowRight}', 10);
     expect(slider().getAttribute('aria-valuenow')).toBe('370');
 
-    // Machines tab, then pin the belt's reading at 370.
-    await tabTo(user, copy.notebook.accuse, 'tab');
-    await user.keyboard('{Home}');
-    expect(document.activeElement).toHaveAccessibleName(copy.notebook.machines);
+    // The Belt's Witness_Sheet at 370, then pin its reading.
+    await openWitness(user, 'belt');
     const spd370 = await tabTo(user, 'Pin EV-SPD-015610');
     await user.keyboard(' ');
     expect(spd370).toHaveAccessibleName('Unpin EV-SPD-015610');
@@ -114,8 +112,7 @@ describe('Case 1, solved with the keyboard alone (22.3, 22.4, 27.3)', () => {
     await tabTo(user, copy.scrub.label);
     await press(user, '{ArrowRight}', 9);
     expect(slider().getAttribute('aria-valuenow')).toBe('380');
-    await tabTo(user, copy.notebook.machines, 'tab');
-    await press(user, '{ArrowRight}', 2);
+    await openPage(user, 'clues');
     expect(document.activeElement).toHaveAccessibleName(
       copy.notebook.cluesTab(2),
     );
@@ -125,11 +122,7 @@ describe('Case 1, solved with the keyboard alone (22.3, 22.4, 27.3)', () => {
     await user.keyboard(' ');
 
     // Ask The Belt with the Room_Witness_Control (the Backdrop Hotspots without WebGL).
-    await tabTo(user, copy.room.hotspotName('The Drive', copy.backdrop.drive));
-    await press(user, '{ArrowRight}', 2);
-    expect(document.activeElement).toHaveAccessibleName(
-      copy.room.hotspotName('The Belt', copy.backdrop.belt),
-    );
+    await tabTo(user, copy.room.hotspotName('The Belt', copy.backdrop.belt));
     await user.keyboard('{Enter}');
     // The Witness_Sheet of The Belt holds the reply in its Conversation_Log (3.1).
     const log = (): HTMLElement =>
@@ -139,7 +132,9 @@ describe('Case 1, solved with the keyboard alone (22.3, 22.4, 27.3)', () => {
     expect(
       await within(log()).findByText(copy.conversation.askedAt(wallClock(380))),
     ).toBeDefined();
-    expect(within(log()).getByText(copy.intent.observe)).toBeDefined();
+    expect(
+      within(log()).getAllByText(copy.intent.observe).length,
+    ).toBeGreaterThan(0);
     expect(log().querySelectorAll('.gs-claims li').length).toBeGreaterThan(0);
 
     // Open the Notebook from its button, then go to Accuse with the keyboard.

@@ -46,7 +46,7 @@ export function App({ deps }: { deps: AppDeps }): React.JSX.Element {
     createInitialState({
       seanceOffline: d.preferences.read() ?? false,
       guideProgress: onboarding.read(),
-      notebookPage: d.notebookPage?.read() ?? 'machines',
+      notebookPage: d.notebookPage?.read() ?? 'clues',
       underTheHood: d.underTheHood?.read() ?? false,
     }),
   );
@@ -97,17 +97,11 @@ export function App({ deps }: { deps: AppDeps }): React.JSX.Element {
 
   // The last Page and the Under the hood flag are stored when they change (Should 31.3); the initial values are not written back.
   const storedPage = useRef(state.notebook.page);
-  const storedHood = useRef(state.notebook.underTheHood);
   useEffect(() => {
     if (storedPage.current === state.notebook.page) return;
     storedPage.current = state.notebook.page;
     deps.notebookPage?.write(state.notebook.page);
   }, [deps, state.notebook.page]);
-  useEffect(() => {
-    if (storedHood.current === state.notebook.underTheHood) return;
-    storedHood.current = state.notebook.underTheHood;
-    deps.underTheHood?.write(state.notebook.underTheHood);
-  }, [deps, state.notebook.underTheHood]);
   const storedSheetHood = useRef(state.witnessPanel.underTheHood);
   useEffect(() => {
     if (storedSheetHood.current === state.witnessPanel.underTheHood) return;

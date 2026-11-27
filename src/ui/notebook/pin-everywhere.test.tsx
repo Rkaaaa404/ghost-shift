@@ -2,21 +2,21 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { copy } from '../copy';
 import { caseDataFor } from '../test-support/arbitraries';
-import { openPage, openRoom } from '../test-support/room';
+import { openPage, openRoom, openWitness, sheet } from '../test-support/room';
 import type { RoomUser } from '../test-support/room';
 
 /**
- * A Pin_Control wherever the room shows a pinnable entry (12.4), and every one
- * of them changes the same Pin_Set (12.5): the Machine_Card, the
- * Under_The_Hood readouts, the Evidence_Chips, the alarm-log Printouts, the
- * shift-note Printouts and the Evidence_Detail. Default seed, Cursor 660.
+ * A Pin_Control wherever the room shows a pinnable entry (12.4, 12.5): the
+ * Witness_Sheet reading, the Evidence_Chips in a reply, the alarm-log Printouts,
+ * the shift-note Printouts and the Evidence_Detail. Every one changes the same
+ * Pin_Set. The wire tap holds no Pin_Control (room-simplification D14).
+ * Default seed, Cursor 660.
  */
 
 const data = caseDataFor();
 const CURSOR = 660;
 const alarmId = data.index.logRowsUpTo(CURSOR)[0]?.id ?? 'missing';
 const noteId = data.index.notesUpTo(CURSOR)[0]?.id ?? 'missing';
-const hoodId = data.index.sampleAt('CUR', CURSOR)?.id ?? 'missing';
 const cardId = data.index.sampleAt('SPD', CURSOR)?.id ?? 'missing';
 
 /** Tab label "Clues (n)": the number of Visible_Pins. */
@@ -42,54 +42,42 @@ interface Place {
   leave?: (user: RoomUser) => Promise<void>;
 }
 
-/** Asks The Belt at 660 and returns one chip's ID with the exchange that shows it. */
+/**
+ * Opens The Belt's Witness_Sheet at 660, where the room ask shows its reply,
+ * and returns the sheet once a reply with an Evidence_Chip is on it.
+ */
 async function askBelt(user: RoomUser): Promise<HTMLElement> {
-  await openPage(user, 'witnesses');
-  await user.click(screen.getByRole('radio', { name: /The Belt/ }));
-  await user.click(screen.getByRole('button', { name: copy.intent.observe }));
-  const log = screen
-    .getByRole('heading', { name: copy.h.testimony })
-    .closest('section') as HTMLElement;
+  await openWitness(user, 'belt');
+  const region = sheet('belt');
   await waitFor(() =>
-    expect(log.querySelectorAll('.gs-chip').length).toBeGreaterThan(0),
+    expect(region.querySelectorAll('.gs-chip').length).toBeGreaterThan(0),
   );
-  return log;
+  return region;
 }
 
 const chipId = (chip: Element): string =>
   /EV-[A-Z]+-[\w-]+/.exec(chip.textContent ?? '')?.[0] ?? 'missing';
 
+/** The Pin of the Belt reading, found in its sheet before any reply. */
+async function beltReadingPin(user: RoomUser): Promise<HTMLElement> {
+  await openWitness(user, 'belt');
+  return within(sheet('belt')).getAllByRole('button', {
+    name: `Pin ${cardId}`,
+  })[0] as HTMLElement;
+}
+
 const PLACES: readonly Place[] = [
   {
-    name: 'a Machine_Card',
+    name: 'a Witness_Sheet reading',
     id: cardId,
-    find: async (user) => {
-      await openPage(user, 'machines');
-      const card = screen.getByRole('article', { name: /Belt speed/ });
-      return within(card).getByRole('button', { name: `Pin ${cardId}` });
-    },
-  },
-  {
-    name: 'an Under_The_Hood readout',
-    id: hoodId,
-    find: async (user) => {
-      await openPage(user, 'machines');
-      const toggle = screen.getByRole('button', {
-        name: copy.machines.underTheHood,
-      });
-      if (toggle.getAttribute('aria-expanded') !== 'true') {
-        await user.click(toggle);
-      }
-      const hood = toggle.parentElement as HTMLElement;
-      return within(hood).getByRole('button', { name: `Pin ${hoodId}` });
-    },
+    find: beltReadingPin,
   },
   {
     name: 'an Evidence_Chip',
     id: 'chip',
     find: async (user) => {
-      const log = await askBelt(user);
-      const chip = log.querySelector('.gs-chip') as HTMLElement;
+      const region = await askBelt(user);
+      const chip = region.querySelector('.gs-chip') as HTMLElement;
       return within(chip).getByRole('button', {
         name: `Pin ${chipId(chip)}`,
       });
@@ -121,8 +109,8 @@ const PLACES: readonly Place[] = [
     name: 'the Evidence_Detail',
     id: 'detail',
     find: async (user) => {
-      const log = await askBelt(user);
-      const chip = log.querySelector('.gs-chip') as HTMLElement;
+      const region = await askBelt(user);
+      const chip = region.querySelector('.gs-chip') as HTMLElement;
       await user.click(
         within(chip).getByRole('button', {
           name: /^The Belt, \d\d:\d\d:\d\d$/,
@@ -140,7 +128,7 @@ const PLACES: readonly Place[] = [
 
 describe('a Pin_Control wherever an entry can be pinned (12.4, 12.5)', () => {
   it('has real entries to pin at 660 in every place', () => {
-    for (const id of [cardId, hoodId, alarmId, noteId]) {
+    for (const id of [cardId, alarmId, noteId]) {
       expect(data.index.isVisible(id, CURSOR), id).toBe(true);
     }
   });
@@ -164,11 +152,11 @@ describe('a Pin_Control wherever an entry can be pinned (12.4, 12.5)', () => {
       expect(control).toHaveAttribute('aria-pressed', 'true');
       expect(control).toHaveAccessibleName(`Unpin ${id}`);
       await place.leave?.(user);
+      await openPage(user, 'clues');
       expect(clueCount()).toBe(1);
       expect(trackerCount()).toBe(1);
 
       // The one Pin_Set: the entry is on the clue board, and unpinning there clears this place too.
-      await openPage(user, 'clues');
       const board = screen
         .getByRole('heading', { name: copy.h.board })
         .closest('section') as HTMLElement;
@@ -184,25 +172,27 @@ describe('a Pin_Control wherever an entry can be pinned (12.4, 12.5)', () => {
 
   it('pins two different places and counts each ID once', async () => {
     const { user } = await openRoom();
-    await user.click(await PLACES[0]!.find(user));
-    // The same sample pinned from the Under_The_Hood table is a different ID, so it adds one.
-    await user.click(await PLACES[1]!.find(user));
+    await user.click(await beltReadingPin(user));
+    await user.click(await PLACES[3]!.find(user));
     expect(clueCount()).toBe(2);
     expect(trackerCount()).toBe(2);
     // Pinning an ID already in the Pin_Set from another place is an unpin, not a second copy.
-    await openPage(user, 'machines');
-    const hood = screen.getByRole('button', {
-      name: copy.machines.underTheHood,
-    }).parentElement as HTMLElement;
+    // The Evidence_Chip of the reply repeats the reading's ID, so the first match is the reading.
+    await openWitness(user, 'belt');
     await user.click(
-      within(hood).getByRole('button', { name: `Unpin ${hoodId}` }),
+      within(sheet('belt')).getAllByRole('button', {
+        name: `Unpin ${cardId}`,
+      })[0] as HTMLElement,
     );
+    await openPage(user, 'clues');
     expect(clueCount()).toBe(1);
+    await openWitness(user, 'belt');
     await user.click(
-      within(
-        screen.getByRole('article', { name: /Current|Motor current/ }),
-      ).getByRole('button', { name: `Pin ${hoodId}` }),
+      within(sheet('belt')).getAllByRole('button', {
+        name: `Pin ${cardId}`,
+      })[0] as HTMLElement,
     );
+    await openPage(user, 'clues');
     expect(clueCount()).toBe(2);
   });
 });

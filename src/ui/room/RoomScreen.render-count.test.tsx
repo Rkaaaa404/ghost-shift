@@ -1,7 +1,14 @@
-import { act, screen } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { copy } from '../copy';
-import { openPage, openRoom, pin, scrubTo } from '../test-support/room';
+import {
+  openPage,
+  openRoom,
+  openWitness,
+  pin,
+  scrubTo,
+  sheet,
+} from '../test-support/room';
 
 const renders = vi.hoisted(() => ({
   trend: 0,
@@ -63,14 +70,15 @@ vi.mock('../panels/charts/SignalChart', async () => {
   return { ...actual, SignalChart };
 });
 
-// The witness list and the intent buttons are both rendered by WitnessPanel.
-vi.mock('../panels/WitnessPanel', async () => {
+// The intent buttons and the free-text Ask_Box of the Witness_Sheet are rendered by AskBox.
+vi.mock('./witness/AskBox', async () => {
   const { Profiler, memo } = await import('react');
-  const actual = await vi.importActual<typeof import('../panels/WitnessPanel')>(
-    '../panels/WitnessPanel',
-  );
-  const Real = actual.WitnessPanel;
-  const WitnessPanel = memo(function CountedWitnessPanel(
+  const actual =
+    await vi.importActual<typeof import('./witness/AskBox')>(
+      './witness/AskBox',
+    );
+  const Real = actual.AskBox;
+  const AskBox = memo(function CountedAskBox(
     props: React.ComponentProps<typeof Real>,
   ) {
     return (
@@ -84,7 +92,7 @@ vi.mock('../panels/WitnessPanel', async () => {
       </Profiler>
     );
   });
-  return { ...actual, WitnessPanel };
+  return { ...actual, AskBox };
 });
 
 vi.mock('../panels/SeanceSwitch', async () => {
@@ -201,19 +209,19 @@ async function stepRight(
 }
 
 describe('RoomScreen render counts (21.2)', () => {
-  it('does not re-render either TrendChart over 10 cursor steps', async () => {
+  it('does not re-render the TrendChart over 10 cursor steps', async () => {
     const { user } = await openRoom();
-    await openPage(user, 'machines');
-    // "Last 8 hours" of the winding and vibration cards: the two trend charts.
-    for (const toggle of screen.getAllByRole('button', {
-      name: copy.machines.last8h,
-    })) {
-      await user.click(toggle);
-    }
+    // "Last 8 hours" of The Stator's sheet: the trend chart the cursor steps must not redraw.
+    await openWitness(user, 'stator');
+    await user.click(
+      within(sheet('stator')).getByRole('button', {
+        name: copy.machines.last8h,
+      }),
+    );
     const trendAtStart = renders.trend;
     const signalAtStart = renders.signal;
-    expect(trendAtStart).toBeGreaterThanOrEqual(2);
-    expect(signalAtStart).toBeGreaterThanOrEqual(4);
+    expect(trendAtStart).toBeGreaterThanOrEqual(1);
+    expect(signalAtStart).toBeGreaterThanOrEqual(1);
 
     await stepRight(user, 10);
     expect(slider()).toHaveAttribute('aria-valuenow', '670');
@@ -223,11 +231,11 @@ describe('RoomScreen render counts (21.2)', () => {
     expect(renders.signal).toBeGreaterThan(signalAtStart);
   });
 
-  it('does not re-render the witness list, the intent buttons or SeanceSwitch over 10 cursor steps (9.11)', async () => {
+  it('does not re-render the Ask_Box, the intent buttons or SeanceSwitch over 10 cursor steps (9.11)', async () => {
     const { user } = await openRoom({ offline: false });
     // Let the endpoint probe settle first: its result is a real prop change.
     await screen.findByText(copy.seance.unreachable);
-    await openPage(user, 'witnesses');
+    await openWitness(user, 'belt');
     await user.click(screen.getByRole('button', { name: copy.room.menu }));
     const witnessAtStart = renders.witness;
     const seanceAtStart = renders.seance;
@@ -272,7 +280,7 @@ describe('RoomScreen render counts (25.3)', () => {
 
   it('re-renders an open Notebook on a Cursor change, so the closed count above is not a broken counter', async () => {
     const { user } = await openRoom();
-    await openPage(user, 'machines');
+    await openPage(user, 'clues');
     const open = renders.notebook;
     await stepRight(user, 3);
     expect(renders.notebook).toBeGreaterThan(open);
@@ -280,8 +288,7 @@ describe('RoomScreen render counts (25.3)', () => {
 
   it('re-renders the Objective_Tracker only when its text changes', async () => {
     const { user } = await openRoom();
-    await openPage(user, 'machines');
-    // One pin: "Clues: 1" replaces "Clues: 0".
+    // One pin: "Clues: 1" replaces "Clues: 0". The pin opens the Belt's sheet.
     const start = renders.objective;
     await pin(user, 'EV-SPD-020100');
     expect(renders.objective).toBe(start + 1);

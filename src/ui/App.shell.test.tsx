@@ -14,7 +14,14 @@ import {
   memoryPreferences,
   renderApp,
 } from './test-support/render';
-import { openPage, openRoom, pin, scrubTo, sheet } from './test-support/room';
+import {
+  openPage,
+  openRoom,
+  openWitness,
+  pin,
+  scrubTo,
+  sheet,
+} from './test-support/room';
 import { manualTicker } from './test-support/ticker';
 import type { RoomUser } from './test-support/room';
 import type { SceneProps } from './scene-model';
@@ -286,7 +293,6 @@ describe('Replay cold open (Should 23.2)', () => {
   it('shows the cold open, then restores the cursor, the pins and focus on the Menu button', async () => {
     const { user } = await openRoom();
     await scrubTo(user, 700);
-    await openPage(user, 'machines');
     await pin(user, 'EV-SPD-020140');
     await openMenu(user);
     const replay = screen.getByRole('button', { name: copy.replayColdOpen });
@@ -522,38 +528,51 @@ describe('stored Page and Under the hood (Should 31.3)', () => {
     );
   };
 
-  it('opens on Machines with the hood closed when nothing is stored', async () => {
+  it('opens the Witness_Sheet with the hood closed when nothing is stored', async () => {
     const { user } = await openRoom({
       notebookPage: memoryPage(),
       underTheHood: memoryPreferences(),
     });
-    await openNotebook(user);
-    expect(
-      screen.getByRole('tab', { name: copy.notebook.machines }),
-    ).toHaveAttribute('aria-selected', 'true');
+    await openWitness(user, 'belt');
     expect(hoodButton()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('opens on Clues when the stored Page is an old one', async () => {
+    const oldStorage = {
+      getItem: () => 'machines',
+      setItem: () => undefined,
+    } as unknown as Storage;
+    const { user } = await openRoom({
+      notebookPage: createPageStore(() => oldStorage),
+    });
+    await openNotebook(user);
+    expect(screen.getByRole('tab', { name: /^Clues \(/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.queryByRole('tab', { name: /^Machines$/ })).toBeNull();
   });
 
   it('stores each Page change and the hood flag, and the next session starts there', async () => {
     const page = memoryPage();
     const hood = memoryPreferences();
     const first = await openRoom({ notebookPage: page, underTheHood: hood });
-    await openPage(first.user, 'clues');
-    expect(page.read()).toBe('clues');
-    await openPage(first.user, 'machines');
-    expect(page.read()).toBe('machines');
-    await first.user.click(hoodButton());
-    expect(hood.read()).toBe(true);
     await openPage(first.user, 'accuse');
     expect(page.read()).toBe('accuse');
+    await openWitness(first.user, 'belt');
+    await first.user.click(hoodButton());
+    expect(hood.read()).toBe(true);
+    await openPage(first.user, 'clues');
+    expect(page.read()).toBe('clues');
     first.unmount();
 
     const second = await openRoom({ notebookPage: page, underTheHood: hood });
     await openNotebook(second.user);
-    expect(
-      screen.getByRole('tab', { name: copy.notebook.accuse }),
-    ).toHaveAttribute('aria-selected', 'true');
-    await openPage(second.user, 'machines');
+    expect(screen.getByRole('tab', { name: /^Clues \(/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await openWitness(second.user, 'belt');
     expect(hoodButton()).toHaveAttribute('aria-expanded', 'true');
     await second.user.click(hoodButton());
     expect(hood.read()).toBe(false);
@@ -578,10 +597,10 @@ describe('stored Page and Under the hood (Should 31.3)', () => {
     const page = createPageStore(denied);
     const hood = createUnderTheHoodStore(denied);
     const { user } = await openRoom({ notebookPage: page, underTheHood: hood });
-    await openPage(user, 'clues');
-    await openPage(user, 'machines');
+    await openPage(user, 'accuse');
+    await openWitness(user, 'belt');
     await user.click(hoodButton());
-    expect(page.read()).toBe('machines');
+    expect(page.read()).toBe('accuse');
     expect(hood.read()).toBe(true);
     expect(screen.queryByText(copy.panelError)).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();

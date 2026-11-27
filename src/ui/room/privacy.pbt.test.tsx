@@ -22,7 +22,7 @@ import type { NotebookPage } from '../state/state';
 import { askTextArb } from '../test-support/arbitraries';
 import { createFakeFetch } from '../test-support/fake-fetch';
 import { renderApp } from '../test-support/render';
-import { openPage } from '../test-support/room';
+import { openPage, openWitness } from '../test-support/room';
 
 /**
  * P14 (stores): free text stays in memory. The whole App runs over the real
@@ -37,16 +37,11 @@ const KNOWN_VALUES: Readonly<Record<string, RegExp>> = {
   [REDUCE_EFFECTS_STORAGE_KEY]: /^(on|off)$/,
   [VIEW_3D_STORAGE_KEY]: /^(on|off)$/,
   [UNDER_THE_HOOD_STORAGE_KEY]: /^(on|off)$/,
-  [NOTEBOOK_PAGE_STORAGE_KEY]: /^(machines|witnesses|clues|accuse)$/,
+  [NOTEBOOK_PAGE_STORAGE_KEY]: /^(clues|accuse)$/,
   [ONBOARDING_STORAGE_KEY]: /^(step-[1-7]|done|skipped)$/,
 };
 
-const PAGES: readonly NotebookPage[] = [
-  'machines',
-  'witnesses',
-  'clues',
-  'accuse',
-];
+const PAGES: readonly NotebookPage[] = ['clues', 'accuse'];
 
 type Op =
   | { kind: 'ask'; text: string; pick: number }
@@ -177,7 +172,7 @@ async function perform(
 ): Promise<number> {
   switch (op.kind) {
     case 'ask': {
-      await openPage(user, 'witnesses');
+      await openWitness(user, 'belt');
       const box = screen.getByRole('textbox', { name: copy.ask.label });
       await user.type(box, op.text);
       const form = box.closest('form');
@@ -230,7 +225,7 @@ async function perform(
       await openPage(user, op.page);
       return 0;
     case 'hood':
-      await openPage(user, 'machines');
+      await openWitness(user, 'belt');
       await user.click(
         screen.getByRole('button', { name: copy.machines.underTheHood }),
       );

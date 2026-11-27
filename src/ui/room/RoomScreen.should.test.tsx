@@ -12,6 +12,7 @@ import {
   accuse,
   openPage,
   openRoom,
+  openWitness,
   pin,
   sheet,
   scrubTo,
@@ -28,12 +29,6 @@ const slider = (): HTMLElement =>
   screen.getByRole('slider', { name: copy.scrub.label });
 const polite = (): string =>
   document.querySelector('[data-live="polite"]')?.textContent ?? '';
-
-/** Pins an entry from its Machine_Card, the place a sample's Pin_Control lives. */
-async function pinFromMachines(user: RoomUser, id: string): Promise<void> {
-  await openPage(user, 'machines');
-  await pin(user, id);
-}
 
 describe('Jump to Known_End (replaces Return to, Should 24.2; 5.6, R3)', () => {
   /** The J key on the Track, the one way to jump now that the button is gone (6.2). */
@@ -68,28 +63,27 @@ describe('Jump to Known_End (replaces Return to, Should 24.2; 5.6, R3)', () => {
 });
 
 describe('Conversation_Log history (replaces Testimony history, Should 24.3; 11.6, 11.7)', () => {
-  const witnessPanel = (): HTMLElement => section(copy.h.witnesses);
-  const testimony = (): HTMLElement => section(copy.h.testimony);
+  const testimony = (): HTMLElement => sheet('belt');
   const askedAt = (t: number): string =>
     copy.conversation.askedAt(wallClock(t));
   const exchanges = (): HTMLElement[] =>
     Array.from(testimony().querySelectorAll<HTMLElement>('ol > li'));
 
+  /** Asks The Belt at `t` with the Ask_Box of its open Witness_Sheet. */
   async function askBeltAt(user: RoomUser, t: number): Promise<void> {
     await scrubTo(user, t);
     await user.click(
-      within(witnessPanel()).getByRole('radio', { name: /The Belt/ }),
-    );
-    await user.click(
-      within(witnessPanel()).getByRole('button', { name: copy.intent.observe }),
+      within(testimony()).getByRole('button', { name: copy.intent.observe }),
     );
     await within(testimony()).findByText(askedAt(t));
   }
 
   it('lists every answer so far oldest first, each labelled with its cursor', async () => {
     const { user } = await openRoom();
-    await openPage(user, 'witnesses');
-    for (const t of [370, 371, 372, 373]) await askBeltAt(user, t);
+    await scrubTo(user, 370);
+    // Opening the sheet at 370 asks the room question for that Cursor (investigation-room D24).
+    await openWitness(user, 'belt');
+    for (const t of [371, 372, 373]) await askBeltAt(user, t);
     await waitFor(() => expect(exchanges()).toHaveLength(4));
     // Four answers all stay: the log keeps up to 20 per witness (11.7), and the old cap of three no longer applies.
     expect(
@@ -105,8 +99,9 @@ describe('Conversation_Log history (replaces Testimony history, Should 24.3; 11.
 
   it('hides later answers behind one marker, and shows them again on return', async () => {
     const { user } = await openRoom();
-    await openPage(user, 'witnesses');
-    for (const t of [370, 371, 372]) await askBeltAt(user, t);
+    await scrubTo(user, 370);
+    await openWitness(user, 'belt');
+    for (const t of [371, 372]) await askBeltAt(user, t);
     await scrubTo(user, 371);
     // 372 is later than the cursor: one marker replaces it and shows nothing from it.
     expect(exchanges().map((li) => li.textContent)).toEqual([
@@ -192,14 +187,14 @@ describe('Clear all pins (Should 24.5), on the Clues page', () => {
     expect(
       within(board()).queryByRole('button', { name: copy.clearPins }),
     ).toBeNull();
-    await pinFromMachines(user, 'EV-SPD-020100');
+    await pin(user, 'EV-SPD-020100');
     await openPage(user, 'clues');
     expect(clear()).toBeInTheDocument();
   });
 
   it('asks first; Cancel keeps every pin', async () => {
     const { user } = await openRoom();
-    await pinFromMachines(user, 'EV-SPD-020100');
+    await pin(user, 'EV-SPD-020100');
     await openPage(user, 'clues');
     await user.click(clear());
     expect(screen.getByText(copy.clearPinsConfirm)).toBeInTheDocument();
@@ -211,11 +206,11 @@ describe('Clear all pins (Should 24.5), on the Clues page', () => {
   it('empties the whole pin set, hidden pins included, and moves focus to the board heading', async () => {
     const { user } = await openRoom();
     await scrubTo(user, 380);
-    await pinFromMachines(user, 'EV-SPD-015620');
+    await pin(user, 'EV-SPD-015620');
     await scrubTo(user, 370);
-    await pinFromMachines(user, 'EV-SPD-015610');
+    await pin(user, 'EV-SPD-015610');
     await scrubTo(user, 371);
-    await pinFromMachines(user, 'EV-SPD-015611');
+    await pin(user, 'EV-SPD-015611');
     await scrubTo(user, 370);
     await openPage(user, 'clues');
     expect(board().textContent).toContain(copy.hiddenPins(2, wallClock(370)));
@@ -238,7 +233,7 @@ describe('Clear all pins (Should 24.5), on the Clues page', () => {
   it('clears a pin that is hidden only, so the button is still offered', async () => {
     const { user } = await openRoom();
     await scrubTo(user, 380);
-    await pinFromMachines(user, 'EV-SPD-015620');
+    await pin(user, 'EV-SPD-015620');
     await scrubTo(user, 100);
     await openPage(user, 'clues');
     expect(board().textContent).toContain(copy.hiddenPins(1, wallClock(100)));
@@ -253,17 +248,16 @@ describe('Clear all pins (Should 24.5), on the Clues page', () => {
   });
 });
 
-describe('Keyboard pinning on trend charts (Should 24.6), under "Last 8 hours" on the Machines page', () => {
+describe('Keyboard pinning on trend charts (Should 24.6), under "Last 8 hours" in The Bearing sheet', () => {
   const board = (): HTMLElement => section(copy.h.board);
   const picker = (): HTMLElement =>
     screen.getByRole('slider', { name: copy.trendPoint(copy.trend.VIB) });
   const entries = data.index.trend.VIB.entries;
 
-  /** The Machines page with the Vibration card's "Last 8 hours" open; the card keeps it only while mounted. */
+  /** The Bearing's Witness_Sheet with "Last 8 hours" open; the disclosure keeps it only while mounted. */
   async function openVibrationTrend(user: RoomUser): Promise<void> {
-    await openPage(user, 'machines');
-    const card = screen.getByRole('article', { name: /Vibration/ });
-    const toggle = within(card).getByRole('button', {
+    await openWitness(user, 'bearing');
+    const toggle = within(sheet('bearing')).getByRole('button', {
       name: copy.machines.last8h,
     });
     if (toggle.getAttribute('aria-expanded') !== 'true') {

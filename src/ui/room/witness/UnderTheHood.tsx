@@ -3,7 +3,6 @@ import { copy } from '../../copy';
 import type { LedgerIndex } from '../../data/ledger-index';
 import { TermButton } from '../../onboarding/TermButton';
 import { WireTapPanel } from '../../panels/WireTapPanel';
-import { useDispatch } from '../../state/context';
 
 /**
  * The raw side of the readings (Requirement 10): collapsed by default, and
@@ -16,19 +15,15 @@ export function UnderTheHood({
   cursor,
   index,
   worker,
-  pins = false,
   onToggle,
 }: {
   expanded: boolean;
   cursor: number;
   index: LedgerIndex;
   worker?: Worker | undefined;
-  /** Adds a Pin_Control to each register row of the wire tap. */
-  pins?: boolean;
-  /** Replaces the default toggle, which dispatches `underTheHoodToggled`. */
-  onToggle?: (() => void) | undefined;
+  /** Dispatches `witnessHoodToggled` in the Witness_Sheet. */
+  onToggle: () => void;
 }): React.JSX.Element {
-  const dispatch = useDispatch();
   const regionId = useId();
   return (
     <div className="gs-hood">
@@ -36,11 +31,7 @@ export function UnderTheHood({
         type="button"
         aria-expanded={expanded}
         aria-controls={regionId}
-        onClick={() =>
-          onToggle === undefined
-            ? dispatch({ type: 'underTheHoodToggled' })
-            : onToggle()
-        }
+        onClick={onToggle}
       >
         {copy.machines.underTheHood}
       </button>
@@ -53,12 +44,7 @@ export function UnderTheHood({
               <TermButton term="PLC" />
               <TermButton term="Modbus register" />
             </p>
-            <WireTapPanel
-              cursor={cursor}
-              index={index}
-              worker={worker}
-              pins={pins}
-            />
+            <WireTapPanel cursor={cursor} index={index} worker={worker} />
           </>
         ) : null}
       </div>

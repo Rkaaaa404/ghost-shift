@@ -7,7 +7,7 @@ import {
   memoryPreferences,
   renderApp,
 } from './test-support/render';
-import { section, sheet } from './test-support/room';
+import { openPage, openWitness, section, sheet } from './test-support/room';
 import { fakeTicker } from './test-support/ticker';
 
 type User = ReturnType<typeof renderApp>['user'];
@@ -129,7 +129,7 @@ describe('Case 1, the guided first case with the keyboard alone (4.9, 21.3, 22.1
     // (3) Open the Notebook.
     await tabTo(user, copy.room.notebook);
     await user.keyboard('{Enter}');
-    expect(document.activeElement).toHaveAccessibleName(copy.notebook.machines);
+    expect(document.activeElement).toHaveAttribute('role', 'tab');
     expectStep(4);
 
     // (4) No alarm is visible at the Cursor, so the note says so and one step back on the Track completes it.
@@ -167,11 +167,8 @@ describe('Case 1, the guided first case with the keyboard alone (4.9, 21.3, 22.1
     expect(cursor()).toBe(370);
     expectStep(6);
 
-    // (6) Pin a Machines reading: the belt at 370. The sheet closed when the Notebook opened.
-    await tabTo(user, copy.room.notebook);
-    await user.keyboard('{Enter}');
-    await user.keyboard('{Home}');
-    expect(document.activeElement).toHaveAccessibleName(copy.notebook.machines);
+    // (6) Pin a reading: the belt at 370, from its Witness_Sheet. The Notebook is closed here.
+    await openWitness(user, 'belt');
     const first = await tabTo(user, `Pin EV-SPD-${idTime(370)}`);
     await user.keyboard(' ');
     expect(first).toHaveAccessibleName(`Unpin EV-SPD-${idTime(370)}`);
@@ -186,8 +183,7 @@ describe('Case 1, the guided first case with the keyboard alone (4.9, 21.3, 22.1
     await tabTo(user, copy.scrub.label);
     await press(user, '{ArrowRight}', 9);
     expect(cursor()).toBe(380);
-    await tabTo(user, copy.notebook.machines, 'tab');
-    await press(user, '{ArrowRight}', 2);
+    await openPage(user, 'clues');
     expect(document.activeElement).toHaveAccessibleName(
       copy.notebook.cluesTab(2),
     );

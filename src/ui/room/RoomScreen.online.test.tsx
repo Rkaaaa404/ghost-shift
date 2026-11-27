@@ -7,7 +7,7 @@ import { copy } from '../copy';
 import { caseDataFor } from '../test-support/arbitraries';
 import { createFakeFetch } from '../test-support/fake-fetch';
 import type { FakeFetch, FetchScript } from '../test-support/fake-fetch';
-import { openPage, openRoom } from '../test-support/room';
+import { openRoom, openWitness, sheet } from '../test-support/room';
 
 const data = caseDataFor();
 const PROBE_OK: FetchScript = {
@@ -39,25 +39,23 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const testimony = (): HTMLElement =>
-  screen
-    .getByRole('heading', { name: copy.h.testimony })
-    .closest('section') as HTMLElement;
+const testimony = (): HTMLElement => sheet('belt');
 
 /** The Top_Bar carries the séance-unreachable text (1.6). */
-const bar = (): HTMLElement => screen.getByRole('banner');
+const bar = (): HTMLElement =>
+  document.querySelector('.gs-topbar') as HTMLElement;
 
-/** Online (Séance offline off) with the Witnesses page open on The Belt. */
+/**
+ * Online (Séance offline off) with The Belt's Witness_Sheet open. Opening the
+ * sheet sends the room question at the Cursor (investigation-room D24), so the
+ * tests read that exchange instead of asking it again.
+ */
 async function openOnline(f: FakeFetch) {
   const utils = await openRoom({ offline: false, fetch: f });
-  await openPage(utils.user, 'witnesses');
-  await utils.user.click(screen.getByRole('radio', { name: 'The Belt' }));
+  await openWitness(utils.user, 'belt');
   return utils;
 }
 
-async function askObserve(user: Awaited<ReturnType<typeof openRoom>>['user']) {
-  await user.click(screen.getByRole('button', { name: copy.intent.observe }));
-}
 const sourceName = {
   live: 'séance (live model)',
   cache: 'casebook (cached testimony)',
@@ -102,11 +100,10 @@ describe('RoomScreen online (11.2, 11.5, 11.9, 12.5)', () => {
         source: 'live',
       },
     });
-    const { user } = await openOnline(f);
+    await openOnline(f);
     await waitFor(() =>
       expect(within(bar()).queryByText(copy.seance.unreachable)).toBeNull(),
     );
-    await askObserve(user);
     expect(
       await within(testimony()).findByText(/I keep turning, steady and cold\./),
     ).toBeDefined();
@@ -137,22 +134,20 @@ describe('RoomScreen online (11.2, 11.5, 11.9, 12.5)', () => {
         source: 'live',
       },
     });
-    const { user } = await openOnline(f);
+    await openOnline(f);
     await waitFor(() =>
       expect(within(bar()).queryByText(copy.seance.unreachable)).toBeNull(),
     );
-    await askObserve(user);
     await expectLocalShown();
     expect(document.body.textContent).not.toContain('From the future.');
   });
 
   it('a network error shows the Local_Narrate testimony with no error', async () => {
     const f = createFakeFetch(PROBE_OK, { kind: 'throw' });
-    const { user } = await openOnline(f);
+    await openOnline(f);
     await waitFor(() =>
       expect(within(bar()).queryByText(copy.seance.unreachable)).toBeNull(),
     );
-    await askObserve(user);
     await expectLocalShown();
     expect(f.calls).toHaveLength(2);
   });
@@ -163,11 +158,10 @@ describe('RoomScreen online (11.2, 11.5, 11.9, 12.5)', () => {
       shouldAdvanceTime: true,
     });
     const f = createFakeFetch(PROBE_OK, { kind: 'hang-deaf' });
-    const { user } = await openOnline(f);
+    await openOnline(f);
     await waitFor(() =>
       expect(within(bar()).queryByText(copy.seance.unreachable)).toBeNull(),
     );
-    await askObserve(user);
     expect(
       within(testimony()).getByText(copy.pending('The Belt')),
     ).toBeDefined();
@@ -184,7 +178,6 @@ describe('RoomScreen online (11.2, 11.5, 11.9, 12.5)', () => {
     await waitFor(() =>
       expect(within(bar()).queryByText(copy.seance.unreachable)).toBeNull(),
     );
-    await askObserve(user);
     await within(testimony()).findAllByText(/asked at 02:01:00/);
     expect(within(bar()).queryByText(copy.seance.unreachable)).toBeNull();
     await user.click(
@@ -194,7 +187,7 @@ describe('RoomScreen online (11.2, 11.5, 11.9, 12.5)', () => {
     expect(
       await within(bar()).findByText(copy.seance.unreachable),
     ).toBeDefined();
-    await askObserve(user);
+    await user.click(screen.getByRole('button', { name: copy.intent.observe }));
     await expectLocalShown(3);
     expect(f.calls).toHaveLength(3);
   });
@@ -206,12 +199,11 @@ describe('RoomScreen online (11.2, 11.5, 11.9, 12.5)', () => {
       headers: { 'Content-Type': 'text/html' },
       body: '<!doctype html><title>vite</title>',
     });
-    const { user } = await openOnline(f);
+    await openOnline(f);
     expect(
       await within(bar()).findByText(copy.seance.unreachable),
     ).toBeDefined();
     expect(f.calls).toHaveLength(1);
-    await askObserve(user);
     await expectLocalShown();
     expect(f.calls).toHaveLength(1);
   });

@@ -37,15 +37,11 @@ export interface PlaybackState {
   stopAtAlarms: boolean;
 }
 
-export type NotebookPage = 'machines' | 'witnesses' | 'clues' | 'accuse';
+export type NotebookPage = 'clues' | 'accuse';
 export interface NotebookState {
   open: boolean;
-  /** 'machines' at start; the last active page afterwards (8.5). */
+  /** 'clues' at start; the last active page afterwards (8.5). */
   page: NotebookPage;
-  /** Kept for the session (10.1). */
-  underTheHood: boolean;
-  /** Seq of an existing exchange shown again by a room ask (D24); null otherwise. */
-  revealSeq: number | null;
 }
 
 /** The Witness_Sheet: open or closed, its Under the hood disclosure, and an exchange shown again (D24). */
@@ -165,7 +161,7 @@ export type Phase = 'cold-open' | 'loading' | 'load-error' | 'investigation';
 export function createInitialState(options: {
   seanceOffline: boolean;
   guideProgress?: GuideProgress;
-  /** The stored last Page (Should 31.3); Machines when absent. */
+  /** The stored last Page (Should 31.3); Clues when absent. */
   notebookPage?: NotebookPage;
   /** The stored Under the hood flag (Should 31.3); off when absent. */
   underTheHood?: boolean;
@@ -194,9 +190,7 @@ export function createInitialState(options: {
     playback: { status: 'paused', speed: 1, stopAtAlarms: false },
     notebook: {
       open: false,
-      page: options.notebookPage ?? 'machines',
-      underTheHood: options.underTheHood ?? false,
-      revealSeq: null,
+      page: options.notebookPage ?? 'clues',
     },
     witnessPanel: {
       open: false,

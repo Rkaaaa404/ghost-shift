@@ -10,7 +10,7 @@ import {
   renderPanel,
 } from '../test-support/render';
 import { createPreferenceStore } from '../storage';
-import { openPage } from '../test-support/room';
+import { openWitness, sheet } from '../test-support/room';
 import { SeanceSwitch } from './SeanceSwitch';
 
 /** Dismisses the cold open and shows the room; the switch is in the Menu, so it stays closed until a test opens it. */
@@ -94,13 +94,11 @@ describe('SeanceSwitch (12.1 to 12.6)', () => {
     expect(prefs.read()).toBe(true);
 
     const calls = fetchFn.calls.length;
-    await openPage(user, 'witnesses');
-    await user.click(screen.getByRole('button', { name: copy.intent.observe }));
-    const testimony = screen
-      .getByRole('heading', { name: copy.h.testimony })
-      .closest('section') as HTMLElement;
+    await openWitness(user, 'belt');
     expect(
-      await within(testimony).findByText(copy.conversation.askedAt('02:01:00')),
+      await within(sheet('belt')).findByText(
+        copy.conversation.askedAt('02:01:00'),
+      ),
     ).toBeDefined();
     expect(fetchFn.calls.length).toBe(calls);
     expect(screen.queryByText(copy.panelError)).toBeNull();

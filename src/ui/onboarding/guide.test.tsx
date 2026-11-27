@@ -8,9 +8,11 @@ import {
   accuse,
   openPage,
   openRoom,
+  openWitness,
   pin,
   scrubTo,
   section,
+  sheet,
 } from '../test-support/room';
 import type { RoomUser } from '../test-support/room';
 import { createSceneStub } from '../test-support/scene-stub';
@@ -254,12 +256,12 @@ describe('guide: the seven steps in order, each waiting for its action (15.1, 16
     expect(first[0]).toHaveClass('gs-pin');
     expect(first[0]).toBe(document.querySelector('[role="tabpanel"] .gs-pin'));
     // A Page with no Pin_Control sends the tag back to the Notebook button.
-    await six.user.click(screen.getByRole('tab', { name: /^Witnesses:/ }));
+    await six.user.click(
+      screen.getByRole('tab', { name: copy.notebook.accuse }),
+    );
     expect(document.querySelector('[role="tabpanel"] .gs-pin')).toBeNull();
     expect(marked()).toEqual([button(copy.room.notebook)]);
-    await six.user.click(
-      screen.getByRole('tab', { name: copy.notebook.machines }),
-    );
+    await six.user.click(screen.getByRole('tab', { name: /^Clues \(/ }));
     expect(marked()[0]).toHaveClass('gs-pin');
   });
 
@@ -451,12 +453,11 @@ describe('guide: Replay the guide keeps the case (16.7)', () => {
     expect(
       screen.getByRole('tab', { name: copy.notebook.cluesTab(1) }),
     ).toBeTruthy();
+    await openWitness(user, 'belt');
     expect(
-      screen.getByRole('tab', { name: copy.notebook.witnessesTab('The Belt') }),
-    ).toBeTruthy();
-    await openPage(user, 'witnesses');
-    expect(
-      screen.getByText(copy.conversation.askedAt(wallClock(371))),
+      within(sheet('belt')).getByText(
+        copy.conversation.askedAt(wallClock(371)),
+      ),
     ).toBeTruthy();
     await openPage(user, 'accuse');
     expect(section(copy.h.verdict).textContent).toContain(before ?? '');

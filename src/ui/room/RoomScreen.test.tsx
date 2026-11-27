@@ -23,7 +23,7 @@ import { fakeTicker } from '../test-support/ticker';
 const flags = vi.hoisted(() => ({
   deck: false,
   roomView: false,
-  machines: false,
+  clues: false,
 }));
 vi.mock('./ReplayDeck', async (original) => {
   const real = await original<typeof import('./ReplayDeck')>();
@@ -45,13 +45,13 @@ vi.mock('./RoomView', async (original) => {
     },
   };
 });
-vi.mock('../notebook/MachinesPage', async (original) => {
-  const real = await original<typeof import('../notebook/MachinesPage')>();
+vi.mock('../notebook/CluesPage', async (original) => {
+  const real = await original<typeof import('../notebook/CluesPage')>();
   return {
     ...real,
-    MachinesPage: (props: Parameters<typeof real.MachinesPage>[0]) => {
-      if (flags.machines) throw new Error('page failed');
-      return real.MachinesPage(props);
+    CluesPage: (props: Parameters<typeof real.CluesPage>[0]) => {
+      if (flags.clues) throw new Error('page failed');
+      return real.CluesPage(props);
     },
   };
 });
@@ -59,7 +59,7 @@ vi.mock('../notebook/MachinesPage', async (original) => {
 beforeEach(() => {
   flags.deck = false;
   flags.roomView = false;
-  flags.machines = false;
+  flags.clues = false;
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
     (() => null) as never,
   );
@@ -131,11 +131,14 @@ describe('RoomScreen landmarks and headings (1.7)', () => {
 });
 
 describe('"Simulated incident" (1.5)', () => {
-  it('is visible with the Notebook closed and on every Page', async () => {
+  it('is visible with the Notebook closed, with a Witness_Sheet open, and on every Page', async () => {
     const { user } = await openRoom();
-    const bar = (): HTMLElement => screen.getByRole('banner');
+    const bar = (): HTMLElement =>
+      document.querySelector('.gs-topbar') as HTMLElement;
     expect(within(bar()).getByText(copy.simulated)).toBeVisible();
-    for (const page of ['machines', 'witnesses', 'clues', 'accuse'] as const) {
+    await openWitness(user, 'belt');
+    expect(within(bar()).getByText(copy.simulated)).toBeVisible();
+    for (const page of ['clues', 'accuse'] as const) {
       await openPage(user, page);
       expect(within(bar()).getByText(copy.simulated)).toBeVisible();
     }
@@ -227,7 +230,7 @@ describe('error boundaries (1.8)', () => {
   });
 
   it('a throwing Page shows the panel error in the Notebook and the other Pages still work', async () => {
-    flags.machines = true;
+    flags.clues = true;
     const user = await boot();
     await screen.findByRole('slider', { name: copy.scrub.label });
     await user.click(screen.getByRole('button', { name: copy.room.notebook }));
@@ -404,7 +407,7 @@ describe('deck height (18.9)', () => {
 describe('the deck and the Top_Bar with the Notebook open (8.2)', () => {
   it('stay operable', async () => {
     const { user } = await openRoom();
-    await openPage(user, 'machines');
+    await openPage(user, 'clues');
     const slider = screen.getByRole('slider', { name: copy.scrub.label });
     slider.focus();
     await user.keyboard('{ArrowRight}');
@@ -430,10 +433,10 @@ describe('one Accuse button (13.6)', () => {
     const buttons = (): HTMLElement[] =>
       screen.queryAllByRole('button', { name: copy.accuse.button });
     expect(buttons()).toHaveLength(0);
-    for (const page of ['machines', 'witnesses', 'clues'] as const) {
-      await openPage(user, page);
-      expect(buttons(), page).toHaveLength(0);
-    }
+    await openWitness(user, 'belt');
+    expect(buttons(), 'the Witness_Sheet').toHaveLength(0);
+    await openPage(user, 'clues');
+    expect(buttons(), 'clues').toHaveLength(0);
     await openPage(user, 'accuse');
     expect(buttons()).toHaveLength(1);
   });
@@ -452,9 +455,11 @@ describe('the old panel layout (1.2)', () => {
     }
   });
 
-  it('never shows the timeline, event or signal panels, on any Page', async () => {
+  it('never shows the timeline, event or signal panels, on any Page or sheet', async () => {
     const { user, container } = await openRoom();
-    for (const page of ['machines', 'witnesses', 'clues', 'accuse'] as const) {
+    await openWitness(user, 'belt');
+    expect(container.querySelector(OLD_LAYOUT), 'the Witness_Sheet').toBeNull();
+    for (const page of ['clues', 'accuse'] as const) {
       await openPage(user, page);
       expect(container.querySelector(OLD_LAYOUT), page).toBeNull();
       for (const name of [copy.h.timeline, copy.h.events, copy.h.signals]) {

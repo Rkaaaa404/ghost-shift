@@ -163,23 +163,23 @@ Manual results (browser, GPU) are never invented. A task that needs a browser th
     - _Requirements: 11.1_
   - [x] 8.7 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario` all pass
 
-- [ ] 9. Notebook with two tabs
-  - [ ] 9.1 Move the tests off the Machines and Witnesses tabs
+- [x] 9. Notebook with two tabs
+  - [x] 9.1 Move the tests off the Machines and Witnesses tabs
     - `test-support/room.ts`: `pin(user, id)` finds a `Pin <id>` button anywhere; if none, it opens the sheet of the entry's witness (`ledger.byId(id).witness`) with `openWitness` and retries, then tries the Clues page. `openPage` keeps its four-name type for now.
     - Replace every `openPage(user, 'machines')` and `openPage(user, 'witnesses')` call, and every `/^Witnesses:/` tab query, with `openWitness` and `sheet()`. Call sites are in the list of task 1.1 (expected: `App.shell.test.tsx`, `room/RoomScreen.should.test.tsx`, `onboarding/guide.test.tsx`, `room/room-ask.test.tsx`, `case-1.guide.scenario.test.tsx`). The Under the hood and Last 8 hours cases of `RoomScreen.should.test.tsx` now open a sheet.
     - Test: `npx vitest run src/ui`. After this task, no test outside `notebook/MachinesPage*`, `notebook/WitnessesPage*` and `notebook/Notebook.test.tsx` names those two tabs.
     - _Requirements: 13.1_
-  - [ ] 9.2 Show two tabs
+  - [x] 9.2 Show two tabs
     - `notebook/NotebookTabs.tsx`: `NOTEBOOK_PAGES = ['clues', 'accuse']`; labels from `copy.notebook`. `notebook/Notebook.tsx` renders only those pages. `state` initial page `'clues'`; `App.tsx` default `'clues'`. `storage.ts` `PAGES` narrows to `clues` and `accuse`. `notebook/CluesPage.tsx` no longer renders `EventList` (the component stays; `Scrubber.test.tsx` uses it).
     - Update `Notebook.test.tsx` (two tabs; opens on Clues first; arrows and Home/End over two tabs), `CluesPage.test.tsx`, `storage.test.ts` and `App.shell.test.tsx` (stored `machines` and `witnesses` read as nothing stored; `clues` and `accuse` round-trip), and `room/privacy.pbt.test.tsx` (`KNOWN_VALUES` page `/^(clues|accuse)$/`, `PAGES` of two). Run the privacy property file three times.
     - Test: `npx vitest run src/ui`.
     - _Requirements: 7.1, 7.2, 7.4, 11.2, D13, D15_
-  - [ ] 9.3 Delete what the sheet replaced
+  - [x] 9.3 Delete what the sheet replaced
     - Delete `notebook/MachinesPage.tsx`, `WitnessesPage.tsx`, their tests (`MachinesPage.test.tsx`, `MachinesPage.pbt.test.tsx`, `WitnessesPage.test.tsx`), `panels/WitnessPanel.tsx` and `panels/WitnessPanel.test.tsx`. Before each deletion, confirm with `Get-ChildItem src -Recurse -Include *.ts,*.tsx | Select-String -Pattern '<name>' -List` that nothing else imports it, and that its replacement tests exist and pass (tasks 3.3, 5.1 to 5.3).
     - Narrow `NotebookPage` to `'clues' | 'accuse'`; remove `notebook.underTheHood`, `notebook.revealSeq`, the `underTheHoodToggled` action, the `onAsk`/`onAskMachine` props, `UnderTheHood`'s `pins` and default `onToggle`, `Notebook`'s `onAskMachine` prop, `useRoomAsk` use in `Notebook`, and the `TAB_NAMES` entries and `arbitraries.ts` steps that named them (`underTheHood` step becomes `witnessHood`). Remove the `copy` keys whose last reader is gone: `copy.notebook.machines`, `witnessesTab`, `pageHeadings.machines`, `pageHeadings.witnesses`, `copy.machines.ask`.
     - Test: `npx vitest run src/ui`, then `npm run typecheck` (the compiler finds any leftover reader).
     - _Requirements: 7.4, D2_
-  - [ ] 9.4 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario` all pass
+  - [x] 9.4 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario` all pass
 
 - [ ] 10. Guide and hints
   - [ ] 10.1 Rewrite the seven steps

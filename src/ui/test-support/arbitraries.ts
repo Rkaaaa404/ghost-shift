@@ -124,7 +124,7 @@ export type Step =
       mode: 'open' | 'close' | 'page';
       pick: number;
     }
-  | { kind: 'underTheHood' }
+  | { kind: 'witnessHood' }
   | {
       /** A hint tier: 1 or 2 through hintTierOpened, 3 through the confirmed answer (R10). */
       kind: 'hintTier';
@@ -154,7 +154,7 @@ export type Step =
       reply: 'fresh' | 'stale' | 'none';
     };
 
-const NOTEBOOK_PAGES = ['machines', 'witnesses', 'clues', 'accuse'] as const;
+const NOTEBOOK_PAGES = ['clues', 'accuse'] as const;
 const SPEEDS = [1, 4, 16] as const;
 
 /** Free text of letters and spaces, at least two words of six or more letters. */
@@ -304,7 +304,7 @@ export const stepArb: fc.Arbitrary<Step> = fc.oneof(
       })
       .map((r): Step => ({ kind: 'notebook', ...r })),
   },
-  { weight: 1, arbitrary: fc.constant<Step>({ kind: 'underTheHood' }) },
+  { weight: 1, arbitrary: fc.constant<Step>({ kind: 'witnessHood' }) },
   {
     weight: 2,
     arbitrary: fc
@@ -582,8 +582,8 @@ export function stepActions(
       const page = NOTEBOOK_PAGES[step.pick % NOTEBOOK_PAGES.length];
       return page === undefined ? [] : [{ type: 'pageSelected', page }];
     }
-    case 'underTheHood':
-      return [{ type: 'underTheHoodToggled' }];
+    case 'witnessHood':
+      return [{ type: 'witnessHoodToggled' }];
     case 'hintTier':
       return step.tier === 3
         ? [{ type: 'hintAnswerConfirmed' }]

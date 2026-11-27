@@ -1,14 +1,23 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { WITNESS_NAMES } from '../engine';
 import type { CaseData } from './data/load-case';
 import { copy } from './copy';
 import { caseDataFor } from './test-support/arbitraries';
 import { memoryOnboarding, renderApp } from './test-support/render';
-import { openPage } from './test-support/room';
+import { openPage, openWitness, sheet } from './test-support/room';
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
+
+/** The four sensor witnesses and the heading of each reading in its sheet. */
+const SENSORS = [
+  ['drive', copy.machines.name.CUR],
+  ['stator', copy.machines.name.TMP],
+  ['belt', copy.machines.name.SPD],
+  ['bearing', copy.machines.name.VIB],
+] as const;
 
 const open = (): HTMLElement =>
   screen.getByRole('button', { name: 'Open the case file' });
@@ -189,7 +198,6 @@ describe('App: Simulated label and regions (1.1, 1.2)', () => {
     ).toBeInTheDocument();
     // The old panels live on the Pages: one region with a heading each.
     const regionsOf: Readonly<Record<string, readonly string[]>> = {
-      witnesses: [copy.h.witnesses, copy.h.testimony],
       clues: [copy.h.board, copy.h.alarmLog, copy.h.notes],
       accuse: [
         copy.notebook.pageHeadings.accuse,
@@ -198,7 +206,7 @@ describe('App: Simulated label and regions (1.1, 1.2)', () => {
       ],
     };
     for (const [page, names] of Object.entries(regionsOf)) {
-      await openPage(user, page as 'witnesses' | 'clues' | 'accuse');
+      await openPage(user, page as 'clues' | 'accuse');
       for (const name of names) {
         const region = screen.getByRole('region', { name });
         expect(
@@ -207,27 +215,28 @@ describe('App: Simulated label and regions (1.1, 1.2)', () => {
         ).toBeInTheDocument();
       }
     }
-    // The Machines page holds the signal, trend, status and wire tap panels as cards and a disclosure.
-    await openPage(user, 'machines');
-    for (const name of [
-      copy.machines.name.CUR,
-      copy.machines.name.TMP,
-      copy.machines.name.SPD,
-      copy.machines.name.VIB,
-    ]) {
+    expect(
+      screen.getByRole('region', { name: copy.room.notebook }),
+    ).toBeInTheDocument();
+    // Each sensor's Witness_Sheet is a region holding its reading, its ask and its wire tap disclosure.
+    for (const [witness, name] of SENSORS) {
+      await openWitness(user, witness);
+      const region = sheet(witness);
       expect(
-        within(screen.getByRole('article', { name })).getByRole('heading', {
-          name,
+        within(region).getByRole('heading', { name: WITNESS_NAMES[witness] }),
+      ).toBeInTheDocument();
+      expect(within(region).getByRole('heading', { name })).toBeInTheDocument();
+      expect(
+        within(region).getByRole('button', {
+          name: copy.machines.underTheHood,
         }),
       ).toBeInTheDocument();
     }
     expect(
-      screen.getByRole('button', { name: copy.machines.underTheHood }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('region', { name: copy.room.notebook }),
-    ).toBeInTheDocument();
+      screen.queryByRole('region', { name: copy.room.notebook }),
+    ).toBeNull();
   });
+
   it('injects every colour token as a custom property', async () => {
     renderApp();
     const css = document.querySelector('style')?.textContent ?? '';

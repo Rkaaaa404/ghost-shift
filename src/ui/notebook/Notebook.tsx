@@ -1,12 +1,9 @@
 import { useId, useLayoutEffect, useMemo, useRef } from 'react';
 import type { KeyboardEvent } from 'react';
-import { WITNESS_NAMES } from '../../engine';
-import type { Witness } from '../../sim';
 import { PanelBoundary } from '../components/PanelBoundary';
 import { NOTEBOOK_ID } from '../constants';
 import { copy } from '../copy';
 import type { CaseData } from '../data/load-case';
-import type { Ask } from '../narration/use-questions';
 import { GuideTag } from '../onboarding/GuideTag';
 import { highlightTargets } from '../onboarding/guide';
 import { useDispatch } from '../state/context';
@@ -15,15 +12,10 @@ import type { UiState } from '../state/state';
 import { AccusePage } from './AccusePage';
 import { CluesPage } from './CluesPage';
 import { NotebookTabs, panelId, tabId } from './NotebookTabs';
-import { MachinesPage } from './MachinesPage';
-import { WitnessesPage } from './WitnessesPage';
 
 interface NotebookProps {
   state: UiState;
   data: CaseData;
-  ask: Ask;
-  /** "Ask" on a Machine_Card (D17, D24). */
-  onAskMachine: (witness: Witness) => void;
   /**
    * Reports whether the Guide_Highlight wants the open Page's first Pin_Control
    * and the Page has none, so the room can move the tag to the Notebook button
@@ -40,15 +32,13 @@ interface NotebookProps {
 export function Notebook({
   state,
   data,
-  ask,
-  onAskMachine,
   onFirstPinMissing,
 }: NotebookProps): React.JSX.Element | null {
   const dispatch = useDispatch();
   const idPrefix = useId();
   const headingId = `${idPrefix}-heading`;
   const activeTab = useRef<HTMLButtonElement | null>(null);
-  const { open, page, underTheHood } = state.notebook;
+  const { open, page } = state.notebook;
 
   // Focus goes to the active tab on open and back to the opener on close.
   useLayoutEffect(() => {
@@ -107,11 +97,9 @@ export function Notebook({
         <NotebookTabs
           idPrefix={idPrefix}
           page={page}
-          witnessName={WITNESS_NAMES[state.selectedWitness]}
           clueCount={pins.length}
           activeTabRef={activeTab}
         />
-        <GuideTag target="witnesses-tab" />
         <GuideTag target="accuse-tab" />
         <button type="button" onClick={close}>
           {copy.notebook.close}
@@ -129,18 +117,6 @@ export function Notebook({
           <h2 className="gs-page-heading">
             {copy.notebook.pageHeadings[page]}
           </h2>
-          {page === 'machines' ? (
-            <MachinesPage
-              cursor={state.cursor}
-              index={data.index}
-              worker={data.worker}
-              underTheHood={underTheHood}
-              onAsk={onAskMachine}
-            />
-          ) : null}
-          {page === 'witnesses' ? (
-            <WitnessesPage state={state} ask={ask} />
-          ) : null}
           {page === 'clues' ? (
             <CluesPage
               cursor={state.cursor}

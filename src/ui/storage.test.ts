@@ -194,10 +194,15 @@ describe('createPageStore (Should 31.3)', () => {
     const storage = fakeStorage();
     const store = createPageStore(() => storage);
     expect(store.read()).toBeNull();
-    for (const page of ['machines', 'witnesses', 'clues', 'accuse'] as const) {
+    for (const page of ['clues', 'accuse'] as const) {
       store.write(page);
       expect(storage.getItem('ghost-shift.notebook-page')).toBe(page);
       expect(createPageStore(() => storage).read()).toBe(page);
+    }
+    // An old Page name is nothing stored (room-simplification D13).
+    for (const old of ['machines', 'witnesses'] as const) {
+      storage.setItem('ghost-shift.notebook-page', old);
+      expect(createPageStore(() => storage).read()).toBeNull();
     }
     expect(storage.getItem(SEANCE_STORAGE_KEY)).toBeNull();
     expect(storage.getItem(UNDER_THE_HOOD_STORAGE_KEY)).toBeNull();

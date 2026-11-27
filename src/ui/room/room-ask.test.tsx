@@ -156,12 +156,9 @@ describe('room ask repeat rule (2.2, D24)', () => {
     expect(scrollIntoView).toHaveBeenCalledTimes(2);
     await waitFor(() => expect(polite.count(SHOWN_AGAIN)).toBe(2));
 
-    // 3. The Machine_Card "Ask": open the Notebook on its Machines page first.
+    // 3. With the Notebook open, the Belt's Hotspot again: the room ask reuses the exchange and closes the Notebook.
     await user.click(screen.getByRole('button', { name: copy.room.notebook }));
-    await user.click(screen.getByRole('tab', { name: copy.notebook.machines }));
-    await user.click(
-      screen.getByRole('button', { name: copy.machines.ask('The Belt') }),
-    );
+    await user.click(hotspotBelt());
     expect(asked).toHaveLength(1);
     expect(sheet('belt')).toBeInTheDocument();
     expect(screen.queryByRole('tablist')).toBeNull();

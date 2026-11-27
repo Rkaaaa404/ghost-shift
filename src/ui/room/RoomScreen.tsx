@@ -33,7 +33,7 @@ import { ReplayDeck } from './ReplayDeck';
 import { RoomView } from './RoomView';
 import { TopBar } from './TopBar';
 import type { Ticker } from './ticker';
-import { useRoomAsk } from './use-room-ask';
+
 import { WitnessSheet } from './witness/WitnessSheet';
 
 interface RoomScreenProps {
@@ -186,9 +186,6 @@ export function RoomScreen({
     if (!notebookOpen) setPinMissing(false);
   }, [notebookOpen]);
 
-  // A room ask opens the Witness_Sheet and moves no focus; the Ask button of a
-  // machine in the Notebook opens the same sheet (room-simplification 3.1).
-  const askMachine = useRoomAsk(state, ask);
   const dispatch = useDispatch();
   // Close returns focus to the control of the witness; the Notebook_Button when
   // that control is not on screen (room-simplification 3.8).
@@ -272,8 +269,6 @@ export function RoomScreen({
             <Notebook
               state={state}
               data={data}
-              ask={ask}
-              onAskMachine={askMachine}
               onFirstPinMissing={setPinMissing}
             />
           ) : null}

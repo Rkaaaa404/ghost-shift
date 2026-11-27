@@ -5,15 +5,15 @@ import type { LedgerIndex } from '../data/ledger-index';
 import { TermButton } from '../onboarding/TermButton';
 import { AlarmLog } from '../panels/AlarmLog';
 import { EvidenceBoard } from '../panels/EvidenceBoard';
-import { EventList } from '../panels/EventList';
 import { NotesPanel } from '../panels/NotesPanel';
 
 /** Glossary terms beside the alarm log heading (17.6). */
 const ALARM_TERMS: readonly string[] = ['PLC', 'latched and not acknowledged'];
 
 /**
- * The Clues page (12.1 to 12.5): the pinned clues, the alarm log as paper
- * printouts followed by the events so far, and the shift notes, verbatim.
+ * The Clues page (12.1 to 12.5, room-simplification 7.2): the pinned clues, the
+ * alarm log as paper printouts, and the shift notes, verbatim. It has no events
+ * list; the Track and the alarm ticks carry the timeline.
  */
 export function CluesPage({
   cursor,
@@ -50,7 +50,6 @@ export function CluesPage({
         level={3}
       >
         <AlarmLog cursor={cursor} index={index} variant="printout" />
-        <EventList events={index.eventsUpTo(cursor)} />
       </Panel>
       <Panel heading={copy.h.notes} level={3}>
         <div className="gs-printouts">
