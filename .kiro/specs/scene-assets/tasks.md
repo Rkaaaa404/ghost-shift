@@ -58,7 +58,7 @@ A task is done when its own acceptance commands pass and, for `src` changes, `np
     - _Requirements: 14.3_
   - [x] 1.4 Checkpoint: `npm run typecheck`, `npm run lint`, `npx vitest run src/scene scripts`; all pass. Append a `docs/kiro-log.md` row for group 0 and 1 (facts confirmed, any changed exporter setting).
 
-- [ ] 2. Generator and baseline port
+- [x] 2. Generator and baseline port
   - [x] 2.1 Geometry core `art/blender/geom.py` and `--selftest`
     - Implement the API in `design.md` (Geometry_Core): `srgb_hex`, `box`, `bevel_box`, `cyl`, `cone_open`, `prism`, `merge`, `recolor`, `shade`, `planar_uv_top_down`, `triangle_count`, `bounds`, `signed_volume`, `albedo_stats`, and `selftest()` with the checks listed there plus: a box wound inward has negative `signed_volume`, so the check can fail. No `bpy` import, no `random`, no clock.
     - Create `art/blender/build_line3.py` with only argument parsing (`argv` after `--`; `sys.path` gets the script's directory so `import geom` works) and `--selftest`, which runs `geom.selftest()` and prints `[geom] selftest ok (<n> checks)`.
@@ -87,37 +87,37 @@ A task is done when its own acceptance commands pass and, for `src` changes, `np
       ```
       The printed `[preview] investigation position=… target=… fov=…` equals the numbers in `look.ts`; the four main PNGs and nine close-ups exist; `investigation_x3.png` is 1281 × 720. Run the Preview_Checklist on `investigation_427x240.png` and `investigation_x3.png`; on the baseline it must read as the current primitive scene (items 1 to 7 yes). If the importer drops vertex colours (F6), switch the script to the documented fallback and record that in `art/README.md`.
     - _Requirements: 5.1 to 5.5_
-  - [ ] 2.4 Checkpoint: `npm run typecheck`, `npm run lint`, `npx vitest run src/scene`; all pass. Append a `docs/kiro-log.md` row (baseline GLB size and triangles, hash equality result).
+  - [x] 2.4 Checkpoint: `npm run typecheck`, `npm run lint`, `npx vitest run src/scene`; all pass. Append a `docs/kiro-log.md` row (baseline GLB size and triangles, hash equality result).
 
-- [ ] 3. Runtime contract and tests (rendering still uses `builders.ts`)
-  - [ ] 3.1 Extract shared names without changing behaviour
+- [x] 3. Runtime contract and tests (rendering still uses `builders.ts`)
+  - [x] 3.1 Extract shared names without changing behaviour
     - Create `src/scene/assets/groups.ts` with `GEOMETRY_GROUPS`, `GeometryGroup`, `VERTEX_COLOR_GROUPS` and `WITNESS_GROUPS` (`design.md`: groups.ts). `builders.ts` imports and re-exports `GEOMETRY_GROUPS` and `GeometryGroup` from it.
     - Add `BEACON_LAMP_AT` to `look.ts` (the same expression: `BEACON_AT` with y + 0.05); `builders.ts` re-exports it from `look.ts`.
     - Create `src/scene/geometry/overlays.ts` with `buildBeltTexture` (moved), and `buildOverlayGeometries()` returning `{ proxies, outlineBox, marker }` (moved code). `buildGeometries()` in `builders.ts` calls it; its return type and values stay the same.
     - Acceptance: `npx vitest run src/scene` passes with no test edited; `npm run typecheck`; `npm run lint`.
     - _Requirements: 6.5, 8_
-  - [ ] 3.2 Loader `src/scene/assets/line3.ts` with `src/scene/assets/line3.test.ts`
+  - [x] 3.2 Loader `src/scene/assets/line3.ts` with `src/scene/assets/line3.test.ts`
     - Implement `LINE3_URL`, `extractParts`, `parseLine3`, `loadLine3(url = LINE3_URL)`, `peekLine3` as in `design.md`. Add `assets/groups.ts` and `assets/line3.ts` to `PURE_MODULES` in `source-rules.test.ts`. The file must not contain the words `fetch`, `location` or `http`, and must use no dynamic `import()`.
     - Tests: the real `public/models/line3.glb` (read with `node:fs`) parses to 19 parts, `belt` has `uv`, colour groups have a 3-component `color`; one case per rejection in requirement 6.3 using synthetic `Group`s (missing group, duplicate, unexpected mesh, nested child, non-identity rotation, non-unit scale, missing normal, missing colour, belt without uv); an itemSize-4 colour becomes 3. For `loadLine3`, `vi.resetModules()` and a dynamic import per case, `vi.stubGlobal('fetch', …)` returning `new Response(bytes)`, and an absolute test URL such as `http://localhost/models/line3.glb` (Node's `Request` rejects a relative URL): first call fetches once, second returns the same promise, `peekLine3()` is set after success; a failing fetch rejects and the next call fetches again.
     - Acceptance: `npx vitest run src/scene/assets/line3.test.ts src/scene/source-rules.test.ts src/scene/imports.test.ts` pass; typecheck; lint.
     - _Requirements: 6.1 to 6.4, 9.3_
-  - [ ] 3.3 Test-support helpers
+  - [x] 3.3 Test-support helpers
     - Create `src/scene/test-support/line3-disk.ts` (`loadLine3FromDisk(): Promise<Line3Parts>` reading `public/models/line3.glb`, `readManifest()`, `readGlbBytes()`; every read that fails throws an `Error` whose message says to run `powershell -File art/build.ps1`) and `src/scene/test-support/line3-stats.ts` (world-space triangle iteration from geometry plus origin; `groupBounds`, `triangleCount`, `albedoStats` per `design.md`, `intersectsBox` using `Box3.intersectsTriangle`, `minDistanceTo(point)`), with `src/scene/test-support/line3-stats.test.ts`: a white unit box has 12 triangles, area 6, `albedoStats` (1, 1); a triangle that spans a box with no vertex inside it still intersects (S9); `minDistanceTo` from the point (0, 1, 0) to a unit box centred at the origin is 0.5; and the baseline GLB's triangle total equals the manifest total.
     - Acceptance: `npx vitest run src/scene/test-support/line3-stats.test.ts`; typecheck; lint.
     - _Requirements: 9.2, 9.4_
-  - [ ] 3.4 Manifest contract test `src/scene/assets/line3.manifest.test.ts`
+  - [x] 3.4 Manifest contract test `src/scene/assets/line3.manifest.test.ts`
     - Implement the "manifest" row of `design.md` (Tests): groups equal `GEOMETRY_GROUPS` in both files; GLB node names equal them; per-group triangles equal GLB and are within the manifest `budget`; total ≤ 8,000; bytes ≤ 1.5 MB and equal the manifest; bounds and origins equal the GLB within 0.001; bounds inside the Layout_Envelope table (copy the table into the test as constants with a comment naming `design.md`); origins as requirement 2.3; each witness hit box intersects its Groups' union bounds, contains the union centre and holds at least 60% of the union volume (`WITNESS_PARTS`, `WITNESS_GROUPS`).
     - Acceptance: `npx vitest run src/scene/assets/line3.manifest.test.ts` passes on the baseline GLB. To prove it can fail: temporarily rename a group in the Python baseline, rebuild, see the test fail, revert, rebuild.
     - _Requirements: 2.1 to 2.3, 4.1, 4.5, 4.7, 9.1, 9.2_
-  - [ ] 3.5 Content and zone tests `src/scene/assets/line3.content.test.ts`
+  - [x] 3.5 Content and zone tests `src/scene/assets/line3.content.test.ts`
     - Implement the "content" row: JSON-chunk rules (3.5); `Z_belt`, `Z_rail`, `Z_line`, `Z_window` and the hit-box clutter rule from the Keep_Out_Zones table; camera clearance for both presets with the wall-relief rule; belt UV u = (x − x_min)/(x_max − x_min) within 0.001; the encoder Group is point-symmetric about its axis (its bounds centre, relative to the origin, is within 0.01 in x and y).
     - Acceptance: passes on the baseline. Prove it can fail: add a 0.1 m box at (−1, 1.0, 0.1) to `build_conveyor` temporarily, rebuild, see `Z_belt` fail, revert, rebuild.
     - _Requirements: 2.4 to 2.7, 3.1 to 3.6, 9.2_
-  - [ ] 3.6 Look test `src/scene/assets/line3.look.test.ts`
+  - [x] 3.6 Look test `src/scene/assets/line3.look.test.ts`
     - Albedo_Stats recomputed from the GLB equal the manifest within 0.001 (this proves the colours survived the export); selectable Groups (`drive`, `motor`, `bearing`, `plc`, `clipboard`, `wallNote`, `encoder`) have mean ≥ `SELECTABLE_MIN_ALBEDO`; `floor`, `walls`, `ceiling` have mean ≤ `BACKGROUND_MAX_ALBEDO`; the belt stripe mean ≥ 0.35; the lights-out ratio of `lights-out.test.ts` (same formula, part mean against neighbour max from `ADJACENT`) is ≥ 3 for every witness; the selectable emissive floor and fog come from `look.ts`.
     - Acceptance: passes on the baseline.
     - _Requirements: 4.3, 4.4, 4.7, 9.2_
-  - [ ] 3.7 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test`; all pass. Append a `docs/kiro-log.md` row.
+  - [x] 3.7 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test`; all pass. Append a `docs/kiro-log.md` row.
 
 - [ ] 4. Switch the app to the GLB and remove the primitives
   - [ ] 4.1 Load and use the GLB (`builders.ts` stays as the fallback path)

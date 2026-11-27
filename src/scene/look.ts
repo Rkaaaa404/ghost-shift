@@ -59,6 +59,8 @@ export const BEACON_SPOT_INTENSITY = 2.5;
 export const BEACON_SPOT_ANGLE = 0.35;
 export const BEACON_SPOT_PENUMBRA = 0.4;
 export const BEACON_AT: Vec3 = [5.2, 2.75, -4.5];
+/** Lamp position: the beacon group origin, and the lamp's place in the scene. */
+export const BEACON_LAMP_AT: Vec3 = [BEACON_AT[0], BEACON_AT[1] + 0.05, BEACON_AT[2]];
 export const MOTOR_LIGHT_INTENSITY = 1.2;
 export const MOTOR_LIGHT_DISTANCE = 2.5;
 export const MOTOR_LIGHT_AT: Vec3 = [1.6, 1.3, -0.9];

@@ -23,11 +23,11 @@ import type {
 } from 'three';
 import type { AnimatorFrame } from './animator';
 import {
-  buildBeltTexture,
   buildGeometries,
   BEACON_LAMP_AT,
   type GeometryGroup,
 } from './geometry/builders';
+import { buildBeltTexture } from './geometry/overlays';
 import {
   AMBIENT_BASE,
   AMBIENT_SWING,
