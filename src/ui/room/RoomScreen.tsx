@@ -129,11 +129,9 @@ export function RoomScreen({
 
   const [hintOpen, setHintOpen] = useState(false);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
-  const toggleHint = useCallback(() => setHintOpen((open) => !open), []);
-  const toggleGlossary = useCallback(
-    () => setGlossaryOpen((open) => !open),
-    [],
-  );
+  // Only opens: the Menu items call these, and a second choice must not close a popover that is open.
+  const openHint = useCallback(() => setHintOpen(true), []);
+  const openGlossary = useCallback(() => setGlossaryOpen(true), []);
 
   // A one-second step onto an alarm plays its cue (Should 23.1, 24.7).
   const { cue, tape } = useContext(ShellContext);
@@ -227,10 +225,9 @@ export function RoomScreen({
             endpoint={state.endpoint}
             notebookOpen={notebookOpen}
             replayEnabled={state.cursor >= REPLAY_MIN_CURSOR}
-            onHint={toggleHint}
-            onGlossary={toggleGlossary}
-            hintOpen={hintOpen}
-            glossaryOpen={glossaryOpen}
+            stopAtAlarms={state.playback.stopAtAlarms}
+            onHint={openHint}
+            onGlossary={openGlossary}
             menuRef={menu}
           />
           {hintOpen ? (

@@ -18,21 +18,27 @@ interface TopBarProps {
   notebookOpen: boolean;
   /** "Replay cold open" is enabled; a boolean so the bar needs no Cursor. */
   replayEnabled: boolean;
+  /** The Stop at alarms setting, shown as the Menu switch's state. */
+  stopAtAlarms: boolean;
   onHint: () => void;
   onGlossary: () => void;
-  /** The popover each button opens is showing (aria-expanded). */
-  hintOpen?: boolean;
-  glossaryOpen?: boolean;
   /** The Menu button, so the room can return focus to it after a replay of the cold open. */
   menuRef?: Ref<HTMLButtonElement>;
 }
 
+/** The Narrator_Status words of 1.2: offline, live, or the endpoint is not reachable. */
+function narratorText(offline: boolean, endpoint: EndpointState): string {
+  if (offline) return copy.room.narrator.offline;
+  return endpoint === 'available'
+    ? copy.room.narrator.live
+    : copy.room.narrator.unreachable;
+}
+
 /**
- * The Top_Bar (Requirement 1): the banner with the Objective_Tracker, the
- * "Simulated incident" label, the séance-unreachable text, and the Notebook,
- * Hint, Glossary and Menu buttons. It takes no Cursor, so a cursor step never
- * re-renders it (25.3). The Hint and Glossary buttons only report clicks; the
- * room shows their popovers.
+ * The Top_Bar (Requirement 1): the Objective_Tracker, the "Simulated incident"
+ * label, the Narrator_Status text, and exactly two buttons, Notebook and Menu.
+ * It takes no Cursor, so a cursor step never re-renders it (25.3). Hint and
+ * Glossary are Menu items now (1.4).
  */
 export const TopBar = memo(function TopBar({
   objective,
@@ -40,10 +46,9 @@ export const TopBar = memo(function TopBar({
   endpoint,
   notebookOpen,
   replayEnabled,
+  stopAtAlarms,
   onHint,
   onGlossary,
-  hintOpen = false,
-  glossaryOpen = false,
   menuRef,
 }: TopBarProps): React.JSX.Element {
   const dispatch = useDispatch();
@@ -54,9 +59,7 @@ export const TopBar = memo(function TopBar({
       <h1 className="gs-visually-hidden">{copy.appTitle}</h1>
       <ObjectiveTracker text={objective} />
       <SimulatedLabel />
-      {!seanceOffline && endpoint !== 'available' ? (
-        <span className="gs-seance-unreachable">{copy.seance.unreachable}</span>
-      ) : null}
+      <span className="gs-muted">{narratorText(seanceOffline, endpoint)}</span>
       <div className="gs-topbar-actions">
         <button
           type="button"
@@ -72,22 +75,6 @@ export const TopBar = memo(function TopBar({
           {copy.room.notebook}
         </button>
         <GuideTag target="notebook-button" />
-        <button
-          type="button"
-          aria-expanded={hintOpen}
-          aria-haspopup="dialog"
-          onClick={onHint}
-        >
-          {copy.room.hint}
-        </button>
-        <button
-          type="button"
-          aria-expanded={glossaryOpen}
-          aria-haspopup="dialog"
-          onClick={onGlossary}
-        >
-          {copy.room.glossary}
-        </button>
         <div className="gs-menu-anchor">
           <button
             ref={menuRef}
@@ -103,6 +90,9 @@ export const TopBar = memo(function TopBar({
               seanceOffline={seanceOffline}
               endpoint={endpoint}
               replayEnabled={replayEnabled}
+              stopAtAlarms={stopAtAlarms}
+              onHint={onHint}
+              onGlossary={onGlossary}
               onClose={() => setMenuOpen(false)}
             />
           ) : null}

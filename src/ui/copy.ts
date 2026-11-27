@@ -284,8 +284,6 @@ export const copy = {
     title: 'Line 3',
     witnessGroup: 'Line 3 witnesses',
     notebook: 'Notebook',
-    hint: 'Hint',
-    glossary: 'Glossary',
     menu: 'Menu',
     /** The accessible name of a Backdrop Hotspot: witness name, then part word. */
     hotspotName: (name: string, part: string): string => `${name}, ${part}`,

@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { copy } from '../copy';
-import { openRoom } from '../test-support/room';
+import { openFromMenu, openMenu, openRoom } from '../test-support/room';
 import { GlossaryPanel } from './GlossaryPanel';
 import { TermButton } from './TermButton';
 
@@ -112,37 +112,38 @@ describe('GlossaryPanel (17.1, 17.3)', () => {
   });
 });
 
-describe('Glossary button in the Top_Bar (17.4, 17.5)', () => {
-  it('opens the panel with focus inside it, and Escape closes it with focus back on the button', async () => {
+describe('Glossary in the Menu (17.4, 17.5)', () => {
+  it('opens the panel with focus inside it, and Escape closes it with focus back on the Menu button', async () => {
     const { user } = await openRoom();
-    const button = screen.getByRole('button', { name: copy.room.glossary });
-    expect(button).toHaveAttribute('aria-expanded', 'false');
-    await user.click(button);
+    const menuButton = screen.getByRole('button', { name: copy.room.menu });
+    await openFromMenu(user, copy.menu.glossary);
     const dialog = screen.getByRole('dialog', { name: copy.glossary.heading });
-    expect(button).toHaveAttribute('aria-expanded', 'true');
     expect(dialog.contains(document.activeElement)).toBe(true);
     // It sits in the tab order right after the Top_Bar.
     expect(screen.getByRole('banner').nextElementSibling).toBe(dialog);
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(button).toHaveFocus();
+    expect(menuButton).toHaveFocus();
   });
 
-  it('closes with its close button and returns focus to the button', async () => {
+  it('closes with its close button and returns focus to the Menu button', async () => {
     const { user } = await openRoom();
-    const button = screen.getByRole('button', { name: copy.room.glossary });
-    await user.click(button);
+    const menuButton = screen.getByRole('button', { name: copy.room.menu });
+    await openFromMenu(user, copy.menu.glossary);
     await user.click(screen.getByRole('button', { name: copy.glossary.close }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(button).toHaveFocus();
+    expect(menuButton).toHaveFocus();
   });
 
   it('opens by keyboard, and never by hover alone', async () => {
     const { user } = await openRoom();
-    const button = screen.getByRole('button', { name: copy.room.glossary });
-    await user.hover(button);
-    expect(screen.queryByRole('dialog')).toBeNull();
-    button.focus();
+    const menu = await openMenu(user);
+    const item = within(menu).getByRole('button', { name: copy.menu.glossary });
+    await user.hover(item);
+    expect(
+      screen.queryByRole('dialog', { name: copy.glossary.heading }),
+    ).toBeNull();
+    item.focus();
     await user.keyboard('{Enter}');
     expect(
       screen.getByRole('dialog', { name: copy.glossary.heading }),
@@ -152,7 +153,7 @@ describe('Glossary button in the Top_Bar (17.4, 17.5)', () => {
   it('Escape in the open Notebook closes the panel first, and leaves the Notebook open (D20)', async () => {
     const { user } = await openRoom();
     await user.click(screen.getByRole('button', { name: copy.room.notebook }));
-    await user.click(screen.getByRole('button', { name: copy.room.glossary }));
+    await openFromMenu(user, copy.menu.glossary);
     await user.keyboard('{Escape}');
     expect(
       screen.queryByRole('dialog', { name: copy.glossary.heading }),

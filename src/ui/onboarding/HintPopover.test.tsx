@@ -7,6 +7,7 @@ import { copy } from '../copy';
 import { createFakeFetch } from '../test-support/fake-fetch';
 import {
   accuse,
+  openFromMenu,
   openPage,
   openRoom,
   pin,
@@ -21,15 +22,13 @@ const A = 'EV-SPD-015611';
 const C = 'EV-SPD-015610';
 const B = 'EV-STS-015620-B1';
 
-const hintButton = (): HTMLElement =>
-  screen.getByRole('button', { name: copy.room.hint });
 const popover = (): HTMLElement =>
   screen.getByRole('dialog', { name: copy.hints.heading });
 const another = (): HTMLElement =>
   within(popover()).getByRole('button', { name: copy.hints.another });
 
 async function openHints(user: RoomUser): Promise<void> {
-  await user.click(hintButton());
+  await openFromMenu(user, copy.menu.hint);
   popover();
 }
 
@@ -51,19 +50,19 @@ describe('hint popover: tiers in order (18.1, 18.2, 18.3)', () => {
     ]);
   });
 
-  it('closes with Escape and with its button, and returns focus to the Hint button', async () => {
+  it('closes with Escape and with its button, and returns focus to the Menu button', async () => {
     const { user } = await openRoom();
     await openHints(user);
     expect(popover().contains(document.activeElement)).toBe(true);
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(hintButton()).toHaveFocus();
+    expect(screen.getByRole('button', { name: copy.room.menu })).toHaveFocus();
     await openHints(user);
     await user.click(
       within(popover()).getByRole('button', { name: copy.hints.close }),
     );
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(hintButton()).toHaveFocus();
+    expect(screen.getByRole('button', { name: copy.room.menu })).toHaveFocus();
   });
 });
 
@@ -194,7 +193,7 @@ describe('hint popover: Hint_Record on the next verdict (18.8)', () => {
       copy.hintsUsed([1, 2]),
     );
     // A later hint is not in the earlier accusation's record.
-    await user.click(hintButton());
+    await openHints(user);
     await user.click(another());
     await user.click(
       within(popover()).getByRole('button', { name: copy.hints.close }),

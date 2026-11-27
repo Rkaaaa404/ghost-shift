@@ -9,7 +9,7 @@ import {
   memoryPreferences,
   renderApp,
 } from '../test-support/render';
-import { openPage, openRoom } from '../test-support/room';
+import { openFromMenu, openPage, openRoom } from '../test-support/room';
 import { createSceneStub } from '../test-support/scene-stub';
 import { fakeTicker } from '../test-support/ticker';
 
@@ -137,20 +137,16 @@ describe('"Simulated incident" (1.5)', () => {
 });
 
 describe('Top_Bar (1.3)', () => {
-  it('holds the Objective_Tracker, the label and the Notebook, Hint, Glossary and Menu buttons', async () => {
+  it('holds the Objective_Tracker, the label, and the Notebook and Menu buttons only', async () => {
     await openRoom();
     const bar = screen.getByRole('banner');
     expect(
       within(bar).getByRole('group', { name: /^Find what stopped Line 3/ }),
     ).toBeInTheDocument();
-    for (const name of [
-      copy.room.notebook,
-      copy.room.hint,
-      copy.room.glossary,
-      copy.room.menu,
-    ]) {
+    for (const name of [copy.room.notebook, copy.room.menu]) {
       expect(within(bar).getByRole('button', { name })).toBeInTheDocument();
     }
+    expect(within(bar).getAllByRole('button')).toHaveLength(2);
   });
 
   it('moves focus to Play/Pause when the room opens', async () => {
@@ -499,7 +495,7 @@ describe('motion and flashing (6.9, 23.1, 23.2, 23.3)', () => {
     await out.user.click(
       screen.getByRole('button', { name: copy.room.notebook, expanded: false }),
     );
-    await out.user.click(screen.getByRole('button', { name: copy.room.hint }));
+    await openFromMenu(out.user, copy.menu.hint);
     return out;
   }
 

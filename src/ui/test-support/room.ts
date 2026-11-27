@@ -143,6 +143,22 @@ export async function pin(user: RoomUser, id: string): Promise<void> {
   }
   throw new Error(`No Pin control for ${id}`);
 }
+/** Opens the Menu from its button when it is closed, and returns its dialog. */
+export async function openMenu(user: RoomUser): Promise<HTMLElement> {
+  const button = screen.getByRole('button', { name: copy.room.menu });
+  if (button.getAttribute('aria-expanded') !== 'true') await user.click(button);
+  return screen.getByRole('dialog', { name: copy.room.menu });
+}
+
+/** Opens the Menu, then chooses the item with the given name (1.4). */
+export async function openFromMenu(
+  user: RoomUser,
+  name: string,
+): Promise<void> {
+  const menu = await openMenu(user);
+  await user.click(within(menu).getByRole('button', { name }));
+}
+
 /** On the Accuse page: chooses a hypothesis by its label and presses Accuse. */
 export async function accuse(user: RoomUser, label: string): Promise<void> {
   await openPage(user, 'accuse');
@@ -153,10 +169,11 @@ export async function accuse(user: RoomUser, label: string): Promise<void> {
   );
 }
 
-/** Opens the Hint popover from the Top_Bar when it is closed. */
+/** Opens the Hint popover from the Menu when it is closed (1.4). */
 export async function openHintPopover(user: RoomUser): Promise<void> {
-  const button = screen.getByRole('button', { name: copy.room.hint });
-  if (button.getAttribute('aria-expanded') !== 'true') await user.click(button);
+  if (screen.queryByRole('dialog', { name: copy.hints.heading }) === null) {
+    await openFromMenu(user, copy.menu.hint);
+  }
 }
 
 /**

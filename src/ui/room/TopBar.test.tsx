@@ -23,6 +23,7 @@ function setup(options: Options = {}) {
       endpoint={options.endpoint ?? 'unknown'}
       notebookOpen={options.notebookOpen ?? false}
       replayEnabled={true}
+      stopAtAlarms={false}
       onHint={onHint}
       onGlossary={onGlossary}
     />,
@@ -30,7 +31,7 @@ function setup(options: Options = {}) {
   return { ...out, onHint, onGlossary };
 }
 
-describe('TopBar (1.3, 1.5, 1.6, 1.7, 8.1)', () => {
+describe('TopBar (1.1, 1.2, 1.3, 1.7, 2.1, 2.3)', () => {
   it('is a banner with a visually hidden h1 "Ghost Shift"', () => {
     setup();
     const banner = screen.getByRole('banner');
@@ -39,18 +40,14 @@ describe('TopBar (1.3, 1.5, 1.6, 1.7, 8.1)', () => {
     expect(h1).toHaveClass('gs-visually-hidden');
   });
 
-  it('lists the parts in order: objective, label, Notebook, Hint, Glossary, Menu', () => {
+  it('lists the parts in order: objective, label, Notebook, Menu', () => {
     setup();
     const banner = screen.getByRole('banner');
     const order = [
       within(banner).getByRole('group', { name: 'Find what stopped Line 3' }),
       within(banner).getByText(copy.simulated),
-      ...[
-        copy.room.notebook,
-        copy.room.hint,
-        copy.room.glossary,
-        copy.room.menu,
-      ].map((name) => within(banner).getByRole('button', { name })),
+      within(banner).getByRole('button', { name: copy.room.notebook }),
+      within(banner).getByRole('button', { name: copy.room.menu }),
     ];
     for (let i = 1; i < order.length; i += 1) {
       const before = order[i - 1] as HTMLElement;
@@ -61,6 +58,21 @@ describe('TopBar (1.3, 1.5, 1.6, 1.7, 8.1)', () => {
         `part ${i}`,
       ).toBeTruthy();
     }
+  });
+
+  it('holds exactly two buttons, Notebook then Menu, and no Hint or Glossary button', () => {
+    setup();
+    const buttons = within(screen.getByRole('banner')).getAllByRole('button');
+    expect(buttons.map((b) => b.textContent)).toEqual([
+      copy.room.notebook,
+      copy.room.menu,
+    ]);
+    expect(
+      screen.queryByRole('button', { name: copy.menu.hint }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: copy.menu.glossary }),
+    ).not.toBeInTheDocument();
   });
 
   it('shows "Simulated incident" as visible text with the notebook open or closed', () => {
@@ -86,6 +98,22 @@ describe('TopBar (1.3, 1.5, 1.6, 1.7, 8.1)', () => {
     }
   });
 
+  it('shows one Narrator_Status text: offline, live, or unreachable (1.2)', () => {
+    const cases: Array<[boolean, EndpointState, string]> = [
+      [true, 'available', copy.room.narrator.offline],
+      [true, 'unavailable', copy.room.narrator.offline],
+      [false, 'available', copy.room.narrator.live],
+      [false, 'unavailable', copy.room.narrator.unreachable],
+    ];
+    for (const [offline, endpoint, text] of cases) {
+      const out = setup({ seanceOffline: offline, endpoint });
+      const status = within(screen.getByRole('banner')).getByText(text);
+      expect(status.tagName).toBe('SPAN');
+      expect(status.closest('button')).toBeNull();
+      out.unmount();
+    }
+  });
+
   it('exposes aria-expanded and aria-controls on the Notebook button, and toggles it', async () => {
     const closed = setup({ notebookOpen: false });
     const button = screen.getByRole('button', { name: copy.room.notebook });
@@ -102,15 +130,6 @@ describe('TopBar (1.3, 1.5, 1.6, 1.7, 8.1)', () => {
     expect(openButton).toHaveAttribute('aria-expanded', 'true');
     await open.user.click(openButton);
     expect(open.dispatch).toHaveBeenCalledWith({ type: 'notebookClosed' });
-  });
-
-  it('Hint and Glossary only report clicks', async () => {
-    const { user, onHint, onGlossary, dispatch } = setup();
-    await user.click(screen.getByRole('button', { name: copy.room.hint }));
-    await user.click(screen.getByRole('button', { name: copy.room.glossary }));
-    expect(onHint).toHaveBeenCalledTimes(1);
-    expect(onGlossary).toHaveBeenCalledTimes(1);
-    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it('opens the Menu from its button with aria-expanded', async () => {

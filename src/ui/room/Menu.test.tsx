@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ShellContext } from '../components/ShellControls';
 import type { ShellSettings } from '../components/ShellControls';
 import { copy } from '../copy';
+import { openFromMenu, openMenu, openRoom } from '../test-support/room';
 import { renderPanel } from '../test-support/render';
 import { Menu } from './Menu';
 
@@ -23,11 +24,19 @@ function shell(overrides: Partial<ShellSettings> = {}): ShellSettings {
   };
 }
 
+interface Hooks {
+  replayEnabled?: boolean;
+  stopAtAlarms?: boolean;
+  onHint?: () => void;
+  onGlossary?: () => void;
+}
+
 function Host({
   replayEnabled = true,
-}: {
-  replayEnabled?: boolean;
-}): React.JSX.Element {
+  stopAtAlarms = false,
+  onHint = () => undefined,
+  onGlossary = () => undefined,
+}: Hooks): React.JSX.Element {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -39,6 +48,9 @@ function Host({
           seanceOffline={true}
           endpoint="unknown"
           replayEnabled={replayEnabled}
+          stopAtAlarms={stopAtAlarms}
+          onHint={onHint}
+          onGlossary={onGlossary}
           onClose={() => setOpen(false)}
         />
       ) : null}
@@ -46,17 +58,16 @@ function Host({
   );
 }
 
-function setup(settings: ShellSettings = shell(), replayEnabled = true) {
+function setup(
+  settings: ShellSettings = shell(),
+  replayEnabled = true,
+  hooks: Omit<Hooks, 'replayEnabled'> = {},
+) {
   return renderPanel(
     <ShellContext.Provider value={settings}>
-      <Host replayEnabled={replayEnabled} />
+      <Host replayEnabled={replayEnabled} {...hooks} />
     </ShellContext.Provider>,
   );
-}
-
-async function openMenu(user: ReturnType<typeof setup>['user']) {
-  await user.click(screen.getByRole('button', { name: copy.room.menu }));
-  return screen.getByRole('dialog', { name: copy.room.menu });
 }
 
 describe('Menu (1.4)', () => {
@@ -79,6 +90,8 @@ describe('Menu (1.4)', () => {
       within(menu).getByRole('button', { name: copy.replayColdOpen }),
     ).toBeEnabled();
     for (const name of [
+      copy.menu.hint,
+      copy.menu.glossary,
       copy.menu.replayGuide,
       copy.menu.keys,
       copy.about,
@@ -86,6 +99,32 @@ describe('Menu (1.4)', () => {
     ]) {
       expect(within(menu).getByRole('button', { name })).toBeInTheDocument();
     }
+  });
+
+  it('holds the Help group, then the Settings group, then "Close menu"', async () => {
+    const { user } = setup();
+    const menu = await openMenu(user);
+    const help = within(menu).getByRole('heading', {
+      level: 3,
+      name: copy.menu.help,
+    });
+    const settings = within(menu).getByRole('heading', {
+      level: 3,
+      name: copy.menu.settings,
+    });
+    const hint = within(menu).getByRole('button', { name: copy.menu.hint });
+    const keys = within(menu).getByRole('button', { name: copy.menu.keys });
+    const stop = within(menu).getByRole('switch', {
+      name: copy.menu.stopAtAlarms,
+    });
+    const close = within(menu).getByRole('button', { name: copy.menu.close });
+    const before = (a: HTMLElement, b: HTMLElement): boolean =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(before(help, hint)).toBe(true);
+    expect(before(hint, keys)).toBe(true);
+    expect(before(keys, settings)).toBe(true);
+    expect(before(settings, stop)).toBe(true);
+    expect(before(stop, close)).toBe(true);
   });
 
   it('moves focus in on open and back to the Menu button on Escape', async () => {
@@ -164,5 +203,72 @@ describe('Menu (1.4)', () => {
       screen.getByRole('dialog', { name: copy.about }),
     ).toBeInTheDocument();
     expect(screen.getByText(copy.aboutText)).toBeInTheDocument();
+  });
+
+  it('Hint closes the menu and calls onHint once; Glossary does the same with onGlossary', async () => {
+    const onHint = vi.fn();
+    const onGlossary = vi.fn();
+    const { user } = setup(shell(), true, { onHint, onGlossary });
+    let menu = await openMenu(user);
+    await user.click(
+      within(menu).getByRole('button', { name: copy.menu.hint }),
+    );
+    expect(onHint).toHaveBeenCalledTimes(1);
+    expect(onGlossary).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    menu = await openMenu(user);
+    await user.click(
+      within(menu).getByRole('button', { name: copy.menu.glossary }),
+    );
+    expect(onGlossary).toHaveBeenCalledTimes(1);
+    expect(onHint).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('the Stop at alarms switch shows its state and dispatches the toggle', async () => {
+    const off = setup(shell(), true, { stopAtAlarms: false });
+    const menu = await openMenu(off.user);
+    const stop = within(menu).getByRole('switch', {
+      name: copy.menu.stopAtAlarms,
+    });
+    expect(stop).toHaveAttribute('aria-checked', 'false');
+    await off.user.click(stop);
+    expect(off.dispatch).toHaveBeenCalledWith({ type: 'stopAtAlarmsToggled' });
+    off.unmount();
+
+    const on = setup(shell(), true, { stopAtAlarms: true });
+    const menu2 = await openMenu(on.user);
+    expect(
+      within(menu2).getByRole('switch', { name: copy.menu.stopAtAlarms }),
+    ).toHaveAttribute('aria-checked', 'true');
+  });
+});
+
+describe('Menu opens its popovers in the room (1.5, D11)', () => {
+  it('Hint closes the menu and opens the Hint popover; Escape returns focus to the Menu button', async () => {
+    const { user } = await openRoom();
+    const button = screen.getByRole('button', { name: copy.room.menu });
+    await openFromMenu(user, copy.menu.hint);
+    expect(screen.queryByRole('dialog', { name: copy.room.menu })).toBeNull();
+    expect(
+      screen.getByRole('dialog', { name: copy.hints.heading }),
+    ).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(button).toHaveFocus();
+  });
+
+  it('Glossary closes the menu and opens the Glossary panel; Escape returns focus to the Menu button', async () => {
+    const { user } = await openRoom();
+    const button = screen.getByRole('button', { name: copy.room.menu });
+    await openFromMenu(user, copy.menu.glossary);
+    expect(screen.queryByRole('dialog', { name: copy.room.menu })).toBeNull();
+    expect(
+      screen.getByRole('dialog', { name: copy.glossary.heading }),
+    ).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(button).toHaveFocus();
   });
 });

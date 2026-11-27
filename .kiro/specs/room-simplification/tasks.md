@@ -93,21 +93,21 @@ Manual results (browser, GPU) are never invented. A task that needs a browser th
     - _Requirements: 3.4, 3.10, 11.1_
   - [x] 5.4 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test` all pass
 
-- [ ] 6. Top bar and Menu
-  - [ ] 6.1 Hint, Glossary and Stop at alarms in the Menu (additive)
+- [x] 6. Top bar and Menu
+  - [x] 6.1 Hint, Glossary and Stop at alarms in the Menu (additive)
     - `room/Menu.tsx`: props `onHint`, `onGlossary`; two lists under h3 "Help" (Hint, Glossary, Keys, Replay the guide) and "Settings" (Séance offline, sound, Reduce effects, 3D view, Stop at alarms, Replay cold open, About), then "Close menu". Each of Hint and Glossary calls `onClose()` and then its handler. Add a `StopAtAlarmsSwitch` (`role="switch"`, bound to `state.playback.stopAtAlarms` through the existing action). `TopBar` passes its `onHint` and `onGlossary` to the Menu. The old buttons stay for now.
     - `test-support/room.ts`: add `openMenu(user)` and `openFromMenu(user, name)`.
     - Tests in `Menu.test.tsx`: the two groups and their items; choosing Hint closes the Menu and opens the Hint popover; Escape on the popover returns focus to the Menu button (decision D11); the same for Glossary; the Stop at alarms switch toggles `playback.stopAtAlarms` and shows `aria-checked`.
     - Test: `npx vitest run src/ui/room/Menu.test.tsx src/ui/room/TopBar.test.tsx`.
     - _Requirements: 1.4, 1.5, 1.6, 1.7, 6.4_
-  - [ ] 6.2 Slim the Top_Bar to two buttons
+  - [x] 6.2 Slim the Top_Bar to two buttons
     - `room/TopBar.tsx`: render the Objective_Tracker, `SimulatedLabel`, `NarratorStatus` (a `span` with `copy.room.narrator.*`), the existing Notebook button (keep `aria-expanded`, `aria-controls={NOTEBOOK_ID}`, `useGuideTarget('notebook-button')` and its `GuideTag`) and the Menu button, in that order. Remove only the Hint and Glossary buttons. Keep `onHint`, `onGlossary` as props for the Menu. `RoomView.tsx` and `app.css` get no Notebook button and no new rule for it.
     - `RoomScreen.tsx`: pass the narrator props; keep Hint and Glossary state where it is. Remove `copy.room.hint` and `copy.room.glossary` once no reader is left.
     - Update every test that clicks a removed button, through the new helpers. Change `openHintPopover` in `test-support/room.ts` to use `openFromMenu`; `openNotebook(user)` (add it if absent) clicks the Notebook button. Files to update are those listed in task 1.1 for `copy.room.hint` and `copy.room.glossary` (expected: `room/TopBar.test.tsx`, `room/RoomScreen.*.test.tsx`, `App.shell.test.tsx`, `onboarding/guide.test.tsx`, `onboarding/HintPopover*.test.tsx`, `onboarding/GlossaryPanel.test.tsx`, both scenario tests, `room/RoomScreen.render-count.test.tsx`). Tests that already click the Notebook button by its name keep working.
     - New and changed cases in `TopBar.test.tsx`: the banner holds the Objective_Tracker, the badge, the Narrator_Status and exactly two buttons, Notebook then Menu, in that order; the Notebook button has `aria-expanded` (false, then true after a click) and `aria-controls={NOTEBOOK_ID}`, and a click dispatches `notebookOpened`; no Hint or Glossary button; the three Narrator_Status texts (offline on; off with the endpoint available; off with it not available); "Simulated incident" stays visible with the Notebook open. `RoomScreen.render-count.test.tsx` still shows the Top_Bar does not re-render on a Cursor step.
     - Test: `npx vitest run src/ui`.
     - _Requirements: 1.1, 1.2, 1.3, 1.8, 1.9, 2.1, 2.2, 2.3, 2.4_
-  - [ ] 6.3 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test` all pass
+  - [x] 6.3 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test` all pass
 
 - [ ] 7. Replay deck
   - [ ] 7.1 Deck shortcuts (additive)
