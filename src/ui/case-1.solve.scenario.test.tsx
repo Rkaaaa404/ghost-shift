@@ -7,7 +7,7 @@ import {
   memoryPreferences,
   renderApp,
 } from './test-support/render';
-import { section } from './test-support/room';
+import { section, sheet } from './test-support/room';
 
 type User = ReturnType<typeof renderApp>['user'];
 
@@ -131,16 +131,20 @@ describe('Case 1, solved with the keyboard alone (22.3, 22.4, 27.3)', () => {
       copy.room.hotspotName('The Belt', copy.backdrop.belt),
     );
     await user.keyboard('{Enter}');
-    // The Notebook is on the Witnesses page, and The Belt's reply is in the Conversation_Log.
-    const log = (): HTMLElement => section(copy.h.testimony);
+    // The Witness_Sheet of The Belt holds the reply in its Conversation_Log (3.1).
+    const log = (): HTMLElement =>
+      sheet('belt').querySelector<HTMLElement>(
+        '.gs-conversation',
+      ) as HTMLElement;
     expect(
       await within(log()).findByText(copy.conversation.askedAt(wallClock(380))),
     ).toBeDefined();
     expect(within(log()).getByText(copy.intent.observe)).toBeDefined();
     expect(log().querySelectorAll('.gs-claims li').length).toBeGreaterThan(0);
 
-    // Accuse the jam with the three pins.
-    await tabTo(user, copy.notebook.witnessesTab('The Belt'), 'tab');
+    // Open the Notebook from its button, then go to Accuse with the keyboard.
+    await tabTo(user, copy.room.notebook);
+    await user.keyboard('{Enter}');
     await user.keyboard('{End}');
     expect(document.activeElement).toHaveAccessibleName(copy.notebook.accuse);
     await tabTo(user, copy.hyp['H1-motor-thermal']);

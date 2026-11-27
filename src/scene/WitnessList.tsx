@@ -1,4 +1,4 @@
-﻿import { useRef } from 'react';
+import { useRef } from 'react';
 import type { JSX, KeyboardEvent, RefObject } from 'react';
 import type { SceneViewModel, Witness } from './model';
 import { PART_ORDER, WITNESS_PARTS } from './witness-parts';
@@ -81,6 +81,7 @@ export function WitnessList({
             buttons.current[w] = el;
           }}
           type="button"
+          data-gs-scene-witness={w}
           aria-pressed={model.selectedWitness === w ? true : undefined}
           tabIndex={w === tabStop ? 0 : -1}
           data-hover={hovered === w ? 'true' : undefined}

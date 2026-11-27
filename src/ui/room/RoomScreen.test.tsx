@@ -3,13 +3,19 @@ import { join } from 'node:path';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WITNESS_NAMES } from '../../engine';
 import { copy } from '../copy';
 import {
   memoryOnboarding,
   memoryPreferences,
   renderApp,
 } from '../test-support/render';
-import { openFromMenu, openPage, openRoom } from '../test-support/room';
+import {
+  openFromMenu,
+  openPage,
+  openRoom,
+  openWitness,
+} from '../test-support/room';
 import { createSceneStub } from '../test-support/scene-stub';
 import { fakeTicker } from '../test-support/ticker';
 
@@ -251,15 +257,35 @@ describe('scene container (2.1)', () => {
     expect(rule?.[1]).toMatch(/width:\s*100%/);
     expect(rule?.[1]).toMatch(/height:\s*100%/);
   });
+
+  it('closing the Witness_Sheet returns focus to the scene control of that witness (3.8)', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(((
+      kind: string,
+    ) => (kind === 'webgl2' ? {} : null)) as never);
+    const stub = createSceneStub();
+    const { user } = await openRoom({ sceneLoader: stub.loader });
+    await screen.findByTestId('scene-stub');
+    await openWitness(user, 'belt');
+    const sheet = screen.getByRole('region', {
+      name: copy.witness.region(WITNESS_NAMES.belt),
+    });
+    within(sheet).getByRole('button', { name: copy.witness.close }).focus();
+    await user.keyboard('{Escape}');
+    expect(document.activeElement?.getAttribute('data-gs-scene-witness')).toBe(
+      'belt',
+    );
+  });
 });
 
 describe('layout (2.5, 24.2, 24.3, D7)', () => {
-  it('marks the Notebook state on the room root', async () => {
+  it('marks the open side panel on the room root', async () => {
     const { user, container } = await openRoom();
     const root = container.querySelector('.gs-room');
-    expect(root?.getAttribute('data-notebook')).toBe('closed');
+    expect(root?.getAttribute('data-side')).toBe('none');
     await user.click(screen.getByRole('button', { name: copy.room.notebook }));
-    expect(root?.getAttribute('data-notebook')).toBe('open');
+    expect(root?.getAttribute('data-side')).toBe('notebook');
+    await openWitness(user, 'belt');
+    expect(root?.getAttribute('data-side')).toBe('witness');
   });
 
   it('at 1280 px and wider an open Notebook has its own column beside the room', async () => {
@@ -271,9 +297,9 @@ describe('layout (2.5, 24.2, 24.3, D7)', () => {
     const notebook = screen.getByRole('region', { name: copy.room.notebook });
     atWidth(1280, () => {
       expect(squash(getComputedStyle(root).gridTemplateAreas)).toBe(
-        '"top top" "room notebook" "guide guide" "deck deck"',
+        '"top top" "room side" "guide guide" "deck deck"',
       );
-      expect(getComputedStyle(notebook).gridArea).toBe('notebook');
+      expect(getComputedStyle(notebook).gridArea).toBe('side');
       expect(getComputedStyle(screen.getByRole('main')).gridArea).toBe('room');
     });
   });

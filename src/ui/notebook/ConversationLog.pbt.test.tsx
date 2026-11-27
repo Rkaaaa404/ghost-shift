@@ -197,7 +197,7 @@ function renderLog(data: typeof full, state: UiState) {
         <TestimonyView
           state={state}
           mode="conversation"
-          revealSeq={state.notebook.revealSeq}
+          revealSeq={state.witnessPanel.revealSeq}
         />
       </CaseDataContext.Provider>
     </DispatchContext.Provider>,
@@ -239,7 +239,7 @@ describe('P5: the conversation log shows nothing after the Cursor', () => {
             if (!row.hidden) expect(row.record.cursor).toBeLessThanOrEqual(c);
           }
           if (tags === 1) {
-            const seq = state.notebook.revealSeq;
+            const seq = state.witnessPanel.revealSeq;
             const record = state.testimony.find((r) => r.seq === seq);
             expect(record?.cursor).toBe(c);
           }

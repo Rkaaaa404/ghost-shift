@@ -3,15 +3,13 @@
   position: relative;
   width: 100%;
   height: 100%;
-  /* The canvas takes the rest; the Witness_List is a row under it, so it covers no part. */
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
 }
 
+/* The canvas fills the whole Room_View; the Witness_List covers no row (room-simplification 4.1). */
 /* The fog colour shows while the canvas starts. */
 .gs-scene-canvas {
-  position: relative;
-  min-height: 0;
+  position: absolute;
+  inset: 0;
   background: #050607;
   overflow: hidden;
 }
@@ -22,46 +20,56 @@
   height: 100%;
 }
 
-/* Witness_List: the keyboard route to the same parts the scene shows (7.3, 7.5). */
+/*
+ * Witness_List: the keyboard route to the same parts the scene shows (7.3, 7.5).
+ * The buttons are visually collapsed (room-simplification 4.2) and show one label
+ * chip at the bottom-left only while one has focus or its part is hovered (4.3).
+ */
 .gs-scene-witnesses {
+  position: absolute;
+  left: 0.5rem;
+  bottom: 0.5rem;
+  z-index: 2;
   box-sizing: border-box;
   display: flex;
   flex-wrap: nowrap;
+  align-items: flex-end;
   gap: 4px;
-  padding: 0 4px;
-  /* One row under the canvas: in a narrow Room_View it scrolls sideways instead of wrapping. */
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: thin;
-  background: var(--gs-raised, #141c17);
+  /* The list takes no pointer: clicks on a part reach the canvas. */
+  pointer-events: none;
 }
 
 .gs-scene-witnesses button {
+  position: relative;
   flex: none;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+}
+
+.gs-scene-witnesses button:focus-visible,
+.gs-scene-witnesses button[data-hover] {
+  width: auto;
+  height: auto;
   min-width: 24px;
   min-height: 24px;
   padding: 0 8px;
   line-height: 1.2;
-  white-space: nowrap;
-  font: inherit;
-  color: inherit;
-  background: transparent;
-  border: 1px solid transparent;
-  cursor: pointer;
-}
-
-.gs-scene-witnesses button[aria-pressed='true'] {
-  border-color: currentColor;
-  font-weight: bold;
-}
-
-.gs-scene-witnesses button[data-hover] {
-  text-decoration: underline;
+  clip-path: none;
+  background: var(--gs-raised, #141c17);
   border: 1px solid currentColor;
 }
 
 .gs-scene-witnesses button:focus-visible {
   outline: 2px solid var(--gs-focus, #6ad8ff);
-  /* Inside the button: the row clips anything drawn outside it. */
+  /* Inside the button: the chip is drawn inside the Room_View edge. */
   outline-offset: -2px;
 }

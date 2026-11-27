@@ -8,7 +8,7 @@ import type { SceneProps } from '../scene-model';
 import { caseDataFor } from '../test-support/arbitraries';
 import { defaultLedger } from '../test-support/ledgers';
 import { renderApp } from '../test-support/render';
-import { openPage, openRoom, section } from '../test-support/room';
+import { openPage, openRoom, section, sheet } from '../test-support/room';
 import { ColdOpenScene, DEFAULT_SCENE_LOADER, SceneSlot } from './SceneSlot';
 
 const MODEL = deriveSceneViewModel(defaultLedger(), 660, {
@@ -123,11 +123,10 @@ describe('SceneSlot (16.7, 16.8)', () => {
     const part = await screen.findByRole('button', { name: 'scene belt' });
     act(() => part.focus());
     await user.keyboard('{Enter}');
-    // The room ask opens the Notebook on the Witnesses page (2.2).
-    const belt = screen.getByRole('radio', { name: 'The Belt' });
-    expect(belt.getAttribute('aria-checked')).toBe('true');
+    // The room ask opens The Belt's Witness_Sheet, with the answer in it (2.2, 3.1).
+    expect(screen.queryByRole('tablist')).toBeNull();
     expect(
-      await within(section(copy.h.testimony)).findByText(
+      await within(sheet('belt')).findByText(
         copy.conversation.askedAt('02:01:00'),
       ),
     ).toBeDefined();

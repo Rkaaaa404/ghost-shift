@@ -85,6 +85,9 @@ function setup(options: SetupOptions = {}) {
         <output data-testid="notebook">
           {state.notebook.open ? state.notebook.page : 'closed'}
         </output>
+        <output data-testid="sheet">
+          {state.witnessPanel.open ? 'open' : 'closed'}
+        </output>
       </>
     );
   }
@@ -198,12 +201,13 @@ describe('Backdrop Hotspots (4.4, 4.5)', () => {
 });
 
 describe('room ask from a Hotspot (2.2, D24)', () => {
-  it('selects, opens Witnesses and sends one observe Question; focus stays', async () => {
+  it('selects, opens the Witness_Sheet and sends one observe Question; focus stays', async () => {
     const { user, hotspot, asked, read } = setup();
     expect(read('notebook')).toBe('closed');
     await user.click(hotspot('belt'));
     expect(read('selected')).toBe('belt');
-    expect(read('notebook')).toBe('witnesses');
+    expect(read('sheet')).toBe('open');
+    expect(read('notebook')).toBe('closed');
     expect(asked).toEqual([{ intent: 'observe', witness: 'belt' }]);
     expect(hotspot('belt')).toHaveFocus();
   });
@@ -214,7 +218,7 @@ describe('room ask from a Hotspot (2.2, D24)', () => {
     await user.click(hotspot('belt'));
     expect(asked).toHaveLength(1);
     expect(read('selected')).toBe('belt');
-    expect(read('notebook')).toBe('witnesses');
+    expect(read('sheet')).toBe('open');
   });
 
   it('sends a Question for a different Hotspot', async () => {
@@ -297,7 +301,8 @@ describe('scene availability (4.1, 4.2, 4.8)', () => {
     );
     expect(asked).toEqual([{ intent: 'observe', witness: 'belt' }]);
     expect(read('selected')).toBe('belt');
-    expect(read('notebook')).toBe('witnesses');
+    expect(read('sheet')).toBe('open');
+    expect(read('notebook')).toBe('closed');
   });
 });
 
@@ -462,5 +467,45 @@ describe('Backdrop lights and beacon (Should 29.2, 23.1)', () => {
         (BACKDROP_WIDTH * BACKDROP_HEIGHT);
       expect(share).toBeLessThan(0.111 / 10);
     });
+  });
+});
+
+describe('hotspot name tags on hover, focus and selection (room-simplification 4.4)', () => {
+  const css = readFileSync(
+    join(process.cwd(), 'src/ui/theme/app.css'),
+    'utf8',
+  ).replace(/\/\*[\s\S]*?\*\//g, '');
+  /** The declarations of every rule whose selector list names `selector`. */
+  const rulesFor = (selector: string): string =>
+    [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter((m) =>
+        (m[1] as string)
+          .split(',')
+          .map((s) => s.trim())
+          .includes(selector),
+      )
+      .map((m) => m[2] as string)
+      .join(';');
+
+  it('hides each name tag at rest and shows it on hover, focus and selection', () => {
+    expect(rulesFor('.gs-hotspot-tag')).toMatch(/visibility:\s*hidden/);
+    for (const selector of [
+      '.gs-hotspot:hover .gs-hotspot-tag',
+      '.gs-hotspot:focus-visible .gs-hotspot-tag',
+      ".gs-hotspot[aria-pressed='true'] .gs-hotspot-tag",
+    ]) {
+      expect(rulesFor(selector), selector).toMatch(/visibility:\s*visible/);
+    }
+  });
+
+  it('keeps every name tag and aria-label in the DOM, so the hidden tags stay named', () => {
+    const { container } = setup({ state: { cursor: 660 } });
+    const tags = [...container.querySelectorAll('.gs-hotspot-tag')].map(
+      (t) => t.textContent,
+    );
+    expect(tags).toEqual(WITNESSES.map((w) => WITNESS_NAMES[w]));
+    expect(container.querySelectorAll('.gs-hotspot[aria-label]')).toHaveLength(
+      7,
+    );
   });
 });

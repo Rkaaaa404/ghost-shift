@@ -25,11 +25,6 @@ interface NotebookProps {
   /** "Ask" on a Machine_Card (D17, D24). */
   onAskMachine: (witness: Witness) => void;
   /**
-   * Move focus to the active tab when the Notebook opens, and back to the
-   * opener when it closes (8.4). A room ask opens it with this off (D17).
-   */
-  moveFocus?: boolean;
-  /**
    * Reports whether the Guide_Highlight wants the open Page's first Pin_Control
    * and the Page has none, so the room can move the tag to the Notebook button
    * (16.4).
@@ -47,7 +42,6 @@ export function Notebook({
   data,
   ask,
   onAskMachine,
-  moveFocus = true,
   onFirstPinMissing,
 }: NotebookProps): React.JSX.Element | null {
   const dispatch = useDispatch();
@@ -58,7 +52,7 @@ export function Notebook({
 
   // Focus goes to the active tab on open and back to the opener on close.
   useLayoutEffect(() => {
-    if (!open || !moveFocus) return undefined;
+    if (!open) return undefined;
     const active = document.activeElement;
     const opener = active instanceof HTMLElement ? active : null;
     activeTab.current?.focus();
@@ -103,7 +97,7 @@ export function Notebook({
     <section
       id={NOTEBOOK_ID}
       aria-labelledby={headingId}
-      className="gs-notebook"
+      className="gs-side gs-notebook"
       onKeyDown={onKeyDown}
     >
       <h2 id={headingId} className="gs-visually-hidden">

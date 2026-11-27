@@ -14,12 +14,14 @@ import type { FakeFetch, FetchScript } from '../test-support/fake-fetch';
 import { renderWithReducer } from '../test-support/render';
 import { createSceneStub } from '../test-support/scene-stub';
 import type { SceneStub } from '../test-support/scene-stub';
+import { sheet } from '../test-support/room';
 import { fakeTicker } from '../test-support/ticker';
 import { RoomScreen } from './RoomScreen';
 
 /**
  * The repeat rule of 2.2 (R2, D24) through the whole room, with a counting
- * `ask` spy and a counting `fetch` stub. Default seed, Cursor 660.
+ * `ask` spy and a counting `fetch` stub. Default seed, Cursor 660. A room
+ * activation opens the Witness_Sheet (room-simplification 3.1).
  */
 
 const data = caseDataFor();
@@ -81,21 +83,15 @@ function setup(options: { fetch: FakeFetch; offline: boolean }) {
 
 const slider = (): HTMLElement =>
   screen.getByRole('slider', { name: copy.scrub.label });
+/** The exchanges of The Belt's Conversation_Log, in the Witness_Sheet. */
 const exchanges = (): HTMLElement[] =>
-  Array.from(
-    screen
-      .getByRole('heading', { name: copy.h.testimony })
-      .closest('section')
-      ?.querySelectorAll<HTMLElement>('ol > li') ?? [],
-  );
+  Array.from(sheet('belt').querySelectorAll<HTMLElement>('ol > li'));
 const roomBelt = (): HTMLElement =>
   screen.getByRole('button', { name: 'Scene: The Belt' });
 const hotspotBelt = (): HTMLElement =>
   screen.getByRole('button', {
     name: copy.room.hotspotName('The Belt', copy.backdrop.belt),
   });
-const tab = (name: string | RegExp): HTMLElement =>
-  screen.getByRole('tab', { name });
 
 /** Records each text the polite live region shows, so "once each time" can be counted. */
 function watchPolite() {
@@ -126,11 +122,9 @@ describe('room ask repeat rule (2.2, D24)', () => {
     expect(asked).toHaveLength(1);
     expect(asked[0]?.question).toEqual({ intent: 'observe' });
     expect(asked[0]?.witness).toBe('belt');
-    // It opens the Notebook on the Witnesses page, and focus stays on the control used.
-    expect(tab(/^Witnesses: The Belt/)).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    // It opens The Belt's Witness_Sheet, and focus stays on the control used.
+    expect(sheet('belt')).toBeInTheDocument();
+    expect(screen.queryByRole('tablist')).toBeNull();
     expect(document.activeElement).toBe(roomBelt());
     await waitFor(() => expect(exchanges()).toHaveLength(1));
     expect(polite.count(SHOWN_AGAIN)).toBe(0);
@@ -158,23 +152,19 @@ describe('room ask repeat rule (2.2, D24)', () => {
     await user.click(hotspotBelt());
     expect(asked).toHaveLength(1);
     expect(exchanges()).toHaveLength(1);
-    expect(tab(/^Witnesses: The Belt/)).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    expect(sheet('belt')).toBeInTheDocument();
     expect(scrollIntoView).toHaveBeenCalledTimes(2);
     await waitFor(() => expect(polite.count(SHOWN_AGAIN)).toBe(2));
 
-    // 3. The Machine_Card "Ask": leave the page first, so the card is on screen.
-    await user.click(tab(copy.notebook.machines));
+    // 3. The Machine_Card "Ask": open the Notebook on its Machines page first.
+    await user.click(screen.getByRole('button', { name: copy.room.notebook }));
+    await user.click(screen.getByRole('tab', { name: copy.notebook.machines }));
     await user.click(
       screen.getByRole('button', { name: copy.machines.ask('The Belt') }),
     );
     expect(asked).toHaveLength(1);
-    expect(tab(/^Witnesses: The Belt/)).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    expect(sheet('belt')).toBeInTheDocument();
+    expect(screen.queryByRole('tablist')).toBeNull();
     expect(exchanges()).toHaveLength(1);
     expect(
       within(exchanges()[0] as HTMLElement).getByText(
@@ -183,8 +173,6 @@ describe('room ask repeat rule (2.2, D24)', () => {
     ).toBeInTheDocument();
     expect(scrollIntoView).toHaveBeenCalledTimes(3);
     await waitFor(() => expect(polite.count(SHOWN_AGAIN)).toBe(3));
-    // The "Ask" button is gone with its page, so focus goes to the active tab (D17).
-    expect(document.activeElement).toBe(tab(/^Witnesses: The Belt/));
     // Nothing went to the network in Séance offline.
     expect(f.calls).toHaveLength(0);
     polite.stop();
@@ -236,7 +224,7 @@ describe('room ask repeat rule (2.2, D24)', () => {
     ]);
   });
 
-  it('still sends from the "What do you see now?" button on the Witnesses page', async () => {
+  it('still sends from the "What do you see now?" button in the Witness_Sheet', async () => {
     const f = createFakeFetch({ kind: 'throw' });
     const { user, asked } = setup({ fetch: f, offline: true });
     await screen.findByTestId('scene-stub');

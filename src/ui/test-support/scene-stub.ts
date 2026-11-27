@@ -19,7 +19,7 @@ export interface SceneStub {
 
 /**
  * A scene whose toolbar has the class `gs-scene-witnesses` and seven
- * `data-gs-witness` buttons that call `onSelectWitness`, like the real
+ * `data-gs-scene-witness` buttons that call `onSelectWitness`, like the real
  * Witness_List. It can report itself unavailable on demand.
  */
 export function createSceneStub(): SceneStub {
@@ -53,7 +53,7 @@ export function createSceneStub(): SceneStub {
             {
               key: witness,
               type: 'button',
-              'data-gs-witness': witness,
+              'data-gs-scene-witness': witness,
               onClick: () => props.onSelectWitness(witness),
             },
             `Scene: ${WITNESS_NAMES[witness]}`,

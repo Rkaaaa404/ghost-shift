@@ -14,7 +14,7 @@ import {
   memoryPreferences,
   renderApp,
 } from './test-support/render';
-import { openPage, openRoom, pin, scrubTo } from './test-support/room';
+import { openPage, openRoom, pin, scrubTo, sheet } from './test-support/room';
 import { manualTicker } from './test-support/ticker';
 import type { RoomUser } from './test-support/room';
 import type { SceneProps } from './scene-model';
@@ -464,10 +464,7 @@ describe('"3D view" switch (Should 29.3)', () => {
     await user.click(
       screen.getByRole('button', { name: /^The Belt, conveyor belt/ }),
     );
-    expect(screen.getByRole('tab', { name: /^Witnesses:/ })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    expect(sheet('belt')).toBeInTheDocument();
   });
 });
 

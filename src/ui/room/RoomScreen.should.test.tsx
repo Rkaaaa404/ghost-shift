@@ -13,6 +13,7 @@ import {
   openPage,
   openRoom,
   pin,
+  sheet,
   scrubTo,
   section,
 } from '../test-support/room';
@@ -438,10 +439,7 @@ describe('Guide dim layer (Should 32.2)', () => {
     await user.click(
       screen.getByRole('button', { name: /^The Belt, conveyor belt/ }),
     );
-    expect(screen.getByRole('tab', { name: /^Witnesses:/ })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    expect(sheet('belt')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: copy.deck.play }));
     expect(
       screen.getByRole('button', { name: copy.deck.pause }),

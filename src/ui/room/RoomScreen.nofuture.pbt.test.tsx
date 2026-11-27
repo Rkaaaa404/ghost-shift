@@ -16,7 +16,6 @@ import { hiddenPinCount } from '../state/selectors';
 import type {
   GuideStep,
   HintTier,
-  NotebookPage,
   TestimonyBody,
   UiState,
 } from '../state/state';
@@ -40,13 +39,14 @@ import {
 } from '../test-support/room';
 import { createSceneStub } from '../test-support/scene-stub';
 import { RoomScreen } from './RoomScreen';
+import { roomAskDecision } from './room-ask';
 import type { Ticker } from './ticker';
 
 /**
  * P11 and P12 render the whole Room_Screen for every case. The ledger is built
- * once, here (20.5). Each case renders one Notebook state and one room view,
+ * once, here (20.5). Each case renders one side panel state and one room view,
  * both drawn from dedicated weighted arbitraries, so every branch has an
- * expected count of at least 40 over `NUM_RUNS` cases and the final test of
+ * expected count of at least 35 over `NUM_RUNS` cases and the final test of
  * each property checks that it was reached.
  */
 const FULL = caseDataFor(defaultLedger());
@@ -60,11 +60,11 @@ const INERT_TICKER: Ticker = {
 };
 
 /**
- * Cases per property. P12: 250 / 6 Notebook states is 41.7 and 250 / 6 overlays
- * is 41.7 per branch. P11 also draws one of 9 Guide views (the seven steps, the
+ * Cases per property. P12: 300 / 7 side states is 42.9 per branch, and 300 / 3
+ * room views is 100. P11 also draws one of 9 Guide views (the seven steps, the
  * closing note and none), so 360 / 9 is 40 per branch.
  */
-const NUM_RUNS = 250;
+const NUM_RUNS = 300;
 const P11_RUNS = 360;
 /**
  * The branch count each property must reach (a vacuity guard, not a check on
@@ -76,15 +76,43 @@ const P11_RUNS = 360;
  */
 const FLOOR = 12;
 
-type NotebookView =
-  'closed' | 'machines' | 'machines-hood' | 'witnesses' | 'clues' | 'accuse';
-const NOTEBOOK_VIEWS: readonly NotebookView[] = [
+/**
+ * The side panel: closed; the Witness_Sheet of a sensor witness; The Logbook's
+ * sheet; a human witness's sheet; a sheet with Under the hood open; Clues; Accuse
+ * (room-simplification 7, 3.2).
+ */
+type SideView =
+  'closed' | 'sensor' | 'logbook' | 'human' | 'hood' | 'clues' | 'accuse';
+const SIDE_VIEWS: readonly SideView[] = [
   'closed',
-  'machines',
-  'machines-hood',
-  'witnesses',
+  'sensor',
+  'logbook',
+  'human',
+  'hood',
   'clues',
   'accuse',
+];
+/** One side panel state, with the witness a sheet view names. */
+interface Side {
+  view: SideView;
+  witness: Witness;
+}
+const SENSOR_WITNESSES: readonly Witness[] = [
+  'drive',
+  'stator',
+  'belt',
+  'bearing',
+];
+const HUMAN_WITNESSES: readonly Witness[] = ['day-shift', 'night-watch'];
+/** One representative state per view, for the examples. */
+const SIDE_EXAMPLES: readonly Side[] = [
+  { view: 'closed', witness: 'belt' },
+  { view: 'sensor', witness: 'belt' },
+  { view: 'logbook', witness: 'logbook' },
+  { view: 'human', witness: 'night-watch' },
+  { view: 'hood', witness: 'stator' },
+  { view: 'clues', witness: 'belt' },
+  { view: 'accuse', witness: 'belt' },
 ];
 /** `view-off`: WebGL and a scene are available but the Menu's "3D view" switch is off (Should 29.3). */
 type RoomView = 'scene' | 'backdrop' | 'view-off';
@@ -104,12 +132,42 @@ const VIEW_OFF: ShellSettings = {
   tape: () => undefined,
 };
 
-// One dedicated arbitrary per branch, equally weighted.
-const notebookViewArb: fc.Arbitrary<NotebookView> = fc.oneof(
-  ...NOTEBOOK_VIEWS.map((view) => ({
+// One dedicated arbitrary per side view. Each sheet view draws its witness from its own arbitrary.
+const sideArb: fc.Arbitrary<Side> = fc.oneof(
+  {
     weight: 1,
-    arbitrary: fc.constant<NotebookView>(view),
-  })),
+    arbitrary: fc.constant<Side>({ view: 'closed', witness: 'belt' }),
+  },
+  {
+    weight: 1,
+    arbitrary: fc
+      .constantFrom(...SENSOR_WITNESSES)
+      .map((witness): Side => ({ view: 'sensor', witness })),
+  },
+  {
+    weight: 1,
+    arbitrary: fc.constant<Side>({ view: 'logbook', witness: 'logbook' }),
+  },
+  {
+    weight: 1,
+    arbitrary: fc
+      .constantFrom(...HUMAN_WITNESSES)
+      .map((witness): Side => ({ view: 'human', witness })),
+  },
+  {
+    weight: 1,
+    arbitrary: fc
+      .constantFrom(...WITNESSES)
+      .map((witness): Side => ({ view: 'hood', witness })),
+  },
+  {
+    weight: 1,
+    arbitrary: fc.constant<Side>({ view: 'clues', witness: 'belt' }),
+  },
+  {
+    weight: 1,
+    arbitrary: fc.constant<Side>({ view: 'accuse', witness: 'belt' }),
+  },
 );
 const roomViewArb: fc.Arbitrary<RoomView> = fc.oneof(
   ...ROOM_VIEWS.map((view) => ({
@@ -171,15 +229,30 @@ function withHints(state: UiState, view: HintView): UiState {
   return next;
 }
 
-/** A state in which the Notebook is open on a Page, reached as the UI reaches it (Notebook button, then a tab). */
-function withNotebook(state: UiState, view: NotebookView): UiState {
-  if (view === 'closed') return reducer(state, { type: 'notebookClosed' });
-  const page: NotebookPage = view === 'machines-hood' ? 'machines' : view;
-  let next = reducer(state, { type: 'notebookOpened' });
-  next = reducer(next, { type: 'pageSelected', page });
-  const wantHood = view === 'machines-hood';
-  if (next.notebook.underTheHood !== wantHood) {
-    next = reducer(next, { type: 'underTheHoodToggled' });
+/**
+ * The side panel in the given view, reached as the UI reaches it: a room
+ * activation opens the Witness_Sheet, the Notebook button opens the Notebook.
+ */
+function withSide(state: UiState, side: Side): UiState {
+  const { view, witness } = side;
+  if (view === 'closed') {
+    return reducer(reducer(state, { type: 'witnessPanelClosed' }), {
+      type: 'notebookClosed',
+    });
+  }
+  if (view === 'clues' || view === 'accuse') {
+    const opened = reducer(state, { type: 'notebookOpened' });
+    return reducer(opened, { type: 'pageSelected', page: view });
+  }
+  let next = reducer(state, { type: 'notebookClosed' });
+  next = reducer(next, {
+    type: 'roomWitnessActivated',
+    witness,
+    reuse: roomAskDecision(next, witness),
+  });
+  const wantHood = view === 'hood';
+  if (next.witnessPanel.underTheHood !== wantHood) {
+    next = reducer(next, { type: 'witnessHoodToggled' });
   }
   return next;
 }
@@ -375,19 +448,19 @@ interface Coverage {
 }
 function newCoverage(): Coverage {
   return {
-    notebook: newTally(NOTEBOOK_VIEWS),
+    notebook: newTally(SIDE_VIEWS),
     room: newTally(ROOM_VIEWS),
     hiddenPins: 0,
   };
 }
 function record(
   seen: Coverage,
-  view: NotebookView,
+  side: Side,
   room: RoomView,
   state: UiState,
   index: CaseData['index'],
 ): void {
-  bump(seen.notebook, view);
+  bump(seen.notebook, side.view);
   bump(seen.room, room);
   if (hiddenPinCount(state, index) > 0) seen.hiddenPins += 1;
 }
@@ -426,7 +499,7 @@ describe('P11: truncation equivalence of the whole room', () => {
     late: pinsArb,
     c: cursorArb,
     ask: fc.option(fc.nat(WITNESSES.length - 1), { nil: null }),
-    view: notebookViewArb,
+    side: sideArb,
     room: roomViewArb,
     guide: guideViewArb,
     verdict: verdictArb,
@@ -437,7 +510,7 @@ describe('P11: truncation equivalence of the whole room', () => {
     late: Step[];
     c: number;
     ask: number | null;
-    view: NotebookView;
+    side: Side;
     room: RoomView;
     guide: GuideView;
     verdict: Verdict;
@@ -451,7 +524,7 @@ describe('P11: truncation equivalence of the whole room', () => {
       late: hiddenPinSteps,
       c,
       ask: 2,
-      view: NOTEBOOK_VIEWS[i % NOTEBOOK_VIEWS.length] as NotebookView,
+      side: SIDE_EXAMPLES[i % SIDE_EXAMPLES.length] as Side,
       room: ROOM_VIEWS[i % ROOM_VIEWS.length] as RoomView,
       guide: GUIDE_VIEWS[i % GUIDE_VIEWS.length] as GuideView,
       verdict: VERDICTS[i % VERDICTS.length] as Verdict,
@@ -469,7 +542,7 @@ describe('P11: truncation equivalence of the whole room', () => {
     late,
     c,
     ask,
-    view,
+    side,
     room,
     guide,
     verdict,
@@ -487,12 +560,12 @@ describe('P11: truncation equivalence of the whole room', () => {
         cutState = await askAt(cutState, cut, witness, 100);
       }
     }
-    full = withHints(withGuide(withNotebook(full, view), guide, verdict), hint);
+    full = withHints(withGuide(withSide(full, side), guide, verdict), hint);
     cutState = withHints(
-      withGuide(withNotebook(cutState, view), guide, verdict),
+      withGuide(withSide(cutState, side), guide, verdict),
       hint,
     );
-    record(seen, view, room, full, FULL.index);
+    record(seen, side, room, full, FULL.index);
     bump(guides, guide);
     bump(hints, hint);
     for (const tier of full.hints.record) {
@@ -501,9 +574,10 @@ describe('P11: truncation equivalence of the whole room', () => {
     const open = hint !== 'closed';
     const a = await renderRoom(full, room, { popover: open });
     const b = await renderRoom(cutState, room, { popover: open });
-    expect(a.html, `cursor ${c}, ${view}, ${room}, ${guide}, ${hint}`).toBe(
-      b.html,
-    );
+    expect(
+      a.html,
+      `cursor ${c}, ${side.view}, ${room}, ${guide}, ${hint}`,
+    ).toBe(b.html);
     // The overlays are really on screen, so the equality is not vacuous.
     expect(a.popover, 'Hint popover shown').toBe(open);
     expect(a.foreman, 'Foreman_Note shown').toBe(guide !== 'off');
@@ -593,13 +667,13 @@ const sequenceArb: fc.Arbitrary<{ kind: SequenceKind; steps: Step[] }> =
 describe('P12: the DOM shows nothing from after the cursor', () => {
   const caseArb = fc.record({
     sequence: sequenceArb,
-    view: notebookViewArb,
+    side: sideArb,
     room: roomViewArb,
     overlay: overlayArb,
   });
   type Case = {
     sequence: { kind: SequenceKind; steps: Step[] };
-    view: NotebookView;
+    side: Side;
     room: RoomView;
     overlay: Overlay;
   };
@@ -633,12 +707,12 @@ describe('P12: the DOM shows nothing from after the cursor', () => {
     { kind: 'cursor', t: 300 },
   ];
   const pinned = [scrubBack, lateAccusation, guideReplayAsk, repeatedAsk];
-  // Each pinned sequence is rendered on every Notebook state and both room views.
+  // Each pinned sequence is rendered on every side panel state and both room views.
   const examples: [Case][] = pinned.flatMap((steps) =>
-    NOTEBOOK_VIEWS.map((view, i): [Case] => [
+    SIDE_EXAMPLES.map((side, i): [Case] => [
       {
         sequence: { kind: 'generic', steps },
-        view,
+        side,
         room: ROOM_VIEWS[i % ROOM_VIEWS.length] as RoomView,
         overlay: 'none',
       },
@@ -650,7 +724,7 @@ describe('P12: the DOM shows nothing from after the cursor', () => {
       examples.push([
         {
           sequence: { kind: 'generic', steps },
-          view: NOTEBOOK_VIEWS[(i + 1) % NOTEBOOK_VIEWS.length] as NotebookView,
+          side: SIDE_EXAMPLES[(i + 1) % SIDE_EXAMPLES.length] as Side,
           room: ROOM_VIEWS[i % ROOM_VIEWS.length] as RoomView,
           overlay,
         },
@@ -671,7 +745,7 @@ describe('P12: the DOM shows nothing from after the cursor', () => {
     await fc.assert(
       fc.asyncProperty(
         caseArb,
-        async ({ sequence, view, room, overlay }: Case) => {
+        async ({ sequence, side, room, overlay }: Case) => {
           const foreman = overlay.startsWith('foreman');
           const steps: Step[] = foreman
             ? [...sequence.steps, { kind: 'guide', mode: 'replay' }]
@@ -682,8 +756,8 @@ describe('P12: the DOM shows nothing from after the cursor', () => {
               reused = true;
             }
           });
-          const state = withNotebook(reached, view);
-          record(seen, view, room, state, FULL.index);
+          const state = withSide(reached, side);
+          record(seen, side, room, state, FULL.index);
           bump(kinds, sequence.kind);
           bump(overlays, overlay);
           if (
@@ -706,9 +780,10 @@ describe('P12: the DOM shows nothing from after the cursor', () => {
             FULL.ledger,
             state.cursor,
           );
-          expect(findings, `cursor ${state.cursor}, ${view}, ${room}`).toEqual(
-            [],
-          );
+          expect(
+            findings,
+            `cursor ${state.cursor}, ${side.view}, ${room}`,
+          ).toEqual([]);
         },
       ),
       { numRuns: NUM_RUNS, examples },

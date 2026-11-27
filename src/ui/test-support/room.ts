@@ -1,5 +1,7 @@
 import { act, screen, within } from '@testing-library/react';
 import { expect } from 'vitest';
+import { WITNESS_NAMES } from '../../engine';
+import type { Witness } from '../../sim';
 import { copy } from '../copy';
 import type { GuideProgress, NotebookPage } from '../state/state';
 import { createFakeFetch } from './fake-fetch';
@@ -217,4 +219,28 @@ export async function pressForeman(
       return;
     }
   }
+}
+
+/**
+ * Opens a witness's Witness_Sheet from its Room_Witness_Control (room-simplification
+ * 3.1). It focuses the control (a scene Witness_List button or a Backdrop Hotspot),
+ * then presses Enter, which is the keyboard activation of a button.
+ */
+export async function openWitness(
+  user: RoomUser,
+  witness: Witness,
+): Promise<void> {
+  const control = document.querySelector<HTMLElement>(
+    `[data-gs-witness="${witness}"], [data-gs-scene-witness="${witness}"]`,
+  );
+  if (control === null) throw new Error(`No room control for ${witness}`);
+  act(() => control.focus());
+  await user.keyboard('{Enter}');
+}
+
+/** The Witness_Sheet of one witness: the region named for it (room-simplification 3.2). */
+export function sheet(witness: Witness): HTMLElement {
+  return screen.getByRole('region', {
+    name: copy.witness.region(WITNESS_NAMES[witness]),
+  });
 }

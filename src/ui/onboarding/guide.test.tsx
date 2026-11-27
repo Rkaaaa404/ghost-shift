@@ -150,11 +150,11 @@ describe('guide: the seven steps in order, each waiting for its action (15.1, 16
     await keys(user, '{ArrowLeft}');
     expect(slider().getAttribute('aria-valuenow')).toBe('379');
 
-    // Step 5 with the Notebook open: the Witnesses tab.
+    // Step 5: the room control. Its answer shows in the Witness_Sheet, so the Notebook state does not change the target.
     const fifth = copy.foreman.steps[4] as { title: string; text: string };
     expectNote(5, fifth.title, fifth.text);
     expect(marked()).toEqual([
-      screen.getByRole('tab', { name: /^Witnesses:/ }),
+      screen.getByRole('group', { name: copy.room.witnessGroup }),
     ]);
     expect(tags()).toEqual([copy.foreman.tag('a machine')]);
   });
@@ -218,9 +218,13 @@ describe('guide: the seven steps in order, each waiting for its action (15.1, 16
     const group = screen.getByRole('group', { name: copy.room.witnessGroup });
     expect(marked()).toEqual([group]);
     expect(tags()).toEqual([copy.foreman.tag('a machine')]);
-    // The Hotspot answers; step 6 follows with the Notebook open on the Witnesses page.
+    // The Hotspot answers in the Witness_Sheet, and step 6 waits with the Notebook closed.
     await five.user.click(hotspot('The Belt', copy.backdrop.belt));
     await screen.findByText(copy.conversation.askedAt(wallClock(660)));
+    expect(marked()).toEqual([button(copy.room.notebook)]);
+    expect(tags()).toEqual([copy.foreman.tag('Notebook')]);
+    // Opening the Notebook marks the first Pin_Control of its page.
+    await five.user.click(button(copy.room.notebook));
     const marker = marked();
     expect(marker).toHaveLength(1);
     expect(marker[0]).toHaveClass('gs-pin');
@@ -475,7 +479,7 @@ describe('guide: the room-witness frame with the scene showing (interpretation 4
     expect(main).toHaveAttribute('data-guide-target', 'room-witness');
     expect(tags()).toEqual([copy.foreman.tag('a machine')]);
     const rule =
-      /\.gs-room-view\[data-guide-target='room-witness'\] \.gs-scene-witnesses\s*\{([^}]*)\}/.exec(
+      /\.gs-room-view\[data-guide-target='room-witness'\]\s*\{([^}]*)\}/.exec(
         CSS,
       )?.[1] ?? '';
     expect(rule).toMatch(/outline:\s*3px dashed var\(--gs-guide\)/);

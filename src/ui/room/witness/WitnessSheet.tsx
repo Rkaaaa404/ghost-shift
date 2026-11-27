@@ -1,4 +1,5 @@
 import { WITNESS_NAMES } from '../../../engine';
+import { WITNESS_SHEET_ID } from '../../constants';
 import { copy } from '../../copy';
 import type { CaseData } from '../../data/load-case';
 import type { Ask } from '../../narration/use-questions';
@@ -30,6 +31,7 @@ export function WitnessSheet({
   const name = WITNESS_NAMES[witness];
   return (
     <section
+      id={WITNESS_SHEET_ID}
       className="gs-side gs-sheet"
       aria-label={copy.witness.region(name)}
       onKeyDown={(event) => {

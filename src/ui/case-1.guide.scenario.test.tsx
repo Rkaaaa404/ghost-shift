@@ -7,7 +7,7 @@ import {
   memoryPreferences,
   renderApp,
 } from './test-support/render';
-import { section } from './test-support/room';
+import { section, sheet } from './test-support/room';
 import { fakeTicker } from './test-support/ticker';
 
 type User = ReturnType<typeof renderApp>['user'];
@@ -146,7 +146,11 @@ describe('Case 1, the guided first case with the keyboard alone (4.9, 21.3, 22.1
       copy.room.hotspotName('The Belt', copy.backdrop.belt),
     );
     await user.keyboard('{Enter}');
-    const log = (): HTMLElement => section(copy.h.testimony);
+    // The Witness_Sheet of The Belt holds the reply (3.1).
+    const log = (): HTMLElement =>
+      sheet('belt').querySelector<HTMLElement>(
+        '.gs-conversation',
+      ) as HTMLElement;
     expect(
       await within(log()).findByText(
         copy.conversation.askedAt(wallClock(paused - 1)),
@@ -163,8 +167,9 @@ describe('Case 1, the guided first case with the keyboard alone (4.9, 21.3, 22.1
     expect(cursor()).toBe(370);
     expectStep(6);
 
-    // (6) Pin a Machines reading: the belt at 370.
-    await tabTo(user, copy.notebook.witnessesTab('The Belt'), 'tab');
+    // (6) Pin a Machines reading: the belt at 370. The sheet closed when the Notebook opened.
+    await tabTo(user, copy.room.notebook);
+    await user.keyboard('{Enter}');
     await user.keyboard('{Home}');
     expect(document.activeElement).toHaveAccessibleName(copy.notebook.machines);
     const first = await tabTo(user, `Pin EV-SPD-${idTime(370)}`);

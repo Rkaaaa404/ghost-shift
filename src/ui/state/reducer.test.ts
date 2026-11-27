@@ -1072,11 +1072,8 @@ describe('room asks (D24, 2.2)', () => {
       reuse: 'send',
     });
     expect(next.selectedWitness).toBe('belt');
-    expect(next.notebook).toMatchObject({
-      open: true,
-      page: 'witnesses',
-      revealSeq: null,
-    });
+    expect(next.notebook.open).toBe(false);
+    expect(next.witnessPanel).toMatchObject({ open: true, revealSeq: null });
   });
 
   it('reuses the exchange after a reply and announces it once', () => {
@@ -1087,7 +1084,7 @@ describe('room asks (D24, 2.2)', () => {
       witness: 'belt',
       reuse: 'reuse-exchange',
     });
-    expect(next.notebook.revealSeq).toBe(1);
+    expect(next.witnessPanel.revealSeq).toBe(1);
     expect(next.announce.polite?.text).toBe(
       'The Belt already answered at this time. Its answer is shown.',
     );
@@ -1104,7 +1101,7 @@ describe('room asks (D24, 2.2)', () => {
       witness: 'belt',
       reuse: 'reuse-pending',
     });
-    expect(next.notebook.revealSeq).toBeNull();
+    expect(next.witnessPanel.revealSeq).toBeNull();
     expect(next.announce.polite).toBe(s.announce.polite);
     expect(next.pending).toBe(s.pending);
   });
@@ -1117,7 +1114,7 @@ describe('room asks (D24, 2.2)', () => {
       reuse: 'reuse-exchange',
     });
     const stepped = reducer(shown, { type: 'cursorStepped', delta: 1 });
-    expect(stepped.notebook.revealSeq).toBeNull();
+    expect(stepped.witnessPanel.revealSeq).toBeNull();
     expect(roomAskDecision(stepped, 'belt')).toBe('send');
   });
 
@@ -1145,10 +1142,11 @@ describe('room asks (D24, 2.2)', () => {
       witness: 'belt',
       reuse: 'reuse-exchange',
     });
-    expect(next.notebook.revealSeq).toBeNull();
+    expect(next.witnessPanel.revealSeq).toBeNull();
     expect(next.announce.polite).toBeNull();
     expect(next.selectedWitness).toBe('belt');
-    expect(next.notebook.open).toBe(true);
+    expect(next.witnessPanel.open).toBe(true);
+    expect(next.notebook.open).toBe(false);
   });
 });
 

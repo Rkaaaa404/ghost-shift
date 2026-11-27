@@ -132,20 +132,20 @@ Manual results (browser, GPU) are never invented. A task that needs a browser th
     - _Requirements: 5.4, 5.5_
   - [x] 7.4 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test` all pass
 
-- [ ] 8. Room controls and the switch to the witness sheet
-  - [ ] 8.1 Collapse the scene's Witness_List (`src/scene/scene.css` and its tests only)
+- [x] 8. Room controls and the switch to the witness sheet
+  - [x] 8.1 Collapse the scene's Witness_List (`src/scene/scene.css` and its tests only)
     - `scene.css`: `.gs-scene` is one area (`position: relative; width: 100%; height: 100%`, no grid rows); `.gs-scene-canvas` fills it (`position: absolute; inset: 0`); `.gs-scene-witnesses` is `position: absolute; left: .5rem; bottom: .5rem; z-index: 2; display: flex; gap: 4px; pointer-events: none`; its buttons are visually hidden (1 px, `clip-path: inset(50%)`, `white-space: nowrap`) and become the label chip (auto size, `min-width` and `min-height` 24px, `var(--gs-raised, #141c17)` background, border, nowrap) on `:focus-visible` and `[data-hover]`; `:focus-visible` keeps a 2px outline. Do not touch `Scene.tsx` or `WitnessList.tsx`.
     - `src/ui/theme/app.css`: the Guide_Highlight rule for `room-witness` becomes `.gs-room-view[data-guide-target='room-witness'] { outline: 3px dashed var(--gs-guide); outline-offset: -3px }`. Update the CSS case in `onboarding/guide.test.tsx` (about line 465) to match.
     - Rewrite `src/scene/witness-row.test.ts` for the collapsed rules (list absolutely positioned, canvas fills, buttons clipped until focus or hover, chip on both states, focus outline). `src/scene/framing.test.ts` subtracts the 34 px list row from its Room_View heights: remove that subtraction (the canvas is now the whole Room_View) and keep its size checks at the sizes of A2. `Scene.test.ts` keeps passing (the DOM is unchanged).
     - Test: `npx vitest run src/scene src/ui/onboarding/guide.test.tsx`.
     - _Requirements: 4.1, 4.2, 4.3, 4.6, D5_
-  - [ ] 8.2 Backdrop tags on hover, focus and selection
+  - [x] 8.2 Backdrop tags on hover, focus and selection
     - `theme/app.css`: `.gs-hotspot-tag` is visually hidden by default and shown on `.gs-hotspot:hover`, `.gs-hotspot:focus-visible` and `.gs-hotspot[aria-pressed='true']`; the dashed outline at rest stays; each Hotspot stays at least 24×24 px. No TSX change.
     - `room/Backdrop.test.tsx`: a CSS-rule case that reads `app.css` and checks those three selectors; the DOM still holds each tag text and each `aria-label`.
     - Test: `npx vitest run src/ui/room/Backdrop.test.tsx src/ui/room/Backdrop.pbt.test.tsx`.
     - _Requirements: 4.3, 4.4_
   - 8.3 (removed). The Notebook button is in the Top_Bar, so no scene test for an overlay is needed. The numbers after it are unchanged.
-  - [ ] 8.4 The switch: a room click opens the Witness_Sheet
+  - [x] 8.4 The switch: a room click opens the Witness_Sheet
     - `state/reducer.ts`, `roomWitnessActivated`: select the witness, set `witnessPanel.open` true, `notebook.open` false, `witnessPanel.revealSeq` as the old rule set `notebook.revealSeq`, and make the same announcement. It no longer touches `notebook.page`.
     - `constants.ts`: `WITNESS_SHEET_ID = 'gs-witness-sheet'`.
     - `room/RoomScreen.tsx`: `data-side="none|witness|notebook"` replaces `data-notebook`; render `<PanelBoundary><WitnessSheet …/></PanelBoundary>` while `state.witnessPanel.open`, with `onClose` dispatching `witnessPanelClosed` and then focusing `[data-gs-witness="<witness>"]` in the Room_View, else the Notebook_Button. Remove the tab-focus effect, `tabFocus`, `roomOpened` and the Notebook's `moveFocus` prop (the Notebook now only opens from its button). `MachinesPage` Ask buttons still call `askMachine`; that now opens the sheet.
@@ -154,14 +154,14 @@ Manual results (browser, GPU) are never invented. A task that needs a browser th
     - Update the tests that expect the Witnesses tab after a click: `room/room-ask.test.tsx`, `room/room-ask.pbt.test.ts` (use `witnessPanel.revealSeq`), `room/RoomScreen.test.tsx` (`data-side`), `room/RoomScreen.should.test.tsx`, `App.shell.test.tsx`, `onboarding/guide.test.tsx`, `state/reducer.test.ts`, `state/reducer.pbt.test.ts`. Keep each case's intent; change only where the answer shows (the sheet's Conversation_Log) and the focus rule (focus stays on the control; Escape returns it to the control).
     - Run `npx vitest run src/ui` and then the room-ask property file three times.
     - _Requirements: 3.1, 3.8, 7.6, 10.3, 11.5, D3_
-  - [ ] 8.5 Property test P-S1 in `state/side-panels.pbt.test.ts`
+  - [x] 8.5 Property test P-S1 in `state/side-panels.pbt.test.ts`
     - For all action sequences from the step arbitrary (extended with `roomWitness`, `sheetClose` and `notebook` steps): `!(notebook.open && witnessPanel.open)`; `witnessPanel.revealSeq` is `null` or names a kept record of `selectedWitness` whose cursor equals the Cursor. `numRuns` 200. Dedicated weighted arbitraries for: sheet open then Notebook opened; Notebook open then a room click; repeated room ask at one Cursor. Count each. Run three times.
     - _Requirements: 7.6, D3_
-  - [ ] 8.6 Adapt P11 and P12 (`room/RoomScreen.nofuture.pbt.test.tsx`)
+  - [x] 8.6 Adapt P11 and P12 (`room/RoomScreen.nofuture.pbt.test.tsx`)
     - Replace `NOTEBOOK_VIEWS` by seven side views: closed; sheet of a sensor witness; sheet of The Logbook; sheet of a human witness; a sheet with Under the hood open; Clues; Accuse. The old Machines and Witnesses views are removed. Draw the witness for each sheet view from its own arbitrary. Keep `FLOOR` at 12 and raise `NUM_RUNS` so each branch averages at least 35. Keep the pinned counterexamples. Keep the timeouts (180 s).
     - Run the file three times and write the branch counts into the task note.
     - _Requirements: 11.1_
-  - [ ] 8.7 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario` all pass
+  - [x] 8.7 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario` all pass
 
 - [ ] 9. Notebook with two tabs
   - [ ] 9.1 Move the tests off the Machines and Witnesses tabs

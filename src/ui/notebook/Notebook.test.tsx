@@ -20,11 +20,7 @@ function Opener(): React.JSX.Element {
   );
 }
 
-function setup(
-  extra: Partial<UiState> = {},
-  caseData: CaseData = data,
-  moveFocus = true,
-) {
+function setup(extra: Partial<UiState> = {}, caseData: CaseData = data) {
   const ask = vi.fn();
   const onAskMachine = vi.fn();
   const out = renderWithReducer(
@@ -36,7 +32,6 @@ function setup(
           data={caseData}
           ask={ask}
           onAskMachine={onAskMachine}
-          moveFocus={moveFocus}
         />
         <output data-testid="page">{s.notebook.page}</output>
       </>
@@ -184,11 +179,11 @@ describe('Notebook (8.3 to 8.9)', () => {
     expect(screen.getByRole('tablist')).toBeInTheDocument();
   });
 
-  it('does not move focus when moveFocus is off', async () => {
-    const { user } = setup({}, data, false);
+  it('moves focus to the selected tab when it opens from its button', async () => {
+    const { user } = setup();
     const open = screen.getByRole('button', { name: 'Open notebook' });
     await user.click(open);
-    expect(open).toHaveFocus();
+    expect(screen.getByRole('tab', { selected: true })).toHaveFocus();
   });
 
   it('wraps the existing panels on every page, with panel headings at level 3', async () => {

@@ -165,7 +165,7 @@ function run(steps: readonly RoomStep[]): Observation {
   };
   const checkInvariants = (): void => {
     // revealSeq, when set, names a kept record asked at the Cursor.
-    const reveal = state.notebook.revealSeq;
+    const reveal = state.witnessPanel.revealSeq;
     if (reveal !== null) {
       const record = state.testimony.find((r) => r.seq === reveal);
       expect(record, 'revealSeq names a kept record').toBeDefined();
@@ -290,7 +290,7 @@ describe('P15: no repeated room question', () => {
             reuse: claimed,
           });
           // Nothing is kept in a fresh state, so no claim can point at a record.
-          expect(next.notebook.revealSeq).toBeNull();
+          expect(next.witnessPanel.revealSeq).toBeNull();
           if (claimed !== 'send') expect(next.announce.polite).toBeNull();
         },
       ),

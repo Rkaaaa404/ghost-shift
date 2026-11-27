@@ -1,4 +1,4 @@
-﻿// @vitest-environment jsdom
+// @vitest-environment jsdom
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -38,6 +38,10 @@ describe('WitnessList', () => {
       PART_ORDER.map((w) => `The ${w}, ${WITNESS_PARTS[w].label}`),
     );
     expect(buttons().every((b) => b.type === 'button')).toBe(true);
+    // RoomScreen returns focus here when the Witness_Sheet closes (room-simplification 3.8).
+    expect(buttons().map((b) => b.dataset.gsSceneWitness)).toEqual([
+      ...PART_ORDER,
+    ]);
   });
 
   it('has one tab stop: the first button, or the selected witness', () => {
@@ -95,7 +99,9 @@ describe('WitnessList', () => {
   });
 
   it('sets aria-pressed only on the selected witness', () => {
-    const { buttons } = mount({ model: makeModel({ selectedWitness: 'logbook' }) });
+    const { buttons } = mount({
+      model: makeModel({ selectedWitness: 'logbook' }),
+    });
     const pressed = buttons().filter((b) => b.hasAttribute('aria-pressed'));
     expect(pressed).toHaveLength(1);
     expect(pressed[0]?.getAttribute('aria-pressed')).toBe('true');

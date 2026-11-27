@@ -1043,6 +1043,14 @@ html[data-effects='reduced'] *::after {
   background: var(--gs-raised);
   color: var(--gs-text);
   border: 1px solid var(--gs-border);
+  /* The name stays in the DOM for assistive technology and the aria-label; it shows on hover, focus and selection. */
+  visibility: hidden;
+}
+
+.gs-hotspot:hover .gs-hotspot-tag,
+.gs-hotspot:focus-visible .gs-hotspot-tag,
+.gs-hotspot[aria-pressed='true'] .gs-hotspot-tag {
+  visibility: visible;
 }
 
 .gs-hotspot[aria-pressed='true'] .gs-hotspot-tag {
@@ -1151,8 +1159,8 @@ html[data-effects='reduced'] *::after {
   grid-area: guide;
 }
 
-/* Below 1280 px the Notebook covers the room, on a higher layer. */
-.gs-notebook {
+/* Below 1280 px the open side panel covers the room, on a higher layer. */
+.gs-side {
   grid-area: room;
   z-index: 5;
   display: flex;
@@ -1164,20 +1172,38 @@ html[data-effects='reduced'] *::after {
   animation: gs-notebook-in 160ms ease-out;
 }
 
+/* The panel body scrolls; the Room_Screen itself never does (room-simplification 7.7, 10.4). */
+.gs-side-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.5rem 0.75rem;
+}
+
+.gs-side-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem 0;
+}
+
 /* At 1280 px and wider it is a second column and the room takes the rest.
    The column appears at once, so the canvas resizes once (D7). */
 @media (min-width: 1280px) {
-  .gs-room[data-notebook='open'] {
+  .gs-room[data-side='witness'],
+  .gs-room[data-side='notebook'] {
     grid-template-columns: minmax(0, 1fr) min(50vw, 44rem);
     grid-template-areas:
       'top top'
-      'room notebook'
+      'room side'
       'guide guide'
       'deck deck';
   }
 
-  .gs-room[data-notebook='open'] > .gs-notebook {
-    grid-area: notebook;
+  .gs-room[data-side='witness'] > .gs-side,
+  .gs-room[data-side='notebook'] > .gs-side {
+    grid-area: side;
   }
 }
 
@@ -1316,9 +1342,9 @@ button[data-guide-active] {
   pointer-events: none;
 }
 
-.gs-room-view[data-guide-target='room-witness'] .gs-scene-witnesses {
+.gs-room-view[data-guide-target='room-witness'] {
   outline: 3px dashed var(--gs-guide);
-  /* Inside the row: it sits on the Room_View edge, which clips an outer frame. */
+  /* Inside the view: the outer frame would sit on the Room_View edge and be clipped. */
   outline-offset: -3px;
 }
 

@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { Witness } from '../../sim';
+import { WITNESS_NAMES } from '../../engine';
 import { LiveRegions } from '../a11y/LiveRegions';
 import { PanelBoundary } from '../components/PanelBoundary';
 import { ShellContext } from '../components/ShellControls';
@@ -24,7 +24,7 @@ import type { GuideTarget } from '../onboarding/guide';
 import { EvidenceDetail } from '../panels/EvidenceDetail';
 import { DEFAULT_SCENE_LOADER } from '../panels/SceneSlot';
 import type { SceneLoader } from '../panels/SceneSlot';
-import { PinStateContext } from '../state/context';
+import { PinStateContext, useDispatch } from '../state/context';
 import type { PinState } from '../state/context';
 import { visiblePins } from '../state/selectors';
 import type { GuideState, UiState } from '../state/state';
@@ -34,6 +34,7 @@ import { RoomView } from './RoomView';
 import { TopBar } from './TopBar';
 import type { Ticker } from './ticker';
 import { useRoomAsk } from './use-room-ask';
+import { WitnessSheet } from './witness/WitnessSheet';
 
 interface RoomScreenProps {
   state: UiState;
@@ -180,45 +181,39 @@ export function RoomScreen({
 
   const objective = objectiveText(objectiveInput(state, data.index));
 
-  // A room ask that opens the Notebook keeps focus on the control used (D17).
-  const [roomOpened, setRoomOpened] = useState(false);
   const notebookOpen = state.notebook.open;
   useEffect(() => {
-    if (!notebookOpen) {
-      setRoomOpened(false);
-      setPinMissing(false);
-    }
+    if (!notebookOpen) setPinMissing(false);
   }, [notebookOpen]);
-  const onRoomAsk = useCallback(() => setRoomOpened(true), []);
 
-  // "Ask" on a Machine_Card unmounts its own button, so focus moves to the
-  // selected tab, whether a Question went out or an exchange was shown (D17).
+  // A room ask opens the Witness_Sheet and moves no focus; the Ask button of a
+  // machine in the Notebook opens the same sheet (room-simplification 3.1).
   const askMachine = useRoomAsk(state, ask);
-  const [tabFocus, setTabFocus] = useState(0);
-  const onAskMachine = useCallback(
-    (witness: Witness) => {
-      askMachine(witness);
-      setTabFocus((n) => n + 1);
-    },
-    [askMachine],
-  );
-  useEffect(() => {
-    if (tabFocus === 0) return;
-    document
-      .querySelector<HTMLElement>(
-        `#${NOTEBOOK_ID} [role="tab"][aria-selected="true"]`,
-      )
-      ?.focus();
-  }, [tabFocus]);
+  const dispatch = useDispatch();
+  // Close returns focus to the control of the witness; the Notebook_Button when
+  // that control is not on screen (room-simplification 3.8).
+  const closeSheet = useCallback(() => {
+    const witness = state.selectedWitness;
+    dispatch({ type: 'witnessPanelClosed' });
+    const control =
+      root.current?.querySelector<HTMLElement>(
+        `main [data-gs-witness="${witness}"], main [data-gs-scene-witness="${witness}"]`,
+      ) ??
+      root.current?.querySelector<HTMLElement>(
+        `[aria-controls="${NOTEBOOK_ID}"]`,
+      );
+    control?.focus();
+  }, [dispatch, state.selectedWitness]);
+  const side = state.witnessPanel.open
+    ? 'witness'
+    : notebookOpen
+      ? 'notebook'
+      : 'none';
 
   return (
     <PinStateContext.Provider value={pinState}>
       <GuideContext.Provider value={guideTargets}>
-        <div
-          ref={root}
-          className="gs-room"
-          data-notebook={notebookOpen ? 'open' : 'closed'}
-        >
+        <div ref={root} className="gs-room" data-side={side}>
           <TopBar
             objective={objective}
             seanceOffline={state.seanceOffline}
@@ -247,7 +242,6 @@ export function RoomScreen({
               ask={ask}
               sceneLoader={sceneLoader}
               guided={guide.status === 'running'}
-              onRoomAsk={onRoomAsk}
             />
           </PanelBoundary>
           {guide.status === 'off' || note === null ? null : (
@@ -260,13 +254,26 @@ export function RoomScreen({
             />
           )}
           {/* Not rendered while closed, so a Cursor change touches nothing of it (25.3). */}
+          {state.witnessPanel.open ? (
+            <PanelBoundary
+              heading={copy.witness.region(
+                WITNESS_NAMES[state.selectedWitness],
+              )}
+            >
+              <WitnessSheet
+                state={state}
+                data={data}
+                ask={ask}
+                onClose={closeSheet}
+              />
+            </PanelBoundary>
+          ) : null}
           {notebookOpen ? (
             <Notebook
               state={state}
               data={data}
               ask={ask}
-              onAskMachine={onAskMachine}
-              moveFocus={!roomOpened}
+              onAskMachine={askMachine}
               onFirstPinMissing={setPinMissing}
             />
           ) : null}

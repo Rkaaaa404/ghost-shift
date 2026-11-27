@@ -332,12 +332,8 @@ function applyAction(state: UiState, action: Action): UiState {
       let next: UiState = {
         ...state,
         selectedWitness: action.witness,
-        notebook: {
-          ...state.notebook,
-          open: true,
-          page: 'witnesses',
-          revealSeq: seq,
-        },
+        notebook: { ...state.notebook, open: false },
+        witnessPanel: { ...state.witnessPanel, open: true, revealSeq: seq },
       };
       if (seq !== null) {
         next = withPolite(

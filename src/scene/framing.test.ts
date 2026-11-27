@@ -69,22 +69,16 @@ function smallest(
 }
 
 describe('hit box size in CSS pixels (3.3)', () => {
-  // The canvas is the Room_View minus the Witness_List row (WITNESS_ROW, scene.css),
-  // which sits under it. Room_View heights at 1280x720: 552 with the Notebook closed,
-  // 487 with it open and the guide skipped, 406 with the Foreman_Note showing
-  // (measured in headless Chrome on the production build).
-  const WITNESS_ROW = 34;
+  // The canvas fills the whole Room_View (room-simplification 4.1: no Witness_List row).
+  // The sizes are the Room_View sizes of room-simplification A2.
   const large: readonly (readonly [number, number])[] = [
-    [1280, 552 - WITNESS_ROW],
-    [640, 552 - WITNESS_ROW],
-    [640, 487 - WITNESS_ROW],
+    [1280, 552],
+    [640, 552],
   ];
   const small: readonly (readonly [number, number])[] = [
-    [1024, 600 - WITNESS_ROW],
-    [1024, 528 - WITNESS_ROW],
-    // Notebook open with the Foreman_Note showing: the row is too short for 32 px at any
-    // preset that keeps the line inside the view (see design.md), so the 24 px target size holds.
-    [640, 406 - WITNESS_ROW],
+    [1024, 600],
+    // Foreman_Note row showing at 640 px: the 24 px target size holds.
+    [640, 480],
   ];
 
   it.each(large)('at %i x %i every hit box spans at least 32 x 32', (w, h) => {

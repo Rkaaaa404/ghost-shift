@@ -107,7 +107,8 @@ export function highlightTargets(
     case 4:
       return new Set<GuideTarget>(['track']);
     case 5:
-      return new Set<GuideTarget>([open ? 'witnesses-tab' : 'room-witness']);
+      // The answer shows in the Witness_Sheet, so step 5 always points at the room (room-simplification 8.4).
+      return new Set<GuideTarget>(['room-witness']);
     case 6:
       return new Set<GuideTarget>([open ? 'first-pin' : 'notebook-button']);
     case 7:
@@ -260,7 +261,7 @@ export function stepCompleted(
           next.testimony !== prev.testimony) ||
         (action.type === 'roomWitnessActivated' &&
           action.reuse === 'reuse-exchange' &&
-          next.notebook.revealSeq !== null)
+          next.witnessPanel.revealSeq !== null)
       );
     case 6:
       return next.pinSet.some((id) => !prev.pinSet.includes(id));
