@@ -41,7 +41,7 @@ CLOSEUP_GROUPS = (
     "conveyor",
     "beaconLamp",
 )
-CLOSEUP_DISTANCE = 2.5  # camera distance in multiples of the group's bounds diagonal
+CLOSEUP_FILL = 0.65  # the group's vertical extent fills this share of the frame height (60 to 70%)
 BACKGROUND = (0.02, 0.024, 0.027)
 
 
@@ -157,11 +157,27 @@ def aim(cam, position, target, fov_deg: float) -> None:
         raise RuntimeError(f"camera vertical fov {back} does not match look.ts fov {fov_deg}")
 
 
-def group_bounds_world(obj) -> tuple[Vector, float]:
-    corners = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
-    lo = Vector(tuple(min(c[i] for c in corners) for i in range(3)))
-    hi = Vector(tuple(max(c[i] for c in corners) for i in range(3)))
-    return (lo + hi) * 0.5, (hi - lo).length
+def group_corners_world(obj) -> list[Vector]:
+    return [obj.matrix_world @ Vector(c) for c in obj.bound_box]
+
+
+def closeup_distance(corners: list[Vector], centre: Vector, rotation, fov_deg: float) -> float:
+    """Distance at which the group's extent fills CLOSEUP_FILL of the frame height.
+
+    The camera looks at the centre along a fixed direction, so its up and right axes do not
+    depend on the distance. The group's extent along those axes is therefore a constant, and
+    the distance follows from the vertical half-angle. The horizontal limit keeps the group
+    inside the frame width too.
+    """
+    up = rotation @ Vector((0.0, 1.0, 0.0))
+    right = rotation @ Vector((1.0, 0.0, 0.0))
+    half_v = max(abs((c - centre).dot(up)) for c in corners)
+    half_h = max(abs((c - centre).dot(right)) for c in corners)
+    tan_v = math.tan(math.radians(fov_deg) / 2.0)
+    aspect = CLOSEUP_SIZE[0] / CLOSEUP_SIZE[1]
+    dist_v = half_v / (CLOSEUP_FILL * tan_v)
+    dist_h = half_h / (0.9 * tan_v * aspect)
+    return max(dist_v, dist_h)
 
 
 # Output ---------------------------------------------------------------------------
@@ -211,15 +227,21 @@ def upscale_nearest(src: str, dst: str, factor: int) -> None:
 
 def render_closeups(cam, objects: dict, presets: dict, out_dir: str) -> None:
     inv = presets["investigation"]
+    fov = inv["fov"]
     view_dir = (Vector(asset.to_blender(inv["position"])) - Vector(asset.to_blender(inv["target"]))).normalized()
     try:
         for name in CLOSEUP_GROUPS:
             for other_name, other in objects.items():
                 other.hide_render = other_name != name  # show the group alone
-            centre, diagonal = group_bounds_world(objects[name])
-            cam.location = centre + view_dir * (CLOSEUP_DISTANCE * diagonal)
+            corners = group_corners_world(objects[name])
+            centre = sum(corners, Vector((0.0, 0.0, 0.0))) / len(corners)
+            # The rotation depends only on the view direction, so compute it from a unit distance.
+            rotation = (centre - (centre + view_dir)).to_track_quat("-Z", "Y")
+            distance = closeup_distance(corners, centre, rotation, fov)
+            cam.location = centre + view_dir * distance
             cam.rotation_euler = (centre - cam.location).to_track_quat("-Z", "Y").to_euler()
-            cam.data.angle_y = math.radians(presets["investigation"]["fov"])
+            cam.data.angle_y = math.radians(fov)
+            print(f"[preview] closeup {name} distance={distance:.3f} m fov={fov:g}")
             render_still(os.path.join(out_dir, f"closeup-{name}.png"), CLOSEUP_SIZE)
     finally:
         for other in objects.values():

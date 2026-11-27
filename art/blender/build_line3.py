@@ -102,6 +102,14 @@ PALETTE = {
     "ink": 0x101214,
     "wallNote": 0xE0D8A8,
     "beaconBase": 0x30363A,
+    "floorSeam": 0x141617,
+    "drain": 0x2A2D2F,
+    "walkway": 0x33383A,
+    "wainscot": 0x1E2123,
+    "pipe": 0x4A5257,
+    "fuse": 0x5A4E3E,
+    "vent": 0x15171A,
+    "roof": 0x141618,
 }
 
 # Groups without vertex colours: the belt takes its stripe texture, the cones use a material.
@@ -146,31 +154,68 @@ def bx(size: Vec3, at: Vec3, color) -> geom.Mesh:
     return geom.box(at, size, color)
 
 
+BAKE = {"up": 1.0, "side": 0.85, "down": 0.7}  # baked light for background groups (design Art rules)
+
+
 def build_floor() -> geom.Mesh:
-    # Slab with its top on y = 0; legacy plane x +-8, z -7..5.
-    return geom.box((0.0, -0.1, -1.0), (16.0, 0.2, 12.0), rgb("floor"))
+    # Slab with its top on y = 0 (legacy plane x +-8, z -7..5). Panel seams every 2 m, a drain
+    # grate 2 cm proud, and two plain walkway bands. Everything above the slab is at most 4 cm.
+    seam = rgb("floorSeam")
+    parts = [geom.box((0.0, -0.1, -1.0), (16.0, 0.2, 12.0), rgb("floor"))]
+    for x in (-6.0, -4.0, -2.0, 0.0, 2.0, 4.0, 6.0):
+        parts.append(geom.box((x, 0.002, -1.0), (0.08, 0.004, 12.0), seam))
+    for z in (-5.0, -3.0, -1.0, 1.0, 3.0):
+        parts.append(geom.box((0.0, 0.002, z), (16.0, 0.004, 0.08), seam))
+    parts.append(geom.box((5.0, 0.01, 2.5), (0.5, 0.02, 0.5), rgb("drain")))
+    parts.append(geom.box((0.0, 0.002, 2.6), (14.0, 0.004, 0.8), rgb("walkway")))
+    parts.append(geom.box((0.0, 0.002, 4.2), (14.0, 0.004, 0.8), rgb("walkway")))
+    return geom.shade(geom.merge(*parts), **BAKE)
 
 
 def build_walls() -> geom.Mesh:
     # Slabs outside the inner planes x = +-8 and z = -7 (0.2 m thick). Legacy planes y 0..6.
+    # Relief stays within 0.1 m of the inner planes. The right wall stays flat for z > 1.
     c = rgb("walls")
-    return geom.merge(
+    parts = [
         geom.box((0.0, 3.0, -7.1), (16.4, 6.0, 0.2), c),
         geom.box((-8.1, 3.0, -1.0), (0.2, 6.0, 12.0), c),
         geom.box((8.1, 3.0, -1.0), (0.2, 6.0, 12.0), c),
-    )
+        # Wainscot: a darker band 1.2 m high on the back and left walls.
+        geom.box((0.0, 0.6, -6.97), (16.0, 1.2, 0.06), rgb("wainscot")),
+        geom.box((-7.97, 0.6, -1.0), (0.06, 1.2, 12.0), rgb("wainscot")),
+    ]
+    # Pilasters every 4 m: on the back wall (x) and on the left wall (z).
+    for x in (-6.0, -2.0, 2.0, 6.0):
+        parts.append(geom.box((x, 3.0, -6.96), (0.3, 6.0, 0.08), c))
+    for z in (-5.0, -1.0, 3.0):
+        parts.append(geom.box((-7.96, 3.0, z), (0.08, 6.0, 0.3), c))
+    # Two pipe runs on the back wall, a fuse box and a vent grille on the left wall.
+    parts.append(geom.cyl("x", (0.0, 2.6, -6.88), 0.05, 16.0, 8, rgb("pipe")))
+    parts.append(geom.cyl("x", (0.0, 3.3, -6.88), 0.05, 16.0, 8, rgb("pipe")))
+    parts.append(geom.box((-7.94, 1.8, 1.5), (0.1, 0.5, 0.4), rgb("fuse")))
+    parts.append(geom.box((-7.95, 4.6, -3.0), (0.08, 0.5, 0.6), rgb("vent")))
+    return geom.shade(geom.merge(*parts), **BAKE)
 
 
 def build_ceiling() -> geom.Mesh:
+    # Legacy beams (y 4.7 to 4.9) and fixture housings (x -2 and 1.5). Added: trusses between
+    # the beams, a duct, a cable tray and a roof deck. Nothing below y 4.7 except the housings.
     c = rgb("ceiling")
-    return geom.merge(
+    dark = rgb("roof")
+    parts = [
         bx((16.0, 0.2, 0.25), (0.0, 4.8, -2.0), c),
         bx((16.0, 0.2, 0.25), (0.0, 4.8, 2.0), c),
         bx((0.25, 0.2, 12.0), (-4.0, 4.8, -1.0), c),
         bx((0.25, 0.2, 12.0), (4.0, 4.8, -1.0), c),
         bx((1.4, 0.12, 0.3), (-2.0, 4.3, 0.0), c),
         bx((1.4, 0.12, 0.3), (1.5, 4.3, 0.0), c),
-    )
+    ]
+    for x in (-3.0, -1.0, 1.0, 3.0):
+        parts.append(bx((0.12, 0.2, 12.0), (x, 4.8, -1.0), c))
+    parts.append(bx((16.0, 0.4, 0.5), (0.0, 5.5, -5.5), dark))  # duct, sits on the deck
+    parts.append(bx((16.0, 0.06, 0.4), (0.0, 4.75, -6.5), dark))  # cable tray along the back
+    parts.append(bx((16.6, 0.1, 12.0), (0.0, 5.25, -1.0), dark))  # roof deck, y 5.2 to 5.3
+    return geom.shade(geom.merge(*parts), **BAKE)
 
 
 def build_tubes() -> geom.Mesh:
@@ -184,38 +229,49 @@ def build_tubes() -> geom.Mesh:
 def build_conveyor() -> geom.Mesh:
     c = rgb("conveyor")
     parts = [
-        # side rails
+        # side rails, each with a lower flange
         bx((6.2, 0.12, 0.05), (-1.0, 0.72, -0.36), c),
         bx((6.2, 0.12, 0.05), (-1.0, 0.72, 0.56), c),
+        bx((6.2, 0.06, 0.1), (-1.0, 0.63, -0.36), c),
+        bx((6.2, 0.06, 0.1), (-1.0, 0.63, 0.56), c),
         # guide rail along the front edge and four brackets
         bx((5.6, 0.04, 0.03), (-1.0, 1.02, 0.64), c),
         bx((0.03, 0.16, 0.08), (-3.0, 0.92, 0.6), c),
         bx((0.03, 0.16, 0.08), (-1.8, 0.92, 0.6), c),
         bx((0.03, 0.16, 0.08), (-0.6, 0.92, 0.6), c),
         bx((0.03, 0.16, 0.08), (0.6, 0.92, 0.6), c),
+        # bracket that holds the encoder, under its wheel axis
+        bx((0.1, 0.22, 0.06), (-3.7, 0.72, 0.62), c),
     ]
-    for x in (-3.5, -0.5, 1.6):  # six legs
-        parts.append(bx((0.06, 0.66, 0.06), (x, 0.33, -0.36), c))
-        parts.append(bx((0.06, 0.66, 0.06), (x, 0.33, 0.56), c))
-    # head and tail rollers, drive shaft toward the motor
-    parts.append(geom.cyl("z", (2.0, 0.85, 0.1), 0.08, 0.9, 8, c))
-    parts.append(geom.cyl("z", (-4.0, 0.85, 0.1), 0.08, 0.9, 8, c))
+    for x in (-3.5, -0.5, 1.6):  # three leg pairs, each with a foot plate
+        for z in (-0.36, 0.56):
+            parts.append(bx((0.06, 0.66, 0.06), (x, 0.33, z), c))
+            parts.append(bx((0.14, 0.02, 0.14), (x, 0.01, z), c))
+        parts.append(bx((0.05, 0.05, 0.92), (x, 0.3, 0.1), c))  # cross brace under the belt
+    # head and tail rollers with end caps, drive shaft toward the motor
+    for x in (2.0, -4.0):
+        parts.append(geom.cyl("z", (x, 0.85, 0.1), 0.08, 0.9, 8, c))
+        parts.append(geom.cyl("z", (x, 0.85, -0.38), 0.1, 0.03, 8, c))
+        parts.append(geom.cyl("z", (x, 0.85, 0.58), 0.1, 0.03, 8, c))
     parts.append(geom.cyl("z", (2.0, 0.85, -0.62), 0.04, 0.6, 6, c))
     return geom.merge(*parts)
 
 
 def build_belt() -> geom.Mesh:
-    # Top face at y 0.9. UV from the top view: u along x over -4..2, v along z over -0.3..0.5.
-    mesh = bx((6.0, 0.1, 0.8), (-1.0, 0.85, 0.1), None)
+    # Top face at y 0.9, edges chamfered 3 cm. UV from the top view: u along x over -4..2,
+    # v along z over -0.3..0.5.
+    mesh = geom.bevel_box((-1.0, 0.85, 0.1), (6.0, 0.1, 0.8), 0.03, None)
     return geom.planar_uv_top_down(mesh, -4.0, 2.0, -0.3, 0.5)
 
 
 def build_encoder() -> geom.Mesh:
+    # Wheel on its axis plus a centred cross arm, so the bounds stay centred on the pivot.
     c = rgb("encoder")
     axis = PIVOT["encoder"]
     return geom.merge(
         geom.cyl("z", axis, 0.12, 0.04, 12, c),
-        geom.box(axis, (0.22, 0.03, 0.06), c),
+        geom.box(axis, (0.22, 0.07, 0.06), c),
+        geom.box(axis, (0.07, 0.22, 0.06), c),
     )
 
 

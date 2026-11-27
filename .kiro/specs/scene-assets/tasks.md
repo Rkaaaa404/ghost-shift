@@ -141,14 +141,14 @@ A task is done when its own acceptance commands pass and, for `src` changes, `np
 
 - [ ] 5. Art, group by group (edit Python, regenerate, test, look)
   Each task: replace the baseline `build_<group>()` functions named below with authored ones following the matching row of `design.md` (Layout_Envelope table) and the Art rules; then run `powershell -NoProfile -File art/build.ps1 -Preview -Closeups`; `npx vitest run src/scene` (includes the manifest, content, look and raster picking tests); run the Preview_Checklist on `investigation_427x240.png`, `investigation_x3.png` and the close-ups of the groups you touched; report triangles against budget for each group. A task is done only when every test passes and every checklist answer is yes. If a contract test fails, fix the art, not the test.
-  - [ ] 5.1 Room shell: `floor`, `walls`, `ceiling`, `tubes`
+  - [x] 5.1 Room shell: `floor`, `walls`, `ceiling`, `tubes`
     - `floor`: slab with top on y = 0, 2 m panel seams as darker strips at least 8 cm wide, one drain (grate raised at most 3 cm), two plain walkway bands in a muted colour. No hazard stripes, no arrows.
     - `walls`: keep the inner planes; add wainscot panels (a darker lower band, relief at most 0.1 m), pilasters every 4 m on the back and left walls, two pipe runs on the back wall at y 2.6 and 3.3, a fuse-box block and a vent grille on the left wall. The right wall stays flat for z > 1.
     - `ceiling`: keep the legacy beams and the two fixture housings (x −2 and 1.5); add trusses between beams, one rectangular duct and one cable tray along the back, a roof deck at y ≥ 5.2. Nothing hangs below y 4.7 except the housings.
     - `tubes`: two lens bars at the legacy positions, nothing else.
     - Budgets: 300 / 900 / 900 / 120.
     - _Requirements: 2.4, 2.5, 3, 4_
-  - [ ] 5.2 The line: `conveyor`, `belt`, `encoder`
+  - [x] 5.2 The line: `conveyor`, `belt`, `encoder`
     - `conveyor`: side rails with a lower flange, legs with foot plates and one cross brace per leg pair, head and tail rollers with end caps, the drive shaft toward the motor, the guide rail (y up to 1.04, z about 0.64) with four brackets, and a small bracket that holds the encoder. Nothing inside `Z_belt`; nothing above y 1.1 in `Z_rail`.
     - `belt`: chamfered box, top at y = 0.9, UV as in 2.2, no colours.
     - `encoder`: 12-segment wheel and a centred cross arm, origin on the wheel axis (−3.7, 0.83, 0.58); mount hardware stays in `conveyor`.
