@@ -74,24 +74,24 @@ Manual results (browser, GPU) are never invented. A task that needs a browser th
     - _Requirements: 3.7, 6.4, 7.6, D2, D3, D12_
   - [x] 4.2 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test` all pass
 
-- [ ] 5. The witness sheet, in isolation
-  - [ ] 5.1 `SensorReading` and `WitnessReadings`
+- [x] 5. The witness sheet, in isolation
+  - [x] 5.1 `SensorReading` and `WitnessReadings`
     - Extract `SensorReading` from `room/witness/MachineCard.tsx`: the plain name `h3` with its Term_Buttons, the Plain_Reading with the band glyph, the normal range, `SignalChart variant="sparkline"`, the one `PinControl`, and the "Last 8 hours" disclosure for TMP and VIB. `MachineCard` becomes the `article`, the witness name, `SensorReading` and the optional Ask button.
     - New `room/witness/WitnessReadings.tsx` with props `{ witness, cursor, index }`: `SensorReading` for `drive`, `stator`, `belt`, `bearing`; `StatusPanel variant="plain"` for `logbook`; `NotesPanel witness={witness}` for `day-shift` and `night-watch`.
-    - New `WitnessReadings.test.tsx` (examples of requirement 3.11): Belt at 370 reads "Belt: 1,197 rpm, normal" with one Pin for `EV-SPD-015610`; at 371 "below normal" with `EV-SPD-015611`; Logbook at 380 shows "Torque warning: on" and "LATCHED · NOT ACKNOWLEDGED"; Night Watch at 300 shows "No note from this witness yet."; Day Shift shows `EV-NOTE-1` at 0 and at 900. For every witness at 370, `getAllByRole('button', { name: /^(Pin|Unpin) / })` has the length the table says (1, 1, 1, 1 for the four sensors and the Logbook; 1 for Day Shift; 0 for Night Watch).
+    - New `WitnessReadings.test.tsx` (examples of requirement 3.11): Belt at 370 reads "Belt: 1,197 rpm, normal" with one Pin for `EV-SPD-015610`; at 371 "below normal" with `EV-SPD-015611`; Logbook at 380 shows "Torque warning: on" and "LATCHED · NOT ACKNOWLEDGED"; Night Watch at 300 shows "No note from this witness yet."; Day Shift shows `EV-NOTE-1` at 0 and at 900. For every witness at 370, `getAllByRole('button', { name: /^(Pin|Unpin) / })` has the length the table says (1, 1, 1, 1 for the four sensors and the Logbook; 1 for Day Shift; 1 for Night Watch, whose `EV-NOTE-2` is at t=340).
     - Test: `npx vitest run src/ui/room/witness src/ui/notebook` (the old `MachinesPage` tests pass unchanged).
     - _Requirements: 3.3, 3.4, 3.11_
-  - [ ] 5.2 `WitnessSheet`
+  - [x] 5.2 `WitnessSheet`
     - New `room/witness/WitnessSheet.tsx` with props `{ state, data, ask, onClose }` as in the design: a `section` with `aria-label={copy.witness.region(name)}`, the header (h2 name, `copy.source[witness]` line, Close button), `WitnessReadings`, an h3 "Conversation" with `TestimonyView mode="conversation" revealSeq={state.witnessPanel.revealSeq}`, `AskBox`, and `UnderTheHood` with `expanded={state.witnessPanel.underTheHood}`, `onToggle` dispatching `witnessHoodToggled`, `pins` off. Escape on the section calls `onClose` and stops propagation.
     - New `WitnessSheet.test.tsx`: the structure and order; Close and Escape call `onClose`; the disclosure is collapsed by default, expands with `aria-expanded`, and holds no Pin button; an intent button and the Ask form send; the cases of `notebook/WitnessesPage.test.tsx` that test the Conversation_Log are copied in (hidden marker, 20-exchange limit, pending text, question labels, shown again); the sheet announces nothing when the Cursor changes.
     - Test: `npx vitest run src/ui/room/witness`.
     - _Requirements: 3.2, 3.5, 3.6, 3.7, 3.8, 3.9_
-  - [ ] 5.3 Property tests P-S2 and P-S3 in `room/witness/WitnessSheet.pbt.test.tsx`
+  - [x] 5.3 Property tests P-S2 and P-S3 in `room/witness/WitnessSheet.pbt.test.tsx`
     - Start from `notebook/MachinesPage.pbt.test.tsx` (it stays until task 9.3). P-S2: for all cursors (generated plus `BOUNDARY_CURSORS`) and all seven witnesses, the sheet rendered from the Ledger equals the one rendered from `truncated(c)`, and `collectDomTokens` finds no ID or value token of an entry with t > c. With the Under the hood disclosure open and closed. `numRuns` 100.
     - P-S3: for all witnesses and cursors, the Reading_Section holds exactly the Pin count of the table in task 5.1 and the wire tap holds none.
     - Vacuity guards: dedicated weighted arbitraries for the sensor, Logbook and human witnesses, and for the disclosure open and closed, each counted. Run the file three times.
     - _Requirements: 3.4, 3.10, 11.1_
-  - [ ] 5.4 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test` all pass
+  - [x] 5.4 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test` all pass
 
 - [ ] 6. Top bar and Menu
   - [ ] 6.1 Hint, Glossary and Stop at alarms in the Menu (additive)
