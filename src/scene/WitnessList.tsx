@@ -29,7 +29,10 @@ function nameOf(model: WitnessListProps['model'], witness: Witness): string {
   return model.witnesses.find((w) => w.witness === witness)?.name ?? witness;
 }
 
-function checkedOf(model: WitnessListProps['model'], witness: Witness): boolean {
+function checkedOf(
+  model: WitnessListProps['model'],
+  witness: Witness,
+): boolean {
   return model.witnesses.find((w) => w.witness === witness)?.checked ?? false;
 }
 
@@ -50,6 +53,7 @@ export function WitnessList({
     {},
   );
   const localRef = useRef<HTMLDivElement | null>(null);
+  const [roving, setRoving] = useState<Witness | null>(null);
   const [aspect, setAspect] = useState(DEFAULT_ASPECT);
   const idBase = useId();
 
@@ -82,7 +86,9 @@ export function WitnessList({
   const tabStop: Witness =
     model.selectedWitness !== null && PART_ORDER.includes(model.selectedWitness)
       ? model.selectedWitness
-      : (PART_ORDER[0] as Witness);
+      : roving !== null && PART_ORDER.includes(roving)
+        ? roving
+        : (PART_ORDER[0] as Witness);
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
     const current = PART_ORDER.findIndex(
@@ -147,6 +153,7 @@ export function WitnessList({
               onSelectWitness(w);
             }}
             onFocus={() => {
+              setRoving(w);
               onFocusChange(w);
             }}
             onBlur={() => {

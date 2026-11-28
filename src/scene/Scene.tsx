@@ -80,6 +80,10 @@ export function Scene({
   useEffect(() => {
     if (!investigation) setHovered(null);
   }, [investigation]);
+  // Opening or closing the witness sheet resizes the canvas; clear any stale hover.
+  useEffect(() => {
+    setHovered(null);
+  }, [model.selectedWitness]);
 
   // Set first on unmount so r3f's own context release is not read as a failure.
   useEffect(
@@ -89,19 +93,22 @@ export function Scene({
     [],
   );
 
-  const failOnce = useCallback((reason: FailReason) => {
-    if (failedOnce.current || unmounting.current) return;
-    failedOnce.current = true;
-    disableForSession();
-    // Before focus moves, so the room can see where focus was (R11).
-    report();
-    const toolbar = toolbarRef.current;
-    if (toolbar !== null && toolbar.contains(document.activeElement)) {
-      moveFocusToWitnessPanel(modelRef.current.selectedWitness);
-    }
-    setFailed(true);
-    devLog(reason);
-  }, [report]);
+  const failOnce = useCallback(
+    (reason: FailReason) => {
+      if (failedOnce.current || unmounting.current) return;
+      failedOnce.current = true;
+      disableForSession();
+      // Before focus moves, so the room can see where focus was (R11).
+      report();
+      const toolbar = toolbarRef.current;
+      if (toolbar !== null && toolbar.contains(document.activeElement)) {
+        moveFocusToWitnessPanel(modelRef.current.selectedWitness);
+      }
+      setFailed(true);
+      devLog(reason);
+    },
+    [report],
+  );
 
   if (!canRender || failed) return <></>;
 
@@ -113,6 +120,9 @@ export function Scene({
         onMouseDown={(e) => {
           // A canvas click must not blur the focused element (15.4).
           e.preventDefault();
+        }}
+        onPointerLeave={() => {
+          setHovered(null);
         }}
       >
         <SceneBoundary onFail={failOnce}>

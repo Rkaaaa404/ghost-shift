@@ -180,20 +180,20 @@ export function RoomScreen({
   }, [sheetOpen]);
 
   const dispatch = useDispatch();
-  // Close returns focus to the control of the witness; the Notebook_Button when
-  // that control is not on screen (room-simplification 3.8).
+  // Close clears the witness sheet and returns focus to Play/Pause (falling
+  // back to the slider or Notebook_Button) so no room marker stays highlighted.
   const closeSheet = useCallback(() => {
-    const witness = state.selectedWitness;
     dispatch({ type: 'witnessPanelClosed' });
-    const control =
-      root.current?.querySelector<HTMLElement>(
-        `main [data-gs-witness="${witness}"], main [data-gs-scene-witness="${witness}"]`,
-      ) ??
-      root.current?.querySelector<HTMLElement>(
-        `[aria-controls="${NOTEBOOK_ID}"]`,
-      );
-    control?.focus();
-  }, [dispatch, state.selectedWitness]);
+    if (play.current !== null && !play.current.disabled) {
+      play.current.focus();
+    } else if (slider.current !== null) {
+      slider.current.focus();
+    } else {
+      root.current
+        ?.querySelector<HTMLElement>(`[aria-controls="${NOTEBOOK_ID}"]`)
+        ?.focus();
+    }
+  }, [dispatch]);
   const side = state.witnessPanel.open
     ? 'witness'
     : notebookOpen
@@ -239,7 +239,7 @@ export function RoomScreen({
               guide={guide}
               title={note.title}
               text={note.text}
-                  skipRef={skip}
+              skipRef={skip}
             />
           )}
           {/* Not rendered while closed, so a Cursor change touches nothing of it (25.3). */}

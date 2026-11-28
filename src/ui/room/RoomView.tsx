@@ -70,15 +70,16 @@ export function RoomView({
     () => checkedWitnesses(state),
     [state.testimony, state.cursor],
   );
+  const activeWitness = state.witnessPanel.open ? state.selectedWitness : null;
   const model = useMemo(
     () =>
       deriveSceneViewModel(data.ledger, state.cursor, {
         phase: 'investigation',
         reducedMotion,
-        selectedWitness: state.selectedWitness,
+        selectedWitness: activeWitness,
         checkedWitnesses: checked,
       }),
-    [data.ledger, state.cursor, state.selectedWitness, reducedMotion, checked],
+    [data.ledger, state.cursor, activeWitness, reducedMotion, checked],
   );
   // Only a scene that could attach gets the model (16.7).
   const sceneModel = sceneLoader === undefined || !view3d ? undefined : model;
@@ -86,12 +87,13 @@ export function RoomView({
   const { lightsOn, beaconOn } = model;
   const backdropModel = useMemo(
     () => ({
-      selectedWitness: state.selectedWitness,
+      selectedWitness: activeWitness,
+      tabStopWitness: state.selectedWitness,
       lightsOn,
       beaconOn,
       checked,
     }),
-    [state.selectedWitness, lightsOn, beaconOn, checked],
+    [activeWitness, state.selectedWitness, lightsOn, beaconOn, checked],
   );
 
   // Same handler for the scene's Witness_List and the Hotspots (2.2, D24). It moves no focus.

@@ -300,6 +300,7 @@ interface BackdropProps {
   /** `selectedWitness` (4.7), the two lamps the Cursor sets (Should 29.2), and the witnesses checked at the Cursor (Witness_Markers). */
   model: Pick<SceneViewModel, 'selectedWitness' | 'lightsOn' | 'beaconOn'> & {
     checked?: readonly Witness[];
+    tabStopWitness?: Witness;
   };
   onSelectWitness: (witness: Witness) => void;
   /** False for the loading placeholder: the drawing alone, hidden from assistive technology (4.2). */
@@ -321,7 +322,7 @@ export function Backdrop({
   const descriptionBase = useId();
   const groupGuide = useGuideTarget('room-witness');
   const first = HOTSPOTS[0]?.witness;
-  const stop = roving ?? model.selectedWitness ?? first;
+  const stop = roving ?? model.selectedWitness ?? model.tabStopWitness ?? first;
   const checked = new Set<Witness>(model.checked ?? []);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {

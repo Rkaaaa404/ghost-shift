@@ -138,8 +138,22 @@ describe('Backdrop Hotspots (4.4, 4.5)', () => {
     expect(belt.style.width).toBe('50%');
   });
 
-  it('sets aria-pressed to true on the selected witness only', () => {
-    setup({ state: { selectedWitness: 'belt' } });
+  it('sets aria-pressed to true on the selected witness only while the Witness_Sheet is open', () => {
+    const closed = setup({ state: { selectedWitness: 'belt' } });
+    for (const w of WITNESSES) {
+      const el = screen.getByRole('button', {
+        name: new RegExp(`^${WITNESS_NAMES[w]},`),
+      });
+      expect(el).not.toHaveAttribute('aria-pressed');
+    }
+    closed.unmount();
+
+    setup({
+      state: {
+        selectedWitness: 'belt',
+        witnessPanel: { open: true, underTheHood: false, revealSeq: null },
+      },
+    });
     for (const w of WITNESSES) {
       const el = screen.getByRole('button', {
         name: new RegExp(`^${WITNESS_NAMES[w]},`),

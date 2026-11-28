@@ -266,21 +266,39 @@ describe('scene container (2.1)', () => {
     expect(rule?.[1]).toMatch(/height:\s*100%/);
   });
 
-  it('closing the Witness_Sheet returns focus to the scene control of that witness (3.8)', async () => {
+  it('closing the Witness_Sheet returns focus to Play/Pause and clears witness selection in the room', async () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(((
       kind: string,
     ) => (kind === 'webgl2' ? {} : null)) as never);
     const stub = createSceneStub();
     const { user } = await openRoom({ sceneLoader: stub.loader });
     await screen.findByTestId('scene-stub');
+    expect(stub.props()?.model.selectedWitness).toBeNull();
     await openWitness(user, 'belt');
+    expect(stub.props()?.model.selectedWitness).toBe('belt');
     const sheet = screen.getByRole('region', {
       name: copy.witness.region(WITNESS_NAMES.belt),
     });
     within(sheet).getByRole('button', { name: copy.witness.close }).focus();
     await user.keyboard('{Escape}');
-    expect(document.activeElement?.getAttribute('data-gs-scene-witness')).toBe(
-      'belt',
+    expect(
+      screen.queryByRole('region', {
+        name: copy.witness.region(WITNESS_NAMES.belt),
+      }),
+    ).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: copy.deck.play }),
+    );
+    expect(document.activeElement?.closest('main')).toBeNull();
+    expect(stub.props()?.model.selectedWitness).toBeNull();
+
+    // Clicking Close also clears selectedWitness and keeps focus out of the room markers.
+    await openWitness(user, 'belt');
+    expect(stub.props()?.model.selectedWitness).toBe('belt');
+    await user.click(screen.getByRole('button', { name: copy.witness.close }));
+    expect(stub.props()?.model.selectedWitness).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: copy.deck.play }),
     );
   });
 });
