@@ -14,7 +14,8 @@ export const MODEL_THINKING: Readonly<Record<AllowedModel, ThinkingLevel>> = {
 export interface GeminiProviderOptions {
   apiKey: string | undefined;
   model: string;
-  timeoutMs: number;
+  /** SDK request timeout. It is sent as a server deadline, which the API rejects under 10 s; the narrate server omits it and lets narrate() abort each attempt. */
+  timeoutMs?: number;
   fetch?: typeof fetch;
 }
 
@@ -42,7 +43,7 @@ export function createGeminiProvider(
   const ai = new GoogleGenAI({
     apiKey: opts.apiKey,
     httpOptions: {
-      timeout: opts.timeoutMs,
+      ...(opts.timeoutMs === undefined ? {} : { timeout: opts.timeoutMs }),
       retryOptions: { attempts: 1 },
       ...(opts.fetch === undefined ? {} : { fetch: opts.fetch }),
     },

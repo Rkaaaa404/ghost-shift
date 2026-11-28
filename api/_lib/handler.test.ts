@@ -232,7 +232,10 @@ describe('fallbacks return a normal-looking 200', () => {
       Object.keys(first.json).sort(),
     );
     expect(second.json.source).toBe('template');
-    const last = JSON.parse(h.logs[h.logs.length - 1]!) as Record<string, unknown>;
+    const last = JSON.parse(h.logs[h.logs.length - 1]!) as Record<
+      string,
+      unknown
+    >;
     expect(last.outcome).toBe('limit');
   });
 
@@ -254,7 +257,11 @@ describe('fallbacks return a normal-looking 200', () => {
       pins: [],
     });
     expect(res.status).toBe(200);
-    expect(json).toEqual({ kind: 'silent', witness: 'night-watch', cursor: 100 });
+    expect(json).toEqual({
+      kind: 'silent',
+      witness: 'night-watch',
+      cursor: 100,
+    });
     expect(narrateLog(h).outcome).toBe('silent');
   });
 
@@ -356,16 +363,13 @@ describe('requirement 8.12: the key never appears in a response or a log line', 
       createGeminiProvider({
         apiKey,
         model: cfg.model,
-        timeoutMs: cfg.attemptTimeoutMs,
         fetch: echoFetch(),
       });
     const all = await drive(h);
     expect(all).not.toContain(SENTINEL);
     const narrateLogs = h.logs.filter((l) => l.includes('"evt":"narrate"'));
     expect(narrateLogs.length).toBe(6);
-    expect(
-      h.logs.some((l) => l.includes('"outcome":"live-error"')),
-    ).toBe(true);
+    expect(h.logs.some((l) => l.includes('"outcome":"live-error"'))).toBe(true);
   });
 
   it('holds when the provider is misconfigured and when config values are invalid', async () => {

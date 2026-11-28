@@ -42,7 +42,10 @@ export interface HandlerContext {
   /** Receives one JSON line per record. Defaults to `console.log`. */
   log?: (line: string) => void;
   /** Overrides how the provider is built from the config and key. */
-  providerFactory?: (cfg: ServerConfig, apiKey: string) => NarratorProvider | null;
+  providerFactory?: (
+    cfg: ServerConfig,
+    apiKey: string,
+  ) => NarratorProvider | null;
   state?: InstanceState;
   /** Overrides the committed testimony cache. */
   cache?: TestimonyCache | null;
@@ -103,7 +106,6 @@ function resolveProvider(
           ? createGeminiProvider({
               apiKey,
               model: cfg.model,
-              timeoutMs: cfg.attemptTimeoutMs,
             })
           : null);
     } catch {
@@ -266,7 +268,11 @@ export async function handleNarrate(
           question: parsed.question,
           verdict: null,
         },
-        { ledger: getLedger(parsed.caseId), config: CASE_1_ENGINE, cache: null },
+        {
+          ledger: getLedger(parsed.caseId),
+          config: CASE_1_ENGINE,
+          cache: null,
+        },
       );
       if (fallback.ok) {
         finish(200, {

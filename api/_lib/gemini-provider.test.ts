@@ -14,7 +14,8 @@ afterEach(() => {
 
 const SENTINEL = 'AIza' + 'S'.repeat(35);
 const PROMPT = { system: 'SYSTEM TEXT', user: 'USER TEXT' };
-const GOOD = '{"claims":[{"text":"x","evidence_ids":["EV-SPD-015610"]}],"unsupported":false}';
+const GOOD =
+  '{"claims":[{"text":"x","evidence_ids":["EV-SPD-015610"]}],"unsupported":false}';
 
 interface Captured {
   url: string;
@@ -33,11 +34,15 @@ function okResponse(text: string): Response {
   );
 }
 
-function makeFetch(
-  respond: () => Response,
-): { fetch: typeof fetch; calls: Captured[] } {
+function makeFetch(respond: () => Response): {
+  fetch: typeof fetch;
+  calls: Captured[];
+} {
   const calls: Captured[] = [];
-  const f = (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+  const f = (
+    input: string | URL | Request,
+    init?: RequestInit,
+  ): Promise<Response> => {
     const headers: Record<string, string> = {};
     new Headers(init?.headers).forEach((v, k) => {
       headers[k] = v;
@@ -57,7 +62,12 @@ function propertiesText(e: unknown): string {
   return [
     String(err),
     err.message,
-    JSON.stringify(Object.getOwnPropertyNames(err).map((k) => [k, k === 'stack' ? '' : (err as unknown as Record<string, unknown>)[k]])),
+    JSON.stringify(
+      Object.getOwnPropertyNames(err).map((k) => [
+        k,
+        k === 'stack' ? '' : (err as unknown as Record<string, unknown>)[k],
+      ]),
+    ),
     String((err as { cause?: unknown }).cause ?? ''),
   ].join('\n');
 }
@@ -79,7 +89,6 @@ describe('createGeminiProvider', () => {
         createGeminiProvider({
           apiKey,
           model: 'gemini-3.6-flash',
-          timeoutMs: 4000,
           fetch,
         }),
       ).toThrowError(ProviderError);
@@ -93,7 +102,6 @@ describe('createGeminiProvider', () => {
       createGeminiProvider({
         apiKey: SENTINEL,
         model: 'gemini-9-ultra',
-        timeoutMs: 4000,
         fetch,
       });
       expect.unreachable();
@@ -110,7 +118,6 @@ describe('createGeminiProvider', () => {
     const provider = createGeminiProvider({
       apiKey: SENTINEL,
       model: 'gemini-3.8-flash',
-      timeoutMs: 4000,
       fetch,
     });
     const text = await provider.generate(PROMPT, new AbortController().signal);
@@ -142,17 +149,28 @@ describe('createGeminiProvider', () => {
     expect(call.url).not.toContain(SENTINEL);
   });
 
+  it('sends no server deadline header without timeoutMs (the API rejects deadlines under 10 s; narrate() times each attempt)', async () => {
+    const { fetch, calls } = makeFetch(() => okResponse(GOOD));
+    const provider = createGeminiProvider({
+      apiKey: SENTINEL,
+      model: 'gemini-3.6-flash',
+      fetch,
+    });
+    await provider.generate(PROMPT, new AbortController().signal);
+    expect(Object.keys(calls[0]!.headers)).not.toContain('x-server-timeout');
+  });
+
   it('uses MINIMAL thinking for the default model', async () => {
     const { fetch, calls } = makeFetch(() => okResponse(GOOD));
     const provider = createGeminiProvider({
       apiKey: SENTINEL,
       model: 'gemini-3.6-flash',
-      timeoutMs: 4000,
       fetch,
     });
     await provider.generate(PROMPT, new AbortController().signal);
-    const gen = (calls[0]!.body as { generationConfig: Record<string, unknown> })
-      .generationConfig;
+    const gen = (
+      calls[0]!.body as { generationConfig: Record<string, unknown> }
+    ).generationConfig;
     expect(gen.thinkingConfig).toEqual({ thinkingLevel: 'MINIMAL' });
   });
 
@@ -163,7 +181,6 @@ describe('createGeminiProvider', () => {
     const provider = createGeminiProvider({
       apiKey: SENTINEL,
       model: 'gemini-3.6-flash',
-      timeoutMs: 4000,
       fetch,
     });
     await expect(
@@ -185,7 +202,6 @@ describe('createGeminiProvider', () => {
     const provider = createGeminiProvider({
       apiKey: SENTINEL,
       model: 'gemini-3.6-flash',
-      timeoutMs: 4000,
       fetch,
     });
     let caught: unknown;
@@ -207,7 +223,6 @@ describe('createGeminiProvider', () => {
     const provider = createGeminiProvider({
       apiKey: SENTINEL,
       model: 'gemini-3.6-flash',
-      timeoutMs: 4000,
       fetch: (() => Promise.reject(new Error(SENTINEL))) as typeof fetch,
     });
     let caught: unknown;
@@ -231,7 +246,6 @@ describe('createGeminiProvider', () => {
     const provider = createGeminiProvider({
       apiKey: SENTINEL,
       model: 'gemini-3.6-flash',
-      timeoutMs: 4000,
       fetch,
     });
     await expect(
@@ -244,7 +258,6 @@ describe('createGeminiProvider', () => {
     const provider = createGeminiProvider({
       apiKey: SENTINEL,
       model: 'gemini-3.6-flash',
-      timeoutMs: 4000,
       fetch: ((_url: unknown, init?: RequestInit) =>
         new Promise((_resolve, reject) => {
           if (init?.signal?.aborted) reject(new Error(SENTINEL));
