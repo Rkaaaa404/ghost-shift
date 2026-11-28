@@ -210,7 +210,7 @@ export async function pressForeman(
   const names =
     which === 'skip'
       ? [copy.foreman.skip]
-      : [copy.foreman.gotIt, copy.foreman.close];
+      : [copy.foreman.close];
   for (const name of names) {
     const button = screen.queryByRole('button', { name });
     if (button !== null) {

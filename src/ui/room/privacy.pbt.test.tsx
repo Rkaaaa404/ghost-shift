@@ -188,7 +188,7 @@ async function perform(
       return 0;
     }
     case 'gotIt':
-      await pressIfPresent(user, copy.foreman.gotIt);
+      await pressIfPresent(user, copy.foreman.close);
       return 0;
     case 'skip':
       await pressIfPresent(user, copy.foreman.skip);

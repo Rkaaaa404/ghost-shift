@@ -148,11 +148,13 @@ describe('no "Simulated incident" text on any view (1.5)', () => {
 });
 
 describe('Top_Bar (1.3)', () => {
-  it('holds the Objective_Tracker, the label, and the Notebook and Menu buttons only', async () => {
+  it('holds the Objective_Tracker, and the Notebook and Menu buttons only', async () => {
     await openRoom();
     const bar = screen.getByRole('banner');
     expect(
-      within(bar).getByRole('group', { name: /^Find what stopped Line 3/ }),
+      within(bar).getByRole('group', {
+        name: copy.objective.lead(1, copy.foreman.leads[0]?.title ?? ''),
+      }),
     ).toBeInTheDocument();
     for (const name of [copy.room.notebook, copy.room.menu]) {
       expect(within(bar).getByRole('button', { name })).toBeInTheDocument();

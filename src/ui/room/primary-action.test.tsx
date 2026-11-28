@@ -57,18 +57,19 @@ describe('one Primary_Action per surface (9.3, D19)', () => {
     expect(primaries(screen.getByRole('tabpanel'))).toBe(0);
   });
 
-  it('the Foreman_Note at step 1 has exactly one primary action, "Got it"', async () => {
+  it('the Foreman_Note while a Lead runs has no primary action (10.3)', async () => {
     await openRoom({ guide: 'run' });
-    expect(primaries(foremanNote())).toBe(1);
+    expect(primaries(foremanNote())).toBe(0);
     expect(
-      within(foremanNote()).getByRole('button', { name: copy.foreman.gotIt })
-        .className,
-    ).toContain('gs-primary');
+      within(foremanNote()).queryByRole('button', {
+        name: copy.foreman.close,
+      }),
+    ).toBeNull();
   });
 
   it('the closing Foreman_Note has exactly one primary action, "Close guide"', async () => {
-    const { user } = await openRoom({ progress: { kind: 'step', step: 7 } });
-    await accuse(user, copy.hyp['H1-motor-thermal']);
+    const { user } = await openRoom({ progress: { kind: 'step', step: 4 } });
+    await accuse(user, copy.hyp['H3-jam']);
     await waitFor(() =>
       expect(
         within(foremanNote()).getByRole('button', {

@@ -5,58 +5,58 @@ import type { CaseData } from '../data/load-case';
 import type { LedgerIndex } from '../data/ledger-index';
 import type { Action } from '../state/actions';
 import { withPolite } from '../state/announce';
+import { effectiveResult } from '../state/selectors';
 import type {
   GuideProgress,
   GuideState,
   GuideStep,
   UiState,
 } from '../state/state';
+import {
+  LEADS,
+  latchLeads,
+  noteSeenAlarm,
+  openLead,
+} from './leads';
 
-/** The seven steps, in order. */
-export const GUIDE_STEPS: readonly GuideStep[] = [1, 2, 3, 4, 5, 6, 7];
-
-/** A note to show: a step, or the closing note chosen by the verdict word (15.2). */
+/** A note to show: a Lead, or the closing note chosen by the verdict word (8.5). */
 export type NoteKey = GuideStep | Verdict;
 
 export interface ForemanNote {
   title: string;
   text: string;
   /**
-   * The cursor of the evidence the note refers to: the t of the earliest
-   * visible alarm for the step 3 alarm variant, else 0. Used as the
-   * announcement cursor, so moving before it clears the message (15.3, 20.1).
+   * The cursor of the evidence the note refers to: the t of the earliest alarm
+   * visible at the Cursor for the Lead 2 alarm variant, else 0. Used as the
+   * announcement cursor, so moving before it clears the message (8.11).
    */
   cursorRef: number;
 }
 
-function isStep(key: NoteKey): key is GuideStep {
+function isLead(key: NoteKey): key is GuideStep {
   return typeof key === 'number';
 }
 
 /**
- * The note for a step or a closing verdict. Step 3 gives the alarm variant only
- * while an alarm entry is visible at the Cursor (15.3). Reads the index only
- * through `alarmsUpTo(cursor)`, so it cannot depend on later evidence.
+ * The note for a Lead or a closing verdict. Lead 2 has two variants, chosen by
+ * an alarm visible at the Cursor (8.11). It reads the index only through
+ * `alarmsUpTo(cursor)`, so it cannot depend on later evidence.
  */
 export function foremanNoteFor(
   key: NoteKey,
   state: Pick<UiState, 'cursor'>,
   index: LedgerIndex | null,
 ): ForemanNote {
-  if (!isStep(key)) {
+  if (!isLead(key)) {
     return { ...copy.foreman.closing[key], cursorRef: 0 };
   }
-  const step = copy.foreman.steps[key - 1] as { title: string; text: string };
-  if (key !== 3) return { ...step, cursorRef: 0 };
+  const lead = copy.foreman.leads[key - 1] as { title: string; text: string };
+  if (key !== 2) return { ...lead, cursorRef: 0 };
   const first = index?.alarmsUpTo(state.cursor)[0];
   if (first === undefined) {
-    return { title: step.title, text: copy.foreman.step3NoAlarm, cursorRef: 0 };
+    return { title: lead.title, text: copy.foreman.lead2NoAlarm, cursorRef: 0 };
   }
-  return {
-    title: step.title,
-    text: step.text,
-    cursorRef: Math.max(0, first.t),
-  };
+  return { title: lead.title, text: lead.text, cursorRef: Math.max(0, first.t) };
 }
 
 /** The note shown for the current guide state, or null when none is. */
@@ -74,11 +74,9 @@ export function currentNote(
   return null;
 }
 
-/** Names of the controls a step can point at (the step table, Highlight). */
+/** Names of the controls a Lead can point at (the Highlight table). */
 export type GuideTarget =
-  | 'got-it'
-  | 'speed'
-  | 'play'
+  | 'rewind'
   | 'track'
   | 'room-witness'
   | 'first-pin'
@@ -86,11 +84,10 @@ export type GuideTarget =
   | 'accuse-tab';
 
 /**
- * The controls to outline for the active step (the step table). Closed-panel
- * redirects: a Pin control the Witness_Sheet does not show, and the Accuse tab
- * while the Notebook is closed, move to the control that opens them (16.4).
- * The `first-pin` redirect for a sheet with no Pin is applied by the room
- * from what the sheet reports.
+ * The controls to outline for the open Lead. Closed-panel redirects: the Accuse
+ * tab while the Notebook is closed moves to the Notebook button, and a Pin the
+ * sheet does not show moves to the room's Witness control (8.8). The first-pin
+ * redirect for a sheet with no Pin is applied by the room from what the sheet reports.
  */
 export function highlightTargets(
   guide: GuideState,
@@ -99,27 +96,20 @@ export function highlightTargets(
   if (guide.status !== 'running') return new Set();
   switch (guide.step) {
     case 1:
-      return new Set<GuideTarget>(['got-it']);
-    case 2:
-      return new Set<GuideTarget>(['track', 'speed', 'play']);
-    case 3:
-      return new Set<GuideTarget>(['track']);
     case 4:
-      return new Set<GuideTarget>(['room-witness']);
-    case 5:
-      return new Set<GuideTarget>([
-        panels.sheetOpen ? 'first-pin' : 'room-witness',
-      ]);
-    case 6:
-      return new Set<GuideTarget>(['notebook-button']);
-    case 7:
       return new Set<GuideTarget>([
         panels.notebookOpen ? 'accuse-tab' : 'notebook-button',
+      ]);
+    case 2:
+      return new Set<GuideTarget>(['track', 'rewind']);
+    case 3:
+      return new Set<GuideTarget>([
+        panels.sheetOpen ? 'first-pin' : 'room-witness',
       ]);
   }
 }
 
-/** Guide_Progress as the string stored under `ghost-shift.onboarding` (16.8). */
+/** Guide_Progress as the string stored under `ghost-shift.onboarding` (8.10). */
 export function progressToStorage(progress: GuideProgress): string | null {
   switch (progress.kind) {
     case 'not-started':
@@ -133,14 +123,20 @@ export function progressToStorage(progress: GuideProgress): string | null {
   }
 }
 
-/** Anything that is not a known string reads as not started (16.8). */
+/**
+ * Anything that is not a known string reads as not started (8.10). A stored
+ * `step-n` for n from 5 to 7 reads as `step-4`, from an older seven-step guide.
+ */
 export function progressFromStorage(value: unknown): GuideProgress {
   if (value === 'done') return { kind: 'done' };
   if (value === 'skipped') return { kind: 'skipped' };
   if (typeof value === 'string') {
-    const m = /^step-([1-7])$/.exec(value);
+    const m = /^step-(\d+)$/.exec(value);
     if (m !== null) {
-      return { kind: 'step', step: Number(m[1]) as GuideStep };
+      const n = Number(m[1]);
+      if (n >= 1 && n <= 7) {
+        return { kind: 'step', step: Math.min(n, GUIDE_STEP_COUNT) as GuideStep };
+      }
     }
   }
   return { kind: 'not-started' };
@@ -162,26 +158,23 @@ function progressFor(
 }
 
 /**
- * Starts (or resumes) a step: sets the guide state, the step 4 baseline, the
- * progress, and makes the one polite announcement of 16.5. `index` is null
- * before the case has loaded; the baseline is then set when it does.
+ * Starts a running Lead and makes the one polite announcement (8.9). The
+ * announcement is the only message a Lead change makes.
  */
-export function beginStep(
+export function beginLead(
   state: UiState,
-  step: GuideStep,
+  lead: GuideStep,
   index: LedgerIndex | null,
 ): UiState {
-  const baselineT =
-    step === 3 ? (index?.alarmsUpTo(state.cursor)[0]?.t ?? null) : null;
-  const guide: GuideState = { status: 'running', step, baselineT };
-  const note = foremanNoteFor(step, state, index);
+  const guide: GuideState = { status: 'running', step: lead };
+  const note = foremanNoteFor(lead, state, index);
   return withPolite(
     {
       ...state,
       guide,
       guideProgress: progressFor(guide, state.guideProgress),
     },
-    copy.foreman.announce(step, note.title, note.text),
+    copy.foreman.announce(lead, note.title, note.text),
     { cursor: note.cursorRef },
   );
 }
@@ -190,22 +183,48 @@ function indexOf(state: UiState): LedgerIndex | null {
   return state.load.status === 'ready' ? state.load.data.index : null;
 }
 
-/** `coldOpenDismissed`: starts at step 1, resumes at a stored step, or stays off (16.1). */
+/** Adds Leads 1 to n-1 to `leadsDone`: a stored `step-n` resumes with them done (8.10). */
+function markBelow(state: UiState, step: GuideStep): UiState {
+  const done = new Set<GuideStep>(state.leadsDone);
+  for (const lead of LEADS) if (lead < step) done.add(lead);
+  return { ...state, leadsDone: [...done].sort((a, b) => a - b) };
+}
+
+/** Starts the guide at the open Lead, or leaves it off when every Lead is done. */
+function beginOpenLead(state: UiState, index: LedgerIndex | null): UiState {
+  const open = openLead(state.leadsDone);
+  return open === null ? state : beginLead(state, open, index);
+}
+
+/** `coldOpenDismissed`: starts at the open Lead, resumes a stored step, or stays off (8.10). */
 export function startFromProgress(state: UiState): UiState {
   const progress = state.guideProgress;
-  if (progress.kind === 'not-started')
-    return beginStep(state, 1, indexOf(state));
-  if (progress.kind === 'step') {
-    return beginStep(state, progress.step, indexOf(state));
+  if (progress.kind === 'done' || progress.kind === 'skipped') return state;
+  const index = indexOf(state);
+  const marked =
+    progress.kind === 'step' ? markBelow(state, progress.step) : state;
+  return beginOpenLead(latchLeads(marked, index), index);
+}
+
+/** `guideReplayed`: clears Leads_Done, keeps the case, skips satisfied Leads (8.9). */
+function replayGuide(state: UiState): UiState {
+  const index = indexOf(state);
+  const latched = latchLeads({ ...state, leadsDone: [] }, index);
+  if (openLead(latched.leadsDone) !== null) {
+    return beginOpenLead(latched, index);
   }
-  return state;
+  return {
+    ...latched,
+    guide: { status: 'off' },
+    guideProgress: { kind: 'done' },
+  };
 }
 
 /** The guide actions that do not depend on the loaded case. */
 export function applyGuideAction(state: UiState, action: Action): UiState {
   switch (action.type) {
     case 'guideAcknowledged':
-      // In `running` the step 1 predicate completes it after this rule (advanceGuide).
+      // The closing note's "Close guide" button.
       return state.guide.status === 'closing'
         ? {
             ...state,
@@ -222,61 +241,42 @@ export function applyGuideAction(state: UiState, action: Action): UiState {
             guideProgress: { kind: 'skipped' },
           };
     case 'guideReplayed':
-      return beginStep(state, 1, indexOf(state));
+      return replayGuide(state);
     default:
       return state;
   }
 }
 
-const MANUAL_CURSOR_ACTIONS: ReadonlySet<Action['type']> = new Set([
-  'cursorSet',
-  'cursorStepped',
-  'previousEvent',
-  'eventJump',
-  'knownEndJump',
-]);
+/** A Playback tick raises the Cursor. It may not latch a Lead (8.4). */
+function latchFor(action: Action, next: UiState, index: LedgerIndex | null): UiState {
+  return action.type === 'playbackTick'
+    ? noteSeenAlarm(next, index)
+    : latchLeads(next, index);
+}
 
-/** Does the action complete the active step? A pure predicate on (prev, next, action). */
-export function stepCompleted(
-  guide: Extract<GuideState, { status: 'running' }>,
-  prev: UiState,
-  next: UiState,
-  action: Action,
-): boolean {
-  switch (guide.step) {
-    case 1:
-      return action.type === 'guideAcknowledged';
-    case 2:
-      return (
-        prev.playback.status === 'paused' && next.playback.status === 'playing'
-      );
-    case 3:
-      return (
-        MANUAL_CURSOR_ACTIONS.has(action.type) &&
-        next.cursor !== prev.cursor &&
-        (guide.baselineT === null || next.cursor < guide.baselineT)
-      );
-    case 4:
-      return (
-        (action.type === 'narrationReceived' &&
-          next.testimony !== prev.testimony) ||
-        (action.type === 'roomWitnessActivated' &&
-          action.reuse === 'reuse-exchange' &&
-          next.witnessPanel.revealSeq !== null)
-      );
-    case 5:
-      return next.pinSet.some((id) => !prev.pinSet.includes(id));
-    case 6:
-      return !prev.notebook.open && next.notebook.open;
-    case 7:
-      return next.current !== null && next.current.seq !== prev.current?.seq;
-  }
+function closeWith(
+  state: UiState,
+  verdict: Verdict,
+  index: LedgerIndex | null,
+): UiState {
+  const closing: GuideState = { status: 'closing', verdict };
+  const note = foremanNoteFor(verdict, state, index);
+  return withPolite(
+    {
+      ...state,
+      guide: closing,
+      guideProgress: progressFor(closing, state.guideProgress),
+    },
+    copy.foreman.announce(GUIDE_STEP_COUNT, note.title, note.text),
+    { cursor: 0 },
+  );
 }
 
 /**
- * The reducer post-step (design, State model). Returns `next` unchanged unless
- * the guide is running and the active step's predicate holds. No predicate
- * reads a clock, so no step completes by a timer (16.3).
+ * The reducer post-step (design, State model). It latches the Leads that the
+ * new state satisfies, whether or not the guide runs. Then, while the guide
+ * runs, it moves to the open Lead, or shows the closing note when Lead 4 has
+ * just been satisfied. No predicate reads a clock, so no Lead completes by a timer (8.4).
  */
 export function advanceGuide(
   prev: UiState,
@@ -285,39 +285,21 @@ export function advanceGuide(
   data: CaseData | null,
 ): UiState {
   const index = data?.index ?? null;
-  const guide = next.guide;
-  // The case finished loading while step 3 was waiting for its baseline.
-  if (
-    action.type === 'loadSucceeded' &&
-    guide.status === 'running' &&
-    guide.step === 3 &&
-    index !== null
-  ) {
-    return {
-      ...next,
-      guide: {
-        ...guide,
-        baselineT: index.alarmsUpTo(next.cursor)[0]?.t ?? null,
-      },
-    };
+  // An action that changed nothing cannot satisfy a new Lead (the last state latched them).
+  if (index === null || next === prev) return next;
+  const latched = latchFor(action, next, index);
+  const guide = latched.guide;
+  // A rule that already changed the guide (skip, replay, start) is not a Lead change.
+  if (guide.status !== 'running' || prev.guide !== guide) return latched;
+  const lead4Now =
+    latched.leadsDone.includes(4) && !prev.leadsDone.includes(4);
+  const verdict = effectiveResult(latched)?.result.verdict;
+  if (lead4Now && verdict !== undefined) {
+    return closeWith(latched, verdict, index);
   }
-  // A rule that already changed the guide (skip, replay, start) is not a completion.
-  if (guide.status !== 'running' || prev.guide !== guide) return next;
-  if (!stepCompleted(guide, prev, next, action)) return next;
-  if (guide.step < GUIDE_STEP_COUNT) {
-    return beginStep(next, (guide.step + 1) as GuideStep, index);
+  const open = openLead(latched.leadsDone);
+  if (open !== null && open !== guide.step) {
+    return beginLead(latched, open, index);
   }
-  const verdict = next.current?.result.verdict;
-  if (verdict === undefined) return next;
-  const closing: GuideState = { status: 'closing', verdict };
-  const note = foremanNoteFor(verdict, next, index);
-  return withPolite(
-    {
-      ...next,
-      guide: closing,
-      guideProgress: progressFor(closing, next.guideProgress),
-    },
-    copy.foreman.announce(GUIDE_STEP_COUNT, note.title, note.text),
-    { cursor: 0 },
-  );
+  return latched;
 }

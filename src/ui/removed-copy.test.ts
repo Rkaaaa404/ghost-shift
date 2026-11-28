@@ -36,6 +36,12 @@ const REMOVED_KEYS: readonly string[] = [
   'room.hint',
   'room.glossary',
   'foreman.step4NoAlarm',
+  'foreman.steps',
+  'foreman.step3NoAlarm',
+  'foreman.gotIt',
+  'objective.find',
+  'objective.progress',
+  'objective.guide',
 ];
 
 /** Control names the guide, hints and glossary must not show as a whole text. */

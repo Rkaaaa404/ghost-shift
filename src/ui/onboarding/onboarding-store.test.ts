@@ -33,7 +33,7 @@ describe('Guide_Progress storage (16.8)', () => {
     const cases: [string, GuideProgress][] = [
       ['step-1', { kind: 'step', step: 1 }],
       ['step-4', { kind: 'step', step: 4 }],
-      ['step-7', { kind: 'step', step: 7 }],
+      ['step-7', { kind: 'step', step: 4 }],
       ['done', { kind: 'done' }],
       ['skipped', { kind: 'skipped' }],
     ];
@@ -117,9 +117,6 @@ describe('Guide_Progress storage (16.8)', () => {
       { kind: 'step', step: 2 },
       { kind: 'step', step: 3 },
       { kind: 'step', step: 4 },
-      { kind: 'step', step: 5 },
-      { kind: 'step', step: 6 },
-      { kind: 'step', step: 7 },
       { kind: 'done' },
       { kind: 'skipped' },
     ];

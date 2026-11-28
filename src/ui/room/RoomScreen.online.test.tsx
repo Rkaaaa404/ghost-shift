@@ -195,12 +195,20 @@ describe('RoomScreen online (11.2, 11.5, 11.9, 12.5)', () => {
     await within(testimony()).findAllByText(/asked at 02:01:00/);
     await seanceLineHidden(user);
     await user.click(
-      screen.getByRole('button', { name: copy.intent.baseline }),
+      screen.getByRole('button', { name: copy.intent.peak }),
     );
     await waitFor(() => expect(f.calls).toHaveLength(3));
     await seanceLineShown(user);
-    await user.click(screen.getByRole('button', { name: copy.intent.observe }));
-    await expectLocalShown(3);
+    await user.click(
+      screen.getByRole('button', {
+        name: copy.room.hotspotName('The Belt', copy.backdrop.belt),
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        within(testimony()).getAllByText(copy.intent.observe).length,
+      ).toBeGreaterThan(0),
+    );
     expect(f.calls).toHaveLength(3);
   });
 

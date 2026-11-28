@@ -5,31 +5,19 @@ import { objectiveText } from './objective';
 import type { ObjectiveInput } from './objective';
 import { ObjectiveTracker } from './ObjectiveTracker';
 
+const DOT = '\u00b7';
+
 const base: ObjectiveInput = {
-  guide: { status: 'off' },
-  visiblePinCount: 0,
-  accusationCount: 0,
+  leadsDone: [],
   solved: false,
   hintRecord: [],
 };
 
-const STEPS: readonly GuideStep[] = [1, 2, 3, 4, 5, 6, 7];
-
-describe('ObjectiveTracker (14.1 to 14.7)', () => {
-  it('shows the find line with the counts', () => {
-    render(
-      <ObjectiveTracker
-        text={objectiveText({
-          ...base,
-          visiblePinCount: 2,
-          accusationCount: 1,
-        })}
-      />,
-    );
+describe('ObjectiveTracker (8.6)', () => {
+  it('shows the open Lead as its accessible name', () => {
+    render(<ObjectiveTracker text={objectiveText(base)} />);
     expect(
-      screen.getByRole('group', {
-        name: 'Find what stopped Line 3 · Clues: 2 · Reports filed: 1',
-      }),
+      screen.getByRole('group', { name: 'Lead 1/4: Check the cover story' }),
     ).toBeInTheDocument();
   });
 
@@ -40,43 +28,31 @@ describe('ObjectiveTracker (14.1 to 14.7)', () => {
       />,
     );
     expect(
-      screen.getByRole('group', {
-        name: 'Case solved · Hints used: 1, 2',
-      }),
+      screen.getByRole('group', { name: `Case solved ${DOT} Hints used: 1, 2` }),
     ).toBeInTheDocument();
   });
 
-  it('shows the seven guide texts in the step order', () => {
+  it('moves to the next Lead as Leads are done', () => {
+    const leads: GuideStep[][] = [[], [1], [1, 2], [1, 2, 3], [1, 2, 3, 4]];
     const names: string[] = [];
     const { rerender } = render(<ObjectiveTracker text="" />);
-    for (const step of STEPS) {
+    for (const leadsDone of leads) {
       rerender(
-        <ObjectiveTracker
-          text={objectiveText({
-            ...base,
-            guide: { status: 'running', step, baselineT: null },
-          })}
-        />,
+        <ObjectiveTracker text={objectiveText({ ...base, leadsDone })} />,
       );
       names.push(screen.getByRole('group').getAttribute('aria-label') ?? '');
     }
     expect(names).toEqual([
-      'Guide 1/7: What happened',
-      'Guide 2/7: Play the replay',
-      'Guide 3/7: The loudest alarm is not always the cause',
-      'Guide 4/7: Ask a machine',
-      'Guide 5/7: Pin a clue',
-      'Guide 6/7: Open the notebook',
-      'Guide 7/7: Accuse',
+      'Lead 1/4: Check the cover story',
+      'Lead 2/4: Rewind before the warning',
+      'Lead 3/4: Fill the three proof slots',
+      'Lead 4/4: File the report',
+      'Report filed. Read the verdict, then try again.',
     ]);
   });
 
-  it('keeps the whole step 3 text as the accessible name and the tooltip', () => {
-    const text = objectiveText({
-      ...base,
-      guide: { status: 'running', step: 3, baselineT: null },
-    });
-    expect(text).toBe('Guide 3/7: The loudest alarm is not always the cause');
+  it('keeps the whole line as the accessible name and the tooltip', () => {
+    const text = objectiveText({ ...base, leadsDone: [1, 2] });
     render(<ObjectiveTracker text={text} />);
     const line = screen.getByRole('group', { name: text });
     expect(line).toHaveAttribute('title', text);

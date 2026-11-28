@@ -433,10 +433,8 @@ export const copy = {
   hintsUsed: (tiers: readonly number[]): string =>
     tiers.length === 0 ? 'Hints used: none' : `Hints used: ${tiers.join(', ')}`,
   objective: {
-    guide: (n: number, title: string): string => `Guide ${n}/7: ${title}`,
-    find: 'Find what stopped Line 3',
-    progress: (clues: number, reports: number): string =>
-      `Clues: ${clues} · Reports filed: ${reports}`,
+    lead: (n: number, title: string): string => `Lead ${n}/4: ${title}`,
+    filed: 'Report filed. Read the verdict, then try again.',
     solved: 'Case solved',
   },
   /** The same words as the scene's `WITNESS_PARTS` labels (src/scene/witness-parts.ts). `src/ui` may not import `src/scene`, so they are repeated here. */
@@ -454,16 +452,12 @@ export const copy = {
     /** The accessible name of the note's landmark. */
     region: 'Night foreman',
     label: 'Night foreman · guide, not evidence',
-    counter: (n: number): string => `Step ${n} of 7`,
-    gotIt: 'Got it',
+    counter: (n: number): string => `Lead ${n} of 4`,
     skip: 'Skip guide',
     close: 'Close guide',
     tag: (target: string): string => `Next: ${target}`,
-    /** The target named in each step's tag. */
-    /** The name of the control each step's tag names, by the guide target it points at. */
     tags: [
-      'Got it',
-      'Track, speed, then Play',
+      'Rewind',
       'the track',
       'a machine',
       'a Pin button',
@@ -471,53 +465,41 @@ export const copy = {
       'Accuse',
     ] as readonly string[],
     announce: (n: number, title: string, text: string): string =>
-      `Night foreman, step ${n} of 7: ${title}. ${text}`,
-    /** Steps 1 to 7 in order. Step 3's text is the variant for a visible alarm. */
-    steps: [
+      `Night foreman, lead ${n} of 4: ${title}. ${text}`,
+    /** Leads 1 to 4 in order: the title and the text of each Lead's note. */
+    leads: [
       {
-        title: 'What happened',
-        text: 'Line 3 stopped in the night, and nobody saw it. Your job is to find out why. The machines remember what they measured.',
+        title: 'Check the cover story',
+        text: "The night shift blames the motor. Test their story first. Open Accuse, pick the one tagged Night shift's claim, and file it.",
       },
       {
-        title: 'Play the replay',
-        text: 'This deck replays the night like a tape. Click the left end of the track to rewind. Press the speed button until it shows 16x, then press Play. At 16x the whole night plays in under a minute.',
+        title: 'Rewind before the warning',
+        text: 'Alarms shout late. Rewind to before the first alarm and find the reading that left normal first.',
       },
       {
-        title: 'The loudest alarm is not always the cause',
-        text: 'The last alarm is the loudest one. Trouble usually starts earlier and quieter. Click the track or press the left arrow to go back before the first alarm. Find the reading that left normal first.',
+        title: 'Fill the three proof slots',
+        text: 'Click a machine, read it, and pin what matters. The notebook sorts pins into three slots: normal, first change, strain.',
       },
       {
-        title: 'Ask a machine',
-        text: 'Machines remember what they measured. Click one in the shed and read its panel. Then ask it a question.',
-      },
-      {
-        title: 'Pin a clue',
-        text: 'When a reading or an answer matters, press its Pin button. Pinned clues go into your report.',
-      },
-      {
-        title: 'Open the notebook',
-        text: 'Your notebook keeps your pinned clues, the alarm log and the shift notes. Open it.',
-      },
-      {
-        title: 'Accuse',
-        text: 'When your clues tell a story, open Accuse in the notebook. Choose a cause, check your clues and file the report.',
+        title: 'File the report',
+        text: 'Slots full? Open Accuse, name the cause your pins support, and file the report. Wrong is allowed.',
       },
     ] as readonly { title: string; text: string }[],
-    /** Step 3 while no alarm is visible at the cursor. */
-    step3NoAlarm:
-      'Trouble usually starts quietly, before any alarm. Click the track or press the left arrow, and find the reading that left normal first.',
+    /** Lead 2 while no alarm is visible at the cursor. */
+    lead2NoAlarm:
+      'Trouble whispers before it shouts. Rewind and find the reading that left normal first.',
     closing: {
       supported: {
         title: 'Case closed',
-        text: 'Case closed. You followed the quiet signal.',
+        text: 'Case closed. You followed the quiet signal, and the loud alarm got nothing.',
       },
       contradicted: {
-        title: 'Try again',
-        text: 'Being wrong is part of the job. Read what contradicts you, then try again.',
+        title: 'Wrong, and survivable',
+        text: 'Read what contradicts you, pin what it points at, then file again.',
       },
       insufficient: {
-        title: 'Almost',
-        text: 'Close. Your report needs more clues. The verdict says what kind.',
+        title: 'Close, but thin',
+        text: 'The file needs more clues. The verdict says what kind.',
       },
     } as Readonly<Record<Verdict, { title: string; text: string }>>,
   },

@@ -229,9 +229,9 @@ describe('room ask repeat rule (2.2, D24)', () => {
     await waitFor(() => expect(exchanges()).toHaveLength(1));
     expect(asked).toHaveLength(1);
 
-    await user.click(screen.getByRole('button', { name: copy.intent.observe }));
+    await user.click(screen.getByRole('button', { name: copy.intent.timeline }));
     expect(asked).toHaveLength(2);
-    expect(asked[1]?.question).toEqual({ intent: 'observe' });
+    expect(asked[1]?.question).toEqual({ intent: 'timeline' });
     await waitFor(() => expect(exchanges()).toHaveLength(2));
   });
 

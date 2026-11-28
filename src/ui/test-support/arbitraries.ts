@@ -41,12 +41,15 @@ export function readyState(
   data: CaseData = caseDataFor(),
   overrides: Partial<UiState> = {},
 ): UiState {
-  return {
+  const state: UiState = {
     ...createInitialState({ seanceOffline: false }),
     coldOpenDismissed: true,
     load: { status: 'ready', data },
     ...overrides,
   };
+  // As `loadSucceeded` does: the earliest alarm at or before the Cursor is seen.
+  const first = data.index.alarmsUpTo(state.cursor)[0];
+  return { ...state, seenAlarmT: overrides.seenAlarmT ?? first?.t ?? null };
 }
 
 /** Folds actions through the real reducer. */

@@ -154,8 +154,8 @@ describe('WitnessSheet asking (3.6)', () => {
   it('an intent button sends the question', async () => {
     const ask = vi.fn();
     const { user } = sheet(stateWith(660, 'belt'), ask);
-    await user.click(screen.getByRole('button', { name: copy.intent.observe }));
-    expect(ask).toHaveBeenCalledWith({ intent: 'observe' });
+    await user.click(screen.getByRole('button', { name: copy.intent.timeline }));
+    expect(ask).toHaveBeenCalledWith({ intent: 'timeline' });
   });
 
   it('free text sends and clears the field', async () => {

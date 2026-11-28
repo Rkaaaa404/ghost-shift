@@ -78,8 +78,7 @@ export const ReplayDeck = memo(function ReplayDeck({
   const dispatch = useDispatch();
   const headingId = useId();
   usePlayback({ playback, cursor, dispatch, ticker });
-  const playGuide = useGuideTarget('play');
-  const speedGuide = useGuideTarget('speed');
+  const rewindGuide = useGuideTarget('rewind');
   const trackGuide = useGuideTarget('track');
 
   const atEnd = cursor >= WINDOW_END_T;
@@ -139,10 +138,12 @@ export const ReplayDeck = memo(function ReplayDeck({
           className="gs-deck-step"
           aria-label={rewindName}
           disabled={atStart}
+          {...rewindGuide}
           onClick={() => dispatch({ type: 'cursorSet', t: 0 })}
         >
           {copy.deck.rewind}
         </button>
+        <GuideTag target="rewind" />
         <button
           type="button"
           className="gs-deck-step"
@@ -157,7 +158,6 @@ export const ReplayDeck = memo(function ReplayDeck({
           type="button"
           className="gs-deck-play gs-primary"
           disabled={atEnd}
-          {...playGuide}
           onClick={toggle}
         >
           <span aria-hidden="true">{playGlyph}</span> {playText}
@@ -171,14 +171,12 @@ export const ReplayDeck = memo(function ReplayDeck({
         >
           {copy.deck.forward}
         </button>
-        <GuideTag target="play" />
         <button
           type="button"
           aria-label={copy.deck.speedName(
             speedText(playback.speed),
             speedText(next),
           )}
-          {...speedGuide}
           onClick={() => dispatch({ type: 'speedSet', speed: next })}
         >
           {speedText(playback.speed)}

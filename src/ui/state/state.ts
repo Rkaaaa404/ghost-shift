@@ -52,7 +52,8 @@ export interface WitnessPanelState {
   revealSeq: number | null;
 }
 
-export type GuideStep = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+/** One of the four live Leads (requirement 8.1). */
+export type GuideStep = 1 | 2 | 3 | 4;
 /** Guide_Progress, as stored (16.8). */
 export type GuideProgress =
   | { kind: 'not-started' }
@@ -61,12 +62,7 @@ export type GuideProgress =
   | { kind: 'skipped' };
 export type GuideState =
   | { status: 'off' }
-  | {
-      status: 'running';
-      step: GuideStep;
-      /** Step 4 only: t of the earliest alarm entry visible when the step began, or null. Never rendered. */
-      baselineT: number | null;
-    }
+  | { status: 'running'; step: GuideStep }
   | { status: 'closing'; verdict: Verdict };
 
 export type HintTier = 1 | 2 | 3;
@@ -151,6 +147,14 @@ export interface UiState {
   witnessPanel: WitnessPanelState;
   guide: GuideState;
   guideProgress: GuideProgress;
+  /** Leads satisfied so far, sorted and unique. Never stored (requirement 8.3). */
+  leadsDone: readonly GuideStep[];
+  /**
+   * The earliest alarm the player has seen: the first alarm at or before any
+   * Cursor reached. Updated at the Cursor only, so it never depends on evidence
+   * after the Cursor. Null until an alarm is at or before the Cursor. Never rendered.
+   */
+  seenAlarmT: number | null;
   hints: HintsState;
   /** Successful accused actions (14.3). */
   accusationCount: number;
@@ -199,6 +203,8 @@ export function createInitialState(options: {
     },
     guide: { status: 'off' },
     guideProgress: options.guideProgress ?? { kind: 'not-started' },
+    leadsDone: [],
+    seenAlarmT: null,
     hints: { opened: {}, record: [] },
     accusationCount: 0,
   };

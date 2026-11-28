@@ -32,10 +32,11 @@ interface Labelled {
 
 const foremanTexts: Labelled[] = [
   { where: 'foreman.label', text: copy.foreman.label },
-  { where: 'foreman.step3NoAlarm', text: copy.foreman.step3NoAlarm },
-  ...copy.foreman.steps.flatMap((s, i) => [
-    { where: `foreman.steps[${i}].title`, text: s.title },
-    { where: `foreman.steps[${i}].text`, text: s.text },
+  { where: 'foreman.lead2NoAlarm', text: copy.foreman.lead2NoAlarm },
+  { where: 'objective.filed', text: copy.objective.filed },
+  ...copy.foreman.leads.flatMap((s, i) => [
+    { where: `foreman.leads[${i}].title`, text: s.title },
+    { where: `foreman.leads[${i}].text`, text: s.text },
   ]),
   ...copy.foreman.tags.map((text, i) => ({
     where: `foreman.tags[${i}]`,
@@ -124,7 +125,7 @@ const all: Labelled[] = [
 
 describe('copy length and safety (19.3, 19.5, 17.2)', () => {
   it('collects the strings it checks', () => {
-    expect(copy.foreman.steps).toHaveLength(7);
+    expect(copy.foreman.leads).toHaveLength(4);
     expect(copy.glossary.entries).toHaveLength(15);
     expect(hintTierTexts.length).toBeGreaterThanOrEqual(10);
     expect(all.length).toBeGreaterThan(60);

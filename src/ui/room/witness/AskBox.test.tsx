@@ -16,14 +16,31 @@ const box = (): HTMLTextAreaElement =>
 const send = (): HTMLButtonElement =>
   screen.getByRole('button', { name: copy.ask.button }) as HTMLButtonElement;
 
-describe('AskBox (3.6)', () => {
-  it('sends an intent button as an intent question', async () => {
+describe('AskBox (9.1 to 9.3)', () => {
+  it('has exactly three quick questions, in order: timeline, peak, cause', () => {
+    setup();
+    const group = screen.getByRole('group', { name: copy.witness.quick });
+    expect(
+      within(group)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual([copy.intent.timeline, copy.intent.peak, copy.intent.cause]);
+  });
+
+  it('sends each quick question as its intent', async () => {
     const { ask, user } = setup();
     const group = screen.getByRole('group', { name: copy.witness.quick });
     await user.click(
-      within(group).getByRole('button', { name: copy.intent.observe }),
+      within(group).getByRole('button', { name: copy.intent.peak }),
     );
-    expect(ask).toHaveBeenCalledWith({ intent: 'observe' });
+    expect(ask).toHaveBeenCalledWith({ intent: 'peak' });
+  });
+
+  it('has a one-row field, and Ask is the only primary action', () => {
+    setup();
+    expect(box().rows).toBe(1);
+    expect(send().className).toContain('gs-primary');
+    expect(document.querySelectorAll('.gs-primary')).toHaveLength(1);
   });
 
   it('sends typed text, then clears the field', async () => {

@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { QUESTION_INTENTS } from '../../../engine';
 import type { QuestionIntent } from '../../../engine';
 import { MAX_QUESTION_CHARS } from '../../constants';
 import { copy } from '../../copy';
@@ -7,9 +6,8 @@ import type { Ask } from '../../narration/use-questions';
 
 type ButtonIntent = Exclude<QuestionIntent, 'other'>;
 
-const BUTTON_INTENTS = QUESTION_INTENTS.filter(
-  (i): i is ButtonIntent => i !== 'other',
-);
+/** The three quick questions, in order (9.1). Baseline and accuse are not quick questions. */
+const BUTTON_INTENTS: readonly ButtonIntent[] = ['timeline', 'peak', 'cause'];
 
 /**
  * The ask form of a witness: one button per question intent, then the
@@ -45,7 +43,7 @@ export function AskBox({ ask }: { ask: Ask }): React.JSX.Element {
         <label htmlFor="gs-ask-text">{copy.ask.label}</label>
         <textarea
           id="gs-ask-text"
-          rows={2}
+          rows={1}
           maxLength={MAX_QUESTION_CHARS}
           value={text}
           onChange={(e) => setText(e.target.value)}

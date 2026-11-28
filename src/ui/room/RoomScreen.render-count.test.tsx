@@ -2,6 +2,7 @@ import { act, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { copy } from '../copy';
 import {
+  accuse,
   openPage,
   openRoom,
   openWitness,
@@ -242,7 +243,7 @@ describe('RoomScreen render counts (21.2)', () => {
     expect(witnessAtStart).toBeGreaterThanOrEqual(1);
     expect(seanceAtStart).toBeGreaterThanOrEqual(1);
     expect(
-      screen.getByRole('button', { name: copy.intent.observe }),
+      screen.getByRole('button', { name: copy.intent.timeline }),
     ).toBeDefined();
 
     await stepRight(user, 10);
@@ -288,18 +289,20 @@ describe('RoomScreen render counts (25.3)', () => {
 
   it('re-renders the Objective_Tracker only when its text changes', async () => {
     const { user } = await openRoom();
-    // One pin: "Clues: 1" replaces "Clues: 0". The pin opens the Belt's sheet.
     const start = renders.objective;
+    // A pin changes no Lead's text: the tracker keeps its line, so it does not re-render.
     await pin(user, 'EV-SPD-020100');
+    expect(renders.objective).toBe(start);
+
+    // Filing the motor-heat cause latches Lead 1: the line moves to Lead 2.
+    await accuse(user, copy.hyp['H1-motor-thermal']);
     expect(renders.objective).toBe(start + 1);
 
-    // Stepping back one second hides that pin: "Clues: 0" again, one change.
-    await scrubTo(user, 659);
+    // Scrubbing before the first alarm latches Lead 2: the line moves to Lead 3.
+    await scrubTo(user, 340);
     expect(renders.objective).toBe(start + 2);
 
-    // Further steps change no text (no pin is visible either way): no re-render.
-    // The scrub itself crosses 605, where Replay cold open turns on, a real Top_Bar prop change.
-    await scrubTo(user, 640);
+    // Further steps change no text: no re-render.
     const settled = renders.objective;
     const topBarSettled = renders.topBar;
     await stepRight(user, 5);

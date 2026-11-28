@@ -19,7 +19,7 @@ export const UNDER_THE_HOOD_STORAGE_KEY = 'ghost-shift.under-the-hood';
 export const TESTIMONY_PER_WITNESS = 20;
 export const ONBOARDING_STORAGE_KEY = 'ghost-shift.onboarding';
 export const PLAYBACK_SPEEDS = [1, 4, 16] as const;
-export const GUIDE_STEP_COUNT = 7;
+export const GUIDE_STEP_COUNT = 4;
 /** The id of the Notebook region, so the Top_Bar's Notebook button can name it in `aria-controls`. */
 export const NOTEBOOK_ID = 'gs-notebook';
 /** The id of the Witness_Sheet region (room-simplification 3.2). */

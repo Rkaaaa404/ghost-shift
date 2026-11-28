@@ -1,28 +1,21 @@
 import { copy } from '../copy';
-import type { LedgerIndex } from '../data/ledger-index';
-import { effectiveResult, visiblePins } from '../state/selectors';
-import type { GuideState, HintTier, UiState } from '../state/state';
+import { effectiveResult } from '../state/selectors';
+import type { GuideStep, HintTier, UiState } from '../state/state';
+import { openLead } from '../onboarding/leads';
 
-/** What the Objective_Tracker is built from (14.5): the guide, counts and the Effective_Verdict only. */
+/** What the Objective_Tracker is built from (8.6): the Leads, the Effective_Verdict and the Hint_Record. */
 export interface ObjectiveInput {
-  guide: GuideState;
-  visiblePinCount: number;
-  accusationCount: number;
+  leadsDone: readonly GuideStep[];
   /** True when the Effective_Verdict is supported. */
   solved: boolean;
   /** The Hint_Record of the accusation that solved the case. */
   hintRecord: readonly HintTier[];
 }
 
-export function objectiveInput(
-  state: UiState,
-  index: LedgerIndex,
-): ObjectiveInput {
+export function objectiveInput(state: UiState): ObjectiveInput {
   const effective = effectiveResult(state);
   return {
-    guide: state.guide,
-    visiblePinCount: visiblePins(state, index).length,
-    accusationCount: state.accusationCount,
+    leadsDone: state.leadsDone,
     solved: effective?.result.verdict === 'supported',
     hintRecord: effective?.hintRecord ?? [],
   };
@@ -31,9 +24,9 @@ export function objectiveInput(
 const SEPARATOR = ' · ';
 
 /**
- * The tracker's one line (14.2 to 14.4). A supported Effective_Verdict wins
- * over a guide that is running again after a Replay, so "Case solved" shows
- * exactly when the checker says so (P10). It holds no ID, value or time.
+ * The tracker's one line (8.6). A supported Effective_Verdict wins, so "Case
+ * solved" shows exactly when the checker says so (P10). Otherwise it names the
+ * open Lead, or says the report is filed. It holds no ID, value or time.
  */
 export function objectiveText(input: ObjectiveInput): string {
   if (input.solved) {
@@ -41,13 +34,10 @@ export function objectiveText(input: ObjectiveInput): string {
       SEPARATOR,
     );
   }
-  if (input.guide.status === 'running') {
-    const n = input.guide.step;
-    const title = (copy.foreman.steps[n - 1] as { title: string }).title;
-    return copy.objective.guide(n, title);
+  const lead = openLead(input.leadsDone);
+  if (lead !== null) {
+    const title = (copy.foreman.leads[lead - 1] as { title: string }).title;
+    return copy.objective.lead(lead, title);
   }
-  return [
-    copy.objective.find,
-    copy.objective.progress(input.visiblePinCount, input.accusationCount),
-  ].join(SEPARATOR);
+  return copy.objective.filed;
 }

@@ -125,13 +125,13 @@ Manual results (browser, GPU) are never invented. A task that needs a browser th
     - _Requirements: 2.1, 7.2, 7.3, 7.4, 7.9, 7.10, 11.2, 13.2, 13.3_
   - [x] 4.4 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario` all pass
 
-- [ ] 5. Group D: four live Leads and the streamlined sheet
-  - [ ] 5.1 The Lead predicates (additive, `onboarding/leads.ts`)
+- [x] 5. Group D: four live Leads and the streamlined sheet
+  - [x] 5.1 The Lead predicates (additive, `onboarding/leads.ts`)
     - New `src/ui/onboarding/leads.ts` with `LEADS`, `leadSatisfied`, `openLead` and `latchLeads` as in the design (predicates of Requirement 8.2, a local `LeadStep = 1 | 2 | 3 | 4` type until task 5.2 narrows `GuideStep`). `latchLeads` returns the same object when nothing new latches, and does nothing when the case is not loaded or the index is null. It reads `effectiveResult`, `visiblePins`, `maxVisited`, `cursor` and `index.alarmsUpTo`, and nothing else.
     - New `leads.test.ts` (Node): each predicate true and false at fixed states (default seed): Lead 1 after a motor-heat result at its Cursor and not after a jam result, and not while the verdict is later than the Cursor; Lead 2 at Cursor 300 with `maxVisited` 660, false at 380 and at 660, false at 300 when `maxVisited` is 300 (no alarm seen yet); Lead 3 with the three example pins at 380 and not with two; Lead 4 after a non-motor result; `openLead` of `[]`, `[1]`, `[1, 3]`, `[1, 2, 3, 4]`.
     - Test: `npx vitest run src/ui/onboarding/leads.test.ts`.
     - _Requirements: 8.2, 8.3, 8.4, design D13 to D15_
-  - [ ] 5.2 Switch the guide to four Leads
+  - [x] 5.2 Switch the guide to four Leads
     - `constants.ts`: `GUIDE_STEP_COUNT = 4`. `state/state.ts`: `GuideStep = 1 | 2 | 3 | 4`; running state `{ status: 'running'; step }` (no `baselineT`); `UiState.leadsDone: readonly GuideStep[]` (initial `[]`).
     - `onboarding/guide.ts`: rewrite as in the design's Flow: `beginLead`, `startFromProgress` (step-n marks Leads below n done), `guideReplayed` (clears `leadsDone`, then latches, then begins), `advanceGuide` (latch first, closing note on Lead 4, one announcement per change of Open_Lead), `highlightTargets` for the four Leads, `GuideTarget` without `got-it`, `speed`, `play` and with `rewind`, `foremanNoteFor` for Leads and closing notes (Lead 2 has the alarm and no-alarm variants). Delete `stepCompleted`, `MANUAL_CURSOR_ACTIONS` and the baseline branch of `loadSucceeded`. `progressFromStorage` reads `/^step-(\d+)$/` and returns `min(n, 4)` for 1 to 7.
     - `onboarding/ForemanNote.tsx`: counter "Lead n of 4", title, text, "Skip guide", and "Close guide" (`.gs-primary`) only on the closing note. No "Got it". `onboarding/GuideTag.tsx`: `TAG_INDEX` of the design. `room/ReplayDeck.tsx`: `useGuideTarget('rewind')` on Rewind with its `GuideTag`, and `useGuideTarget('track')` as today; remove `speed` and `play` targets. `room/RoomScreen.tsx`: focus "Skip guide" when a Lead starts; drop the `gotIt` ref and the baseline branch.
@@ -141,24 +141,24 @@ Manual results (browser, GPU) are never invented. A task that needs a browser th
     - Rewrite `onboarding/guide.test.tsx`: each Lead's note and highlight; satisfied Leads are skipped at the start and on replay; order independence (Lead 3 before Lead 2); the closing note by verdict word on Lead 4; Skip guide; Replay keeps the case state; resume from each stored step; `step-5`, `step-6` and `step-7` read as `step-4`; `step-0` and `step-8` read as nothing stored; Playback alone never advances; the Lead 2 text has the alarm and no-alarm variants and holds no ID or time; the tracker shows "Lead n/4: …", "Case solved · …" and the filed line. Rewrite `onboarding/guide.pbt.test.ts` (P-G2) as in the design's table and branch list. `numRuns` 200; run it three times. Update `room/objective.test.ts`, `ObjectiveTracker.test.tsx` and the `ForemanNote` tests.
     - Test: `npx vitest run src/ui/onboarding src/ui/state src/ui/room src/ui/copy-length.test.ts src/ui/removed-copy.test.ts` and `npm run typecheck` (the compiler finds every leftover reader of the removed keys and of `baselineT`; fix each by switching it, never by restoring the key).
     - _Requirements: 8.1 to 8.12, 2.1, 2.3, 10.3, 13.2, 13.4 (P-G2)_
-  - [ ] 5.3 Three quick questions
+  - [x] 5.3 Three quick questions
     - `room/witness/AskBox.tsx`: `BUTTON_INTENTS` is `['timeline', 'peak', 'cause']` (typed `ButtonIntent[]`), the textarea has `rows={1}`. Ask stays the only `.gs-primary`.
     - Rewrite `room/witness/AskBox.test.tsx` and the `WitnessSheet.test.tsx`, `room-ask.test.tsx` cases that click `baseline` or `accuse` buttons: the group has exactly three buttons in the order timeline, peak, cause; each sends its intent; free text still sends `ask({ text })`; the field has one row, the 200-character limit and the count.
     - Test: `npx vitest run src/ui/room/witness src/ui/room/room-ask.test.tsx src/ui/room/room-ask.pbt.test.ts`.
     - _Requirements: 9.1, 9.2, 9.3, 10.3_
-  - [ ] 5.4 Budgets and the carried properties
+  - [x] 5.4 Budgets and the carried properties
     - `theme/borders.test.ts`: the limit stays 30; run it and, if the new CSS added a border line, remove it (use outline, `box-shadow` or background). `theme/type-scale.test.ts`: every new `font-size` is a token. `room/primary-action.test.tsx`: the deck has one `.gs-primary`, a sheet has one (Ask), the Accuse page has one, the Foreman_Note has none while a Lead runs and one (Close guide) on the closing note. `theme/tokens.test.ts`: the new contrast pairs pass.
     - `room/RoomScreen.nofuture.pbt.test.tsx` (P11, P12): the side views gain the Clues page with a filled Proof_Board and the Accuse page with the tag in both states; add a branch where a reply is received and then the Cursor is moved earlier (the marker must show unchecked and no later token may appear) and a branch with each Lead open. Keep `FLOOR` at 12, raise `NUM_RUNS` so each branch averages at least 35, keep the pinned counterexamples and the timeouts. Run the file three times and write the branch counts into the note.
     - `room/privacy.pbt.test.tsx` (P14): the guide key values are `step-1` to `step-4`, `done`, `skipped`; no other key is written. Run it three times.
     - Test: `npx vitest run src/ui/theme src/ui/room/primary-action.test.tsx src/ui/room/RoomScreen.nofuture.pbt.test.tsx src/ui/room/privacy.pbt.test.tsx`.
     - _Requirements: 10.1, 10.3, 10.4, 10.5, 11.1, 11.3, 13.4_
-  - [ ] 5.5 The two scenario tests
+  - [x] 5.5 The two scenario tests
     - Rewrite `case-1.solve.scenario.test.tsx` as requirement 13.5 says, offline, with a `fetch` that fails the test if called: file the motor-heat cause at 660 (CONTRADICTED, tag "✕ Disproved"); reach 370 with the Track; open The Belt's sheet by keyboard; pin `EV-SPD-015610`; step to 371 and pin `EV-SPD-015611`; reach 380 and pin `EV-STS-015620-B1` from the alarm-log Printouts; check that the three Proof_Slots are filled; ask one quick question from the sheet; file the jam cause (SUPPORTED); find the coroner's steps.
     - Rewrite `case-1.guide.scenario.test.tsx`: from the cold open, with the Backdrop and the guide running, complete the four Leads and the closing note by keyboard, once in order (Lead 1, 2, 3, 4) and once with Lead 3 before Lead 2. It ends SUPPORTED.
     - Run both with `npm run test:scenario`.
     - Test: `npx vitest run src/ui/case-1.solve.scenario.test.tsx src/ui/case-1.guide.scenario.test.tsx` and `npm run test:scenario`.
     - _Requirements: 13.5, 11.4_
-  - [ ] 5.6 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario` all pass
+  - [x] 5.6 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario` all pass
 
 - [ ] 6. Gate and browser check
   - [ ] 6.1 Full gate

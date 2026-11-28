@@ -3,66 +3,50 @@ import type { GuideStep } from '../state/state';
 import { objectiveText } from './objective';
 import type { ObjectiveInput } from './objective';
 
+const DOT = '\u00b7';
+
 const base: ObjectiveInput = {
-  guide: { status: 'off' },
-  visiblePinCount: 0,
-  accusationCount: 0,
+  leadsDone: [],
   solved: false,
   hintRecord: [],
 };
 
-describe('objectiveText', () => {
-  it('shows what to find with the clue and report counts', () => {
-    expect(
-      objectiveText({ ...base, visiblePinCount: 3, accusationCount: 2 }),
-    ).toBe('Find what stopped Line 3 · Clues: 3 · Reports filed: 2');
+describe('objectiveText (8.6)', () => {
+  it('shows the open Lead by number and title', () => {
+    expect(objectiveText(base)).toBe('Lead 1/4: Check the cover story');
+    expect(objectiveText({ ...base, leadsDone: [1] })).toBe(
+      'Lead 2/4: Rewind before the warning',
+    );
+  });
+
+  it('skips the Leads that are done, in any order', () => {
+    expect(objectiveText({ ...base, leadsDone: [1, 3] })).toBe(
+      'Lead 2/4: Rewind before the warning',
+    );
+    expect(objectiveText({ ...base, leadsDone: [2, 3, 4] })).toBe(
+      'Lead 1/4: Check the cover story',
+    );
+  });
+
+  it('says the report is filed when all four Leads are done', () => {
+    expect(objectiveText({ ...base, leadsDone: [1, 2, 3, 4] })).toBe(
+      'Report filed. Read the verdict, then try again.',
+    );
   });
 
   it('shows "Case solved" with the Hint_Record line', () => {
     expect(objectiveText({ ...base, solved: true })).toBe(
-      'Case solved · Hints used: none',
+      `Case solved ${DOT} Hints used: none`,
     );
     expect(
       objectiveText({ ...base, solved: true, hintRecord: [1, 2, 3] }),
-    ).toBe('Case solved · Hints used: 1, 2, 3');
+    ).toBe(`Case solved ${DOT} Hints used: 1, 2, 3`);
   });
 
-  it('shows the seven guide texts in the step order', () => {
-    const expected = [
-      'Guide 1/7: What happened',
-      'Guide 2/7: Play the replay',
-      'Guide 3/7: The loudest alarm is not always the cause',
-      'Guide 4/7: Ask a machine',
-      'Guide 5/7: Pin a clue',
-      'Guide 6/7: Open the notebook',
-      'Guide 7/7: Accuse',
-    ];
-    const texts = ([1, 2, 3, 4, 5, 6, 7] as GuideStep[]).map((step) =>
-      objectiveText({
-        ...base,
-        guide: { status: 'running', step, baselineT: null },
-      }),
+  it('shows "Case solved" even when every Lead is done', () => {
+    const leadsDone: GuideStep[] = [1, 2, 3, 4];
+    expect(objectiveText({ ...base, leadsDone, solved: true })).toContain(
+      'Case solved',
     );
-    expect(texts).toEqual(expected);
-  });
-
-  it('shows the find line while a closing note is up', () => {
-    expect(
-      objectiveText({
-        ...base,
-        guide: { status: 'closing', verdict: 'contradicted' },
-        accusationCount: 1,
-      }),
-    ).toBe('Find what stopped Line 3 · Clues: 0 · Reports filed: 1');
-  });
-
-  it('shows "Case solved" over a replayed guide, so it matches the verdict', () => {
-    expect(
-      objectiveText({
-        ...base,
-        solved: true,
-        guide: { status: 'running', step: 2, baselineT: null },
-      }),
-    ).toContain('Case solved');
   });
 });

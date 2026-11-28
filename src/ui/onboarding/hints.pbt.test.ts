@@ -316,7 +316,7 @@ describe('P10: the checker decides, onboarding narrates (14.5, 21.1, 21.6, R10)'
         for (const state of states) {
           const solved = effectiveResult(state)?.result.verdict === 'supported';
           expect(
-            objectiveText(objectiveInput(state, index)).includes(
+            objectiveText(objectiveInput(state)).includes(
               copy.objective.solved,
             ),
           ).toBe(solved);
@@ -371,7 +371,7 @@ describe('P10: the checker decides, onboarding narrates (14.5, 21.1, 21.6, R10)'
         const state = stateFor(s);
         const supported =
           effectiveResult(state)?.result.verdict === 'supported';
-        const text = objectiveText(objectiveInput(state, index));
+        const text = objectiveText(objectiveInput(state));
         expect(text.startsWith(copy.objective.solved)).toBe(supported);
       }),
       { numRuns: NUM_RUNS },

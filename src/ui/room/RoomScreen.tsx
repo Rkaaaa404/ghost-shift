@@ -80,10 +80,9 @@ export function RoomScreen({
     // Only at mount.
   }, []);
 
-  // Focus follows the guide (16.2, 16.6, 16.10). Starting or resuming it focuses
-  // "Got it" (step 1) or "Skip guide"; skipping or closing it focuses Play/Pause;
-  // a step that completes moves nothing, except that step 1's own button goes away.
-  const gotIt = useRef<HTMLButtonElement>(null);
+  // Focus follows the guide (8.9). Starting or resuming it focuses "Skip guide";
+  // skipping or closing it focuses Play/Pause. A Lead that completes moves nothing,
+  // so a Pin or an accusation keeps its focus.
   const skip = useRef<HTMLButtonElement>(null);
   const guide = state.guide;
   const previousGuide = useRef<GuideState | null>(null);
@@ -95,18 +94,8 @@ export function RoomScreen({
       else slider.current?.focus();
     };
     if (guide.status === 'running') {
-      const starts =
-        before === null ||
-        before.status !== 'running' ||
-        (guide.step === 1 && guide !== before);
-      if (starts) {
-        (guide.step === 1 ? gotIt : skip).current?.focus();
-      } else if (
-        before.step === 1 &&
-        guide.step === 2 &&
-        document.activeElement === document.body
-      ) {
-        focusPlay();
+      if (before === null || before.status !== 'running') {
+        skip.current?.focus();
       }
     } else if (
       guide.status === 'off' &&
@@ -182,7 +171,7 @@ export function RoomScreen({
     [pinKey, full],
   );
 
-  const objective = objectiveText(objectiveInput(state, data.index));
+  const objective = objectiveText(objectiveInput(state));
 
   const notebookOpen = state.notebook.open;
   const sheetOpen = state.witnessPanel.open;
@@ -250,8 +239,7 @@ export function RoomScreen({
               guide={guide}
               title={note.title}
               text={note.text}
-              primaryRef={gotIt}
-              skipRef={skip}
+                  skipRef={skip}
             />
           )}
           {/* Not rendered while closed, so a Cursor change touches nothing of it (25.3). */}

@@ -73,7 +73,7 @@ describe('Conversation_Log history (replaces Testimony history, Should 24.3; 11.
   async function askBeltAt(user: RoomUser, t: number): Promise<void> {
     await scrubTo(user, t);
     await user.click(
-      within(testimony()).getByRole('button', { name: copy.intent.observe }),
+      within(testimony()).getByRole('button', { name: copy.intent.timeline }),
     );
     await within(testimony()).findByText(askedAt(t));
   }
@@ -89,12 +89,15 @@ describe('Conversation_Log history (replaces Testimony history, Should 24.3; 11.
     expect(
       exchanges().map((li) => li.querySelector('.gs-muted')?.textContent),
     ).toEqual([370, 371, 372, 373].map(askedAt));
-    for (const li of exchanges()) {
+    // The room's own question at 370 is an observe; each later one is a quick question.
+    exchanges().forEach((li, i) => {
       expect(
-        within(li).getByText(copy.intent.observe),
+        within(li).getByText(
+          i === 0 ? copy.intent.observe : copy.intent.timeline,
+        ),
         'each exchange shows its question',
       ).toBeDefined();
-    }
+    });
   });
 
   it('hides later answers behind one marker, and shows them again on return', async () => {

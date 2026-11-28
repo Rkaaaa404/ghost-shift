@@ -25,12 +25,12 @@ function clueCount(): number {
   return Number(/\((\d+)\)/.exec(tab.textContent ?? '')?.[1]);
 }
 
-/** Pin_Set as the Objective_Tracker reports it, "Clues: n". */
-function trackerCount(): number {
-  const tracker = screen.getByRole('group', { name: /Clues: \d+/ });
-  return Number(
-    /Clues: (\d+)/.exec(tracker.getAttribute('aria-label') ?? '')?.[1],
-  );
+/** The Pin_Set as the clue board shows it: one Unpin button per pinned entry. The Objective_Tracker no longer counts pins (8.6). */
+function boardCount(): number {
+  const heading = screen.queryByRole('heading', { name: copy.h.board });
+  const board = heading?.closest('section');
+  if (!board) return 0;
+  return within(board).queryAllByRole('button', { name: /^Unpin EV-/ }).length;
 }
 
 interface Place {
@@ -136,7 +136,7 @@ describe('a Pin_Control wherever an entry can be pinned (12.4, 12.5)', () => {
   for (const place of PLACES) {
     it(`${place.name} pins into the one Pin_Set, and unpins from it`, async () => {
       const { user } = await openRoom();
-      expect(trackerCount()).toBe(0);
+      expect(boardCount()).toBe(0);
       const control = await place.find(user);
       expect(control).toHaveAttribute('aria-pressed', 'false');
       const id = /^Pin (.+)$/.exec(
@@ -154,7 +154,7 @@ describe('a Pin_Control wherever an entry can be pinned (12.4, 12.5)', () => {
       await place.leave?.(user);
       await openPage(user, 'clues');
       expect(clueCount()).toBe(1);
-      expect(trackerCount()).toBe(1);
+      expect(boardCount()).toBe(1);
 
       // The one Pin_Set: the entry is on the clue board, and unpinning there clears this place too.
       const board = screen
@@ -165,7 +165,7 @@ describe('a Pin_Control wherever an entry can be pinned (12.4, 12.5)', () => {
         within(board).getByRole('button', { name: `Unpin ${id}` }),
       );
       expect(clueCount()).toBe(0);
-      expect(trackerCount()).toBe(0);
+      expect(boardCount()).toBe(0);
       expect(screen.queryByRole('button', { name: `Unpin ${id}` })).toBeNull();
     });
   }
@@ -175,7 +175,7 @@ describe('a Pin_Control wherever an entry can be pinned (12.4, 12.5)', () => {
     await user.click(await beltReadingPin(user));
     await user.click(await PLACES[3]!.find(user));
     expect(clueCount()).toBe(2);
-    expect(trackerCount()).toBe(2);
+    expect(boardCount()).toBe(2);
     // Pinning an ID already in the Pin_Set from another place is an unpin, not a second copy.
     // The Evidence_Chip of the reply repeats the reading's ID, so the first match is the reading.
     await openWitness(user, 'belt');

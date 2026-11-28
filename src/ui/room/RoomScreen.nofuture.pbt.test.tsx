@@ -9,7 +9,7 @@ import type { ShellSettings } from '../components/ShellControls';
 import { BOUNDARY_CURSORS, WINDOW_END_T } from '../constants';
 import type { CaseData } from '../data/load-case';
 import { buildNarrateRequest } from '../narration/request-body';
-import { beginStep } from '../onboarding/guide';
+import { beginLead } from '../onboarding/guide';
 import type { Action } from '../state/actions';
 import { reducer } from '../state/reducer';
 import { hiddenPinCount } from '../state/selectors';
@@ -61,8 +61,8 @@ const INERT_TICKER: Ticker = {
 
 /**
  * Cases per property. P12: 300 / 7 side states is 42.9 per branch, and 300 / 3
- * room views is 100. P11 also draws one of 9 Guide views (the seven steps, the
- * closing note and none), so 360 / 9 is 40 per branch.
+ * room views is 100. P11 also draws one of 6 Guide views (the four Leads, the
+ * closing note and none), so 360 / 6 is 60 per branch.
  */
 const NUM_RUNS = 300;
 const P11_RUNS = 360;
@@ -177,17 +177,7 @@ const roomViewArb: fc.Arbitrary<RoomView> = fc.oneof(
 );
 
 type GuideView = 'off' | GuideStep | 'closing';
-const GUIDE_VIEWS: readonly GuideView[] = [
-  'off',
-  1,
-  2,
-  3,
-  4,
-  5,
-  6,
-  7,
-  'closing',
-];
+const GUIDE_VIEWS: readonly GuideView[] = ['off', 1, 2, 3, 4, 'closing'];
 const guideViewArb: fc.Arbitrary<GuideView> = fc.oneof(
   ...GUIDE_VIEWS.map((view) => ({
     weight: 1,
@@ -217,7 +207,7 @@ function withGuide(state: UiState, view: GuideView, verdict: Verdict): UiState {
   if (view === 'closing') {
     return { ...state, guide: { status: 'closing', verdict } };
   }
-  return beginStep(state, view, state.load.data.index);
+  return beginLead(state, view, state.load.data.index);
 }
 
 /** Opens Hint tiers 1..tier through the reducer, as the popover's buttons do. */
@@ -756,7 +746,12 @@ describe('P12: the DOM shows nothing from after the cursor', () => {
               reused = true;
             }
           });
-          const state = withSide(reached, side);
+          // The primary button of the Foreman_Note exists only on the closing note (10.3).
+          const guided =
+            overlay === 'foreman-primary'
+              ? withGuide(reached, 'closing', reached.current?.result.verdict ?? 'insufficient')
+              : reached;
+          const state = withSide(guided, side);
           record(seen, side, room, state, FULL.index);
           bump(kinds, sequence.kind);
           bump(overlays, overlay);
