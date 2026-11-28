@@ -1,6 +1,5 @@
 import { useRef } from 'react';
 import { Panel } from '../components/Panel';
-import { SimulatedLabel } from '../components/SimulatedLabel';
 import { copy } from '../copy';
 import { AccusationPanel } from '../panels/AccusationPanel';
 import { CoronerView } from '../panels/CoronerView';
@@ -9,8 +8,7 @@ import type { UiState } from '../state/state';
 
 /**
  * The Accuse page (13.1 to 13.7): the Incident_Report, the verdict and the
- * coroner's report, each verdict panel with the Simulated label. Its "Accuse"
- * button is the only one in the room (13.6).
+ * coroner's report. Its "Accuse" button is the only one in the room (13.6).
  */
 export function AccusePage({
   state,
@@ -33,20 +31,10 @@ export function AccusePage({
           hintRecord={state.hints.record}
         />
       </Panel>
-      <Panel
-        heading={copy.h.verdict}
-        headingExtra={<SimulatedLabel />}
-        headingRef={verdictHeading}
-        level={3}
-      >
+      <Panel heading={copy.h.verdict} headingRef={verdictHeading} level={3}>
         <VerdictPanel state={state} pins={pins} />
       </Panel>
-      <Panel
-        heading={copy.h.coroner}
-        headingExtra={<SimulatedLabel />}
-        headingRef={coronerHeading}
-        level={3}
-      >
+      <Panel heading={copy.h.coroner} headingRef={coronerHeading} level={3}>
         <CoronerView state={state} headingRef={coronerHeading} />
       </Panel>
     </>

@@ -1,4 +1,3 @@
-import { SimulatedLabel } from '../components/SimulatedLabel';
 import { copy } from '../copy';
 
 interface LoadingScreenProps {
@@ -14,7 +13,6 @@ export function LoadingScreen({
   return (
     <main className="gs-screen gs-loading">
       <h1>{copy.appTitle}</h1>
-      <SimulatedLabel />
       {status === 'loading' ? (
         <p role="status">{copy.loading}</p>
       ) : (

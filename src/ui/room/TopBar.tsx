@@ -1,6 +1,5 @@
 import { memo, useState } from 'react';
 import type { Ref } from 'react';
-import { SimulatedLabel } from '../components/SimulatedLabel';
 import { NOTEBOOK_ID } from '../constants';
 import { copy } from '../copy';
 import { useGuideTarget } from '../onboarding/GuideContext';
@@ -13,6 +12,7 @@ import { ObjectiveTracker } from './ObjectiveTracker';
 interface TopBarProps {
   /** The Objective_Tracker line, from `objectiveText`. */
   objective: string;
+  /** Menu → Settings reads these two; the Top_Bar shows no Séance text (room-simplification 1.2, gameplay-clarity 1.3). */
   seanceOffline: boolean;
   endpoint: EndpointState;
   notebookOpen: boolean;
@@ -26,19 +26,11 @@ interface TopBarProps {
   menuRef?: Ref<HTMLButtonElement>;
 }
 
-/** The Narrator_Status words of 1.2: offline, live, or the endpoint is not reachable. */
-function narratorText(offline: boolean, endpoint: EndpointState): string {
-  if (offline) return copy.room.narrator.offline;
-  return endpoint === 'available'
-    ? copy.room.narrator.live
-    : copy.room.narrator.unreachable;
-}
-
 /**
- * The Top_Bar (Requirement 1): the Objective_Tracker, the "Simulated incident"
- * label, the Narrator_Status text, and exactly two buttons, Notebook and Menu.
- * It takes no Cursor, so a cursor step never re-renders it (25.3). Hint and
- * Glossary are Menu items now (1.4).
+ * The Top_Bar (Requirement 1): the Objective_Tracker and exactly two buttons,
+ * Notebook and Menu. It holds no badge and no Séance text. It takes no Cursor,
+ * so a cursor step never re-renders it (25.3). Hint and Glossary are Menu items
+ * now (1.4).
  */
 export const TopBar = memo(function TopBar({
   objective,
@@ -58,8 +50,6 @@ export const TopBar = memo(function TopBar({
     <header className="gs-topbar">
       <h1 className="gs-visually-hidden">{copy.appTitle}</h1>
       <ObjectiveTracker text={objective} />
-      <SimulatedLabel />
-      <span className="gs-muted">{narratorText(seanceOffline, endpoint)}</span>
       <div className="gs-topbar-actions">
         <button
           type="button"

@@ -35,7 +35,7 @@ const panel = (name: string): HTMLElement =>
     .closest('section') as HTMLElement;
 
 describe('AccusePage (13.1 to 13.7)', () => {
-  it("shows Incident report, Verdict and Coroner's report in order, the last two with the Simulated label", () => {
+  it("shows Incident report, Verdict and Coroner's report in order, with no Simulated label", () => {
     setup(readyState(data, { cursor: 660 }));
     expect(
       screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent),
@@ -45,7 +45,7 @@ describe('AccusePage (13.1 to 13.7)', () => {
       expect.stringContaining(copy.h.coroner),
     ]);
     for (const name of [copy.h.verdict, copy.h.coroner]) {
-      expect(within(panel(name)).getByText(copy.simulated)).toBeDefined();
+      expect(within(panel(name)).queryByText(/Simulated incident/)).toBeNull();
     }
     expect(
       screen.getAllByRole('button', { name: copy.accuse.button }),

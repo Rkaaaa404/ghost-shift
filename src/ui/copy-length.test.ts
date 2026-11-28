@@ -82,12 +82,20 @@ const hintChrome: Labelled[] = [
   copy.hints.close,
 ].map((text) => ({ where: `hints chrome "${text}"`, text }));
 
+/** Tone lines of gameplay-clarity 2.1: static text that the player reads on every run. */
+const toneTexts: Labelled[] = [
+  { where: 'coldOpen.hook', text: copy.coldOpen.hook },
+  { where: 'panelError', text: copy.panelError },
+  { where: 'noAnswer', text: copy.noAnswer },
+];
+
 const all: Labelled[] = [
   ...foremanTexts,
   ...glossaryTexts,
   ...hintTierTexts,
   ...hintAnswerTexts,
   ...hintChrome,
+  ...toneTexts,
 ];
 
 describe('copy length and safety (19.3, 19.5, 17.2)', () => {
@@ -165,6 +173,7 @@ describe('static text reveals nothing of the case (15.4, 17.3)', () => {
   const staticNoCase: Labelled[] = [
     ...foremanTexts,
     ...glossaryTexts,
+    ...toneTexts,
     ...hintTierTexts.filter((l) => !l.where.endsWith('tier3')),
   ];
 

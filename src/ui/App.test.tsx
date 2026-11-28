@@ -150,24 +150,22 @@ describe('App: cold open to investigation (3.3, 3.4, 5.12)', () => {
   });
 });
 
-describe('App: Simulated label and regions (1.1, 1.2)', () => {
-  it('shows "Simulated incident" on the cold open, the loading screen and the layer', async () => {
+describe('App: regions and the cold open (1.1, 1.2)', () => {
+  it('shows no "Simulated incident" text on the cold open, the loading screen or the layer', async () => {
     const pending = deferred();
     const { user } = renderApp({ loadCase: () => pending.promise });
-    expect(screen.getByText(copy.simulated)).toBeVisible();
+    expect(screen.queryByText(/Simulated incident/)).toBeNull();
     await user.click(open());
-    expect(screen.getByText(copy.simulated)).toBeVisible();
+    expect(screen.queryByText(/Simulated incident/)).toBeNull();
     await act(async () => {
       pending.resolve(caseDataFor());
       await pending.promise;
     });
     await screen.findByRole('region', { name: copy.deck.heading });
-    expect(screen.getAllByText(copy.simulated).length).toBeGreaterThanOrEqual(
-      1,
-    );
+    expect(screen.queryByText(/Simulated incident/)).toBeNull();
   });
 
-  it('shows the label in the Verdict and Coroner regions of the Accuse page', async () => {
+  it('shows no label in the Verdict and Coroner regions of the Accuse page', async () => {
     const { user } = renderApp({
       onboarding: memoryOnboarding({ kind: 'skipped' }),
     });
@@ -176,7 +174,7 @@ describe('App: Simulated label and regions (1.1, 1.2)', () => {
     await openPage(user, 'accuse');
     for (const name of [copy.h.verdict, copy.h.coroner]) {
       const region = await screen.findByRole('region', { name });
-      expect(within(region).getByText(copy.simulated)).toBeVisible();
+      expect(within(region).queryByText(/Simulated incident/)).toBeNull();
     }
   });
 

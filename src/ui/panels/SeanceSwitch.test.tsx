@@ -126,16 +126,15 @@ describe('SeanceSwitch (12.1 to 12.6)', () => {
   it('shows the unreachable text after a failed probe and removes it when the probe succeeds', async () => {
     const failing = renderApp({ fetch: createFakeFetch({ kind: 'throw' }) });
     await openRoom(failing.user);
-    // The Top_Bar carries it with the Menu closed (1.6) ...
+    // The Top_Bar holds no Séance text (gameplay-clarity 1.3): the line lives in the Menu's switch.
     const bar = (): HTMLElement => screen.getByRole('banner');
-    expect(
-      await within(bar()).findByText(copy.seance.unreachable),
-    ).toBeDefined();
-    // ... and the switch repeats it beside itself when the Menu is open.
+    expect(within(bar()).queryByText(copy.seance.unreachable)).toBeNull();
+    // With the Menu open, the switch shows the line once, after the probe has failed.
     await failing.user.click(
       screen.getByRole('button', { name: copy.room.menu }),
     );
-    expect(screen.getAllByText(copy.seance.unreachable)).toHaveLength(2);
+    expect(await screen.findByText(copy.seance.unreachable)).toBeDefined();
+    expect(screen.getAllByText(copy.seance.unreachable)).toHaveLength(1);
     failing.unmount();
 
     const ok = renderApp({

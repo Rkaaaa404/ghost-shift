@@ -7,7 +7,8 @@ import { copy } from '../copy';
 import { caseDataFor } from '../test-support/arbitraries';
 import { createFakeFetch } from '../test-support/fake-fetch';
 import type { FakeFetch, FetchScript } from '../test-support/fake-fetch';
-import { openRoom, openWitness, sheet } from '../test-support/room';
+import { openMenu, openRoom, openWitness, sheet } from '../test-support/room';
+import type { RoomUser } from '../test-support/room';
 
 const data = caseDataFor();
 const PROBE_OK: FetchScript = {
@@ -41,9 +42,32 @@ afterEach(() => {
 
 const testimony = (): HTMLElement => sheet('belt');
 
-/** The Top_Bar carries the séance-unreachable text (1.6). */
-const bar = (): HTMLElement =>
-  document.querySelector('.gs-topbar') as HTMLElement;
+/** The Séance line sits in Menu → Settings (gameplay-clarity 1.3), not in the Top_Bar. */
+/** Opens the Menu, runs `check` on its dialog, then closes the Menu again with Escape. */
+async function inMenu(
+  user: RoomUser,
+  check: (menu: HTMLElement) => Promise<void>,
+): Promise<void> {
+  const menu = await openMenu(user);
+  await check(menu);
+  await user.keyboard('{Escape}');
+}
+
+/** Waits until the endpoint probe has settled and the Séance line is not shown. */
+async function seanceLineHidden(user: RoomUser): Promise<void> {
+  await inMenu(user, (menu) =>
+    waitFor(() =>
+      expect(within(menu).queryByText(copy.seance.unreachable)).toBeNull(),
+    ),
+  );
+}
+
+/** Shows the Séance line in the Menu, once the endpoint probe has failed. */
+async function seanceLineShown(user: RoomUser): Promise<void> {
+  await inMenu(user, async (menu) => {
+    await within(menu).findByText(copy.seance.unreachable);
+  });
+}
 
 /**
  * Online (Séance offline off) with The Belt's Witness_Sheet open. Opening the
@@ -100,10 +124,8 @@ describe('RoomScreen online (11.2, 11.5, 11.9, 12.5)', () => {
         source: 'live',
       },
     });
-    await openOnline(f);
-    await waitFor(() =>
-      expect(within(bar()).queryByText(copy.seance.unreachable)).toBeNull(),
-    );
+    const { user } = await openOnline(f);
+    await seanceLineHidden(user);
     expect(
       await within(testimony()).findByText(/I keep turning, steady and cold\./),
     ).toBeDefined();
@@ -134,20 +156,16 @@ describe('RoomScreen online (11.2, 11.5, 11.9, 12.5)', () => {
         source: 'live',
       },
     });
-    await openOnline(f);
-    await waitFor(() =>
-      expect(within(bar()).queryByText(copy.seance.unreachable)).toBeNull(),
-    );
+    const { user } = await openOnline(f);
+    await seanceLineHidden(user);
     await expectLocalShown();
     expect(document.body.textContent).not.toContain('From the future.');
   });
 
   it('a network error shows the Local_Narrate testimony with no error', async () => {
     const f = createFakeFetch(PROBE_OK, { kind: 'throw' });
-    await openOnline(f);
-    await waitFor(() =>
-      expect(within(bar()).queryByText(copy.seance.unreachable)).toBeNull(),
-    );
+    const { user } = await openOnline(f);
+    await seanceLineHidden(user);
     await expectLocalShown();
     expect(f.calls).toHaveLength(2);
   });
@@ -158,10 +176,8 @@ describe('RoomScreen online (11.2, 11.5, 11.9, 12.5)', () => {
       shouldAdvanceTime: true,
     });
     const f = createFakeFetch(PROBE_OK, { kind: 'hang-deaf' });
-    await openOnline(f);
-    await waitFor(() =>
-      expect(within(bar()).queryByText(copy.seance.unreachable)).toBeNull(),
-    );
+    const { user } = await openOnline(f);
+    await seanceLineHidden(user);
     expect(
       within(testimony()).getByText(copy.pending('The Belt')),
     ).toBeDefined();
@@ -175,18 +191,14 @@ describe('RoomScreen online (11.2, 11.5, 11.9, 12.5)', () => {
   it('two failures make later questions go offline without fetch (11.9)', async () => {
     const f = createFakeFetch(PROBE_OK, { kind: 'throw' });
     const { user } = await openOnline(f);
-    await waitFor(() =>
-      expect(within(bar()).queryByText(copy.seance.unreachable)).toBeNull(),
-    );
+    await seanceLineHidden(user);
     await within(testimony()).findAllByText(/asked at 02:01:00/);
-    expect(within(bar()).queryByText(copy.seance.unreachable)).toBeNull();
+    await seanceLineHidden(user);
     await user.click(
       screen.getByRole('button', { name: copy.intent.baseline }),
     );
     await waitFor(() => expect(f.calls).toHaveLength(3));
-    expect(
-      await within(bar()).findByText(copy.seance.unreachable),
-    ).toBeDefined();
+    await seanceLineShown(user);
     await user.click(screen.getByRole('button', { name: copy.intent.observe }));
     await expectLocalShown(3);
     expect(f.calls).toHaveLength(3);
@@ -199,10 +211,8 @@ describe('RoomScreen online (11.2, 11.5, 11.9, 12.5)', () => {
       headers: { 'Content-Type': 'text/html' },
       body: '<!doctype html><title>vite</title>',
     });
-    await openOnline(f);
-    expect(
-      await within(bar()).findByText(copy.seance.unreachable),
-    ).toBeDefined();
+    const { user } = await openOnline(f);
+    await seanceLineShown(user);
     expect(f.calls).toHaveLength(1);
     await expectLocalShown();
     expect(f.calls).toHaveLength(1);

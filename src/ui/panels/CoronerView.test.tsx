@@ -122,10 +122,10 @@ describe('CoronerView (15.1 to 15.8)', () => {
     expect(coroner().querySelector('ol')).not.toBeNull();
   });
 
-  it('shows "Simulated incident" in the Verdict_Panel and the Coroner_View', async () => {
+  it('shows no "Simulated incident" text in the Verdict_Panel and the Coroner_View', async () => {
     const { user } = await openRoom();
     await solveAt380(user);
-    expect(within(verdict()).getByText(copy.simulated)).toBeDefined();
-    expect(within(coroner()).getByText(copy.simulated)).toBeDefined();
+    expect(within(verdict()).queryByText(/Simulated incident/)).toBeNull();
+    expect(within(coroner()).queryByText(/Simulated incident/)).toBeNull();
   });
 });

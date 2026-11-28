@@ -506,11 +506,11 @@ describe('About (Should 27)', () => {
     expect(document.activeElement).toBe(about);
   });
 
-  it('keeps the Simulated label and gives no safety advice', async () => {
+  it('shows no Simulated label and gives no safety advice', async () => {
     const { user } = await openRoom();
     await openMenu(user);
     await user.click(screen.getByRole('button', { name: copy.about }));
-    expect(screen.getAllByText(copy.simulated).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Simulated incident/)).toBeNull();
     const text =
       screen.getByRole('dialog', { name: copy.about }).textContent ?? '';
     expect(text).not.toMatch(

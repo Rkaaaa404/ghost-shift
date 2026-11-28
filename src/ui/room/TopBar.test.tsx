@@ -40,12 +40,11 @@ describe('TopBar (1.1, 1.2, 1.3, 1.7, 2.1, 2.3)', () => {
     expect(h1).toHaveClass('gs-visually-hidden');
   });
 
-  it('lists the parts in order: objective, label, Notebook, Menu', () => {
+  it('lists the parts in order: objective, Notebook, Menu', () => {
     setup();
     const banner = screen.getByRole('banner');
     const order = [
       within(banner).getByRole('group', { name: 'Find what stopped Line 3' }),
-      within(banner).getByText(copy.simulated),
       within(banner).getByRole('button', { name: copy.room.notebook }),
       within(banner).getByRole('button', { name: copy.room.menu }),
     ];
@@ -75,41 +74,43 @@ describe('TopBar (1.1, 1.2, 1.3, 1.7, 2.1, 2.3)', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('shows "Simulated incident" as visible text with the notebook open or closed', () => {
+  it('shows no "Simulated incident" text with the notebook open or closed', () => {
     const closed = setup({ notebookOpen: false });
-    expect(screen.getByText(copy.simulated)).toBeVisible();
+    expect(screen.queryByText(/Simulated incident/)).toBeNull();
     closed.unmount();
     setup({ notebookOpen: true });
-    expect(screen.getByText(copy.simulated)).toBeVisible();
+    expect(screen.queryByText(/Simulated incident/)).toBeNull();
   });
 
-  it('shows the séance-unreachable text while the séance is on and the endpoint is not reachable', () => {
-    const states: Array<[boolean, EndpointState, boolean]> = [
-      [false, 'unavailable', true],
-      [false, 'unknown', true],
-      [false, 'available', false],
-      [true, 'unavailable', false],
+  it('holds no séance-unreachable text in the banner, whatever the endpoint (Menu → Settings shows it)', () => {
+    const states: Array<[boolean, EndpointState]> = [
+      [false, 'unavailable'],
+      [false, 'unknown'],
+      [false, 'available'],
+      [true, 'unavailable'],
     ];
-    for (const [offline, endpoint, shown] of states) {
+    for (const [offline, endpoint] of states) {
       const out = setup({ seanceOffline: offline, endpoint });
-      const found = screen.queryByText(copy.seance.unreachable);
-      expect(found !== null, `${String(offline)} ${endpoint}`).toBe(shown);
+      expect(
+        within(screen.getByRole('banner')).queryByText(copy.seance.unreachable),
+        `${String(offline)} ${endpoint}`,
+      ).toBeNull();
       out.unmount();
     }
   });
 
-  it('shows one Narrator_Status text: offline, live, or unreachable (1.2)', () => {
-    const cases: Array<[boolean, EndpointState, string]> = [
-      [true, 'available', copy.room.narrator.offline],
-      [true, 'unavailable', copy.room.narrator.offline],
-      [false, 'available', copy.room.narrator.live],
-      [false, 'unavailable', copy.room.narrator.unreachable],
+  it('shows no Narrator_Status text in the banner: no Séance word in any state', () => {
+    const states: Array<[boolean, EndpointState]> = [
+      [true, 'available'],
+      [true, 'unavailable'],
+      [false, 'available'],
+      [false, 'unavailable'],
     ];
-    for (const [offline, endpoint, text] of cases) {
+    for (const [offline, endpoint] of states) {
       const out = setup({ seanceOffline: offline, endpoint });
-      const status = within(screen.getByRole('banner')).getByText(text);
-      expect(status.tagName).toBe('SPAN');
-      expect(status.closest('button')).toBeNull();
+      expect(
+        within(screen.getByRole('banner')).queryByText(/Séance/),
+      ).toBeNull();
       out.unmount();
     }
   });

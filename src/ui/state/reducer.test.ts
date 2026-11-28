@@ -268,7 +268,7 @@ describe('questions and testimony', () => {
         live: 'skipped',
       },
     );
-    expect(s.announce.polite?.text).toBe('The witness does not answer.');
+    expect(s.announce.polite?.text).toBe(copy.noAnswer);
   });
 
   it('does not announce a reply that belongs to a later time than the cursor', () => {

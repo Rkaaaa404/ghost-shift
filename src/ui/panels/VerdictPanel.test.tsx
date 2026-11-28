@@ -23,7 +23,7 @@ const data = caseDataFor();
 const verdict = (): HTMLElement => section(copy.h.verdict);
 const coroner = (): HTMLElement => section(copy.h.coroner);
 
-/** Text of the coroner section without its heading and Simulated label. */
+/** Text of the coroner section without its heading. */
 function coronerBody(): string {
   const s = coroner();
   const head = s.querySelector('.gs-panel-head')?.textContent ?? '';

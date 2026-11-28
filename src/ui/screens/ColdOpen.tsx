@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { useReducedMotion } from '../a11y/use-reduced-motion';
-import { SimulatedLabel } from '../components/SimulatedLabel';
 import { copy } from '../copy';
 
 /**
@@ -60,7 +59,7 @@ export function ColdOpen({
       {scene}
       <p className="gs-cold-open-line">{copy.coldOpen.stopped}</p>
       <h1>{copy.coldOpen.title}</h1>
-      <SimulatedLabel />
+      <p className="gs-cold-open-hook">{copy.coldOpen.hook}</p>
       <button ref={button} type="button" onClick={onOpen}>
         {copy.coldOpen.open}
       </button>

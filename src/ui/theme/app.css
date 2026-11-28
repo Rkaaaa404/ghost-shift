@@ -135,15 +135,6 @@ a,
   color: var(--gs-muted);
 }
 
-.gs-simulated {
-  display: inline-block;
-  padding: 0.05rem 0.5rem;
-  color: var(--gs-amber);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  font-size: var(--gs-fs-xs);
-}
-
 /* Panels: the scanlines are part of the background, so they only darken it. */
 .gs-panel {
   background:
@@ -229,6 +220,13 @@ a,
 .gs-cold-open-line {
   font-size: var(--gs-fs-lg);
   margin: 0;
+}
+
+/* The case hook: Static_Text under the title, one size below the stop line. */
+.gs-cold-open-hook {
+  font-size: var(--gs-fs-md);
+  margin: 0.5rem 0 1rem;
+  max-width: 40rem;
 }
 
 /* Timeline: slider track, thumb and event list. */

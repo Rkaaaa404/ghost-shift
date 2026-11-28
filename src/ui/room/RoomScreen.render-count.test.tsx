@@ -233,10 +233,10 @@ describe('RoomScreen render counts (21.2)', () => {
 
   it('does not re-render the Ask_Box, the intent buttons or SeanceSwitch over 10 cursor steps (9.11)', async () => {
     const { user } = await openRoom({ offline: false });
-    // Let the endpoint probe settle first: its result is a real prop change.
-    await screen.findByText(copy.seance.unreachable);
     await openWitness(user, 'belt');
     await user.click(screen.getByRole('button', { name: copy.room.menu }));
+    // Let the endpoint probe settle first: its result is a real prop change. The line shows in the Menu (1.6).
+    await screen.findByText(copy.seance.unreachable);
     const witnessAtStart = renders.witness;
     const seanceAtStart = renders.seance;
     expect(witnessAtStart).toBeGreaterThanOrEqual(1);

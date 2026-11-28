@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WITNESS_NAMES } from '../../engine';
@@ -12,6 +12,7 @@ import {
 } from '../test-support/render';
 import {
   openFromMenu,
+  openMenu,
   openPage,
   openRoom,
   openWitness,
@@ -130,18 +131,19 @@ describe('RoomScreen landmarks and headings (1.7)', () => {
   });
 });
 
-describe('"Simulated incident" (1.5)', () => {
-  it('is visible with the Notebook closed, with a Witness_Sheet open, and on every Page', async () => {
+describe('no "Simulated incident" text on any view (1.5)', () => {
+  it('is absent with the Notebook closed, with a Witness_Sheet open, and on every Page', async () => {
     const { user } = await openRoom();
     const bar = (): HTMLElement =>
       document.querySelector('.gs-topbar') as HTMLElement;
-    expect(within(bar()).getByText(copy.simulated)).toBeVisible();
+    expect(within(bar()).queryByText(/Simulated incident/)).toBeNull();
     await openWitness(user, 'belt');
-    expect(within(bar()).getByText(copy.simulated)).toBeVisible();
+    expect(within(bar()).queryByText(/Simulated incident/)).toBeNull();
     for (const page of ['clues', 'accuse'] as const) {
       await openPage(user, page);
-      expect(within(bar()).getByText(copy.simulated)).toBeVisible();
+      expect(within(bar()).queryByText(/Simulated incident/)).toBeNull();
     }
+    expect(screen.queryByText(/Simulated incident/)).toBeNull();
   });
 });
 
@@ -168,17 +170,18 @@ describe('Top_Bar (1.3)', () => {
 
 describe('séance text (1.6)', () => {
   it('shows "Séance unreachable: offline testimony" while Séance offline is off and the endpoint is not available', async () => {
-    await openRoom({ offline: false });
-    await waitFor(() =>
-      expect(
-        within(screen.getByRole('banner')).getByText(copy.seance.unreachable),
-      ).toBeInTheDocument(),
-    );
+    const { user } = await openRoom({ offline: false });
+    const menu = await openMenu(user);
+    expect(
+      await within(menu).findByText(copy.seance.unreachable),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(copy.seance.unreachable)).toHaveLength(1);
   });
 
   it('shows no such text while Séance offline is on', async () => {
-    await openRoom({ offline: true });
-    expect(screen.queryByText(copy.seance.unreachable)).toBeNull();
+    const { user } = await openRoom({ offline: true });
+    const menu = await openMenu(user);
+    expect(within(menu).queryByText(copy.seance.unreachable)).toBeNull();
   });
 });
 

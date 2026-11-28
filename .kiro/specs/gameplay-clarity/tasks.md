@@ -42,15 +42,15 @@ Manual results (browser, GPU) are never invented. A task that needs a browser th
     - Baseline recorded 2026-11-28 in `baseline.md` (this folder): all six gates exit 0; `PBT_BASELINE` 50; `BORDER_BASELINE` 29; 45 affected files; design A2 confirmed (`applyFrame` takes fov only from `CAMERA_PRESETS`).
     - _Requirements: 10.4, 14.4, design A2, A4_
 
-- [ ] 2. Group A: no badge, no narrator text, one hook
-  - [ ] 2.1 The hook and the other tone strings (additive)
+- [x] 2. Group A: no badge, no narrator text, one hook
+  - [x] 2.1 The hook and the other tone strings (additive)
     - `src/ui/copy.ts`: add `coldOpen.hook` ("The night shift says the motor cooked itself. The machines stayed up all night and saw everything. One of them is lying."). Change `panelError` ("This panel fainted. The other panels still work. Carry on without it.") and `noAnswer` ("The witness stays silent. Try a different question.").
     - `screens/ColdOpen.tsx`: render `<p className="gs-cold-open-hook">{copy.coldOpen.hook}</p>` after the title. Keep the label for now. Add `.gs-cold-open-hook` to `app.css` with a Type_Scale token and no border.
     - `copy-length.test.ts`: add `coldOpen.hook`, `panelError` and `noAnswer` to the checked lists (20-word sentences, no ID, no time, no hypothesis label, no safety word).
     - Rewrite the tests of the 1.3 list that read the old `panelError` or `noAnswer` text. Add a ColdOpen case that the hook is shown and reads nothing from the ledger.
     - Test: `npx vitest run src/ui/copy-length.test.ts src/ui/copy-rules.test.ts src/ui/screens src/ui/panels src/ui/no-html.test.ts`.
     - _Requirements: 1.5, 2.1, 2.2, 2.3, 2.4, 13.2_
-  - [ ] 2.2 Erase the label and the narrator text
+  - [x] 2.2 Erase the label and the narrator text
     - Remove `<SimulatedLabel />` from `room/TopBar.tsx`, `screens/ColdOpen.tsx`, `screens/LoadingScreen.tsx` and `notebook/AccusePage.tsx` (both panel `headingExtra`s). Remove `narratorText` and its `<span>` from `TopBar.tsx`. The `seanceOffline` and `endpoint` props stay, because the Menu uses them. Keep the Séance switch in Menu → Settings and About.
     - Delete `src/ui/components/SimulatedLabel.tsx` (and its test if one exists), and `.gs-simulated` from `src/ui/theme/app.css`. Remove any contrast pair or token case that names it.
     - Delete `copy.simulated` and `copy.room.narrator` from `copy.ts`. In `removed-copy.test.ts` add `'simulated'` and `'room.narrator'` to `REMOVED_KEYS`.
@@ -58,7 +58,7 @@ Manual results (browser, GPU) are never invented. A task that needs a browser th
     - Acceptance: `Get-ChildItem src -Recurse -Include *.ts,*.tsx | Select-String -Pattern "SimulatedLabel|gs-simulated|copy\.simulated|room\.narrator|narratorText"` finds only `removed-copy.test.ts`. The visible words: `Get-ChildItem src -Recurse -Include *.ts,*.tsx | Select-String -Pattern "Simulated incident"` finds only the About text, `removed-copy.test.ts` or a test that asserts the words are absent.
     - Test: `npx vitest run src/ui`.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.6, 1.7, 13.3_
-  - [ ] 2.3 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario` all pass
+  - [x] 2.3 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario` all pass
 
 - [ ] 3. Group B: Witness_Markers and the deck buttons
   - [ ] 3.1 The checked flag (additive)

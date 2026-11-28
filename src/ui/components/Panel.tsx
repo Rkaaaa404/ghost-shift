@@ -3,7 +3,7 @@ import type { ReactNode, Ref } from 'react';
 
 interface PanelProps {
   heading: string;
-  /** Extra content beside the heading, for example the Simulated label. */
+  /** Extra content beside the heading, for example a count. */
   headingExtra?: ReactNode;
   /** The heading is focusable (`tabIndex -1`) so focus can move to it. */
   headingRef?: Ref<HTMLHeadingElement>;

@@ -16,15 +16,16 @@ const MODBUS_EXCEPTIONS: Readonly<Record<number, string>> = {
 
 export const copy = {
   appTitle: 'Ghost Shift',
-  simulated: 'Simulated incident',
   noscript: 'Ghost Shift needs JavaScript to run this simulated investigation.',
-  panelError: 'This panel failed to load. The other panels still work.',
+  panelError:
+    'This panel fainted. The other panels still work. Carry on without it.',
 
   /** Used only by the ColdOpen screen. */
   coldOpen: {
     alarm: 'ALARM',
     stopped: 'Line 3 stopped 02:00:05',
     title: 'The 2:00 AM Line Stop',
+    hook: 'The night shift says the motor cooked itself. The machines stayed up all night and saw everything. One of them is lying.',
     open: 'Open the case file',
   },
 
@@ -176,7 +177,7 @@ export const copy = {
     cacheLong: 'cached testimony',
     templateLong: 'built-in text',
   },
-  noAnswer: 'The witness does not answer.',
+  noAnswer: 'The witness stays silent. Try a different question.',
 
   pin: 'Pin',
   unpin: 'Unpin',
@@ -276,11 +277,6 @@ export const copy = {
     menu: 'Menu',
     /** The accessible name of a Backdrop Hotspot: witness name, then part word. */
     hotspotName: (name: string, part: string): string => `${name}, ${part}`,
-    narrator: {
-      offline: 'Séance offline',
-      live: 'Séance live',
-      unreachable: 'Séance unreachable: offline testimony',
-    },
   },
   menu: {
     replayGuide: 'Replay the guide',
