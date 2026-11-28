@@ -89,6 +89,29 @@ const toneTexts: Labelled[] = [
   { where: 'noAnswer', text: copy.noAnswer },
 ];
 
+/** Proof_Board and Accuse strings of gameplay-clarity 6 and 7: static, read on every run. */
+const proofTexts: Labelled[] = [
+  ...copy.proof.slot.map((text, i) => ({ where: `proof.slot[${i}]`, text })),
+  ...copy.proof.empty.map((text, i) => ({ where: `proof.empty[${i}]`, text })),
+  { where: 'proof.strainTip', text: copy.proof.strainTip },
+  { where: 'proof.supporting', text: copy.proof.supporting },
+  { where: 'proof.supportingEmpty', text: copy.proof.supportingEmpty },
+  { where: 'accuse.act1', text: copy.accuse.act1 },
+  { where: 'accuse.act2', text: copy.accuse.act2 },
+  { where: 'accuse.coverStory', text: copy.accuse.coverStory },
+  { where: 'accuse.disproved', text: copy.accuse.disproved },
+  { where: 'verdictPlain.contradicted', text: copy.verdictPlain.contradicted },
+  { where: 'verdictPlain.insufficient', text: copy.verdictPlain.insufficient },
+  {
+    where: 'verdictNext.contradicted',
+    text: copy.verdictNext.contradicted as string,
+  },
+  {
+    where: 'verdictNext.insufficient',
+    text: copy.verdictNext.insufficient as string,
+  },
+];
+
 const all: Labelled[] = [
   ...foremanTexts,
   ...glossaryTexts,
@@ -96,6 +119,7 @@ const all: Labelled[] = [
   ...hintAnswerTexts,
   ...hintChrome,
   ...toneTexts,
+  ...proofTexts,
 ];
 
 describe('copy length and safety (19.3, 19.5, 17.2)', () => {
@@ -174,6 +198,7 @@ describe('static text reveals nothing of the case (15.4, 17.3)', () => {
     ...foremanTexts,
     ...glossaryTexts,
     ...toneTexts,
+    ...proofTexts,
     ...hintTierTexts.filter((l) => !l.where.endsWith('tier3')),
   ];
 

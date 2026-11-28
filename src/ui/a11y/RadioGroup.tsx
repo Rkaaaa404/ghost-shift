@@ -1,5 +1,6 @@
 import { useId, useRef } from 'react';
 import type { KeyboardEvent } from 'react';
+import { VisuallyHidden } from './VisuallyHidden';
 
 export interface RadioOption<T extends string> {
   value: T;
@@ -8,6 +9,11 @@ export interface RadioOption<T extends string> {
   description?: string;
   /** A short label shown above the description and read with it (D25). */
   descriptionLabel?: string;
+  /**
+   * A status shown after the label (gameplay-clarity 7.3). It is read first in the
+   * description, and it is not part of the accessible name.
+   */
+  tag?: string;
   /** Extra data-* attributes for the button, for example to find it from outside. */
   data?: Readonly<Record<`data-${string}`, string>>;
 }
@@ -93,6 +99,12 @@ export function RadioGroup<T extends string>({
             {...option.data}
           >
             <span id={labelId}>{option.label}</span>
+            {option.tag === undefined ? null : (
+              <>
+                {' '}
+                <span className="gs-radio-tag">{option.tag}</span>
+              </>
+            )}
             {option.description === undefined ? null : (
               <span
                 id={descriptionId}
@@ -100,6 +112,11 @@ export function RadioGroup<T extends string>({
               >
                 {/* The space stays outside the label span: a trailing space inside
                     a nested span is dropped from the computed description. */}
+                {option.tag === undefined ? null : (
+                  <>
+                    <VisuallyHidden>{`${option.tag}.`}</VisuallyHidden>{' '}
+                  </>
+                )}
                 {option.descriptionLabel === undefined ? null : (
                   <>
                     <span className="gs-radio-expect">

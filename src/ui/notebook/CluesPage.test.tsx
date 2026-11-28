@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import type { EvidenceId } from '../../sim';
 import { copy } from '../copy';
 import { hiddenPinCount, visiblePins } from '../state/selectors';
 import type { UiState } from '../state/state';
@@ -107,5 +108,78 @@ describe('CluesPage (12.1 to 12.5)', () => {
     for (const heading of ['Pinned clues', copy.h.alarmLog, copy.h.notes]) {
       expect(panelOf(heading).textContent).not.toContain('EV-ALM-1');
     }
+  });
+});
+
+/** Pins as the state holds them (branded IDs). */
+const asIds = (xs: readonly string[]): EvidenceId[] => xs as EvidenceId[];
+
+/** The three example pins of gameplay-clarity 6.9 (default seed). */
+const EXAMPLE = ['EV-SPD-015610', 'EV-SPD-015611', 'EV-STS-015620-B1'];
+
+/** One Proof_Slot, by its label. */
+const slotOf = (label: string): HTMLElement =>
+  screen
+    .getByRole('heading', { name: label, level: 4 })
+    .closest('.gs-proof-slot') as HTMLElement;
+
+describe('the Proof_Board on the Clues page (gameplay-clarity 7.1, 7.5 to 7.7)', () => {
+  it('fills all three slots with the example pins at 380, and shows no prompt', () => {
+    setup(readyState(data, { cursor: 380, pinSet: asIds(EXAMPLE) }));
+    const [normal, change, strain] = copy.proof.slot.map((label) =>
+      slotOf(label),
+    ) as [HTMLElement, HTMLElement, HTMLElement];
+    expect(normal.textContent).toContain('EV-SPD-015610');
+    expect(change.textContent).toContain('EV-SPD-015611');
+    expect(strain.textContent).toContain('EV-STS-015620-B1');
+    for (const prompt of copy.proof.empty) {
+      expect(screen.queryByText(prompt)).toBeNull();
+    }
+    expect(
+      within(panelOf('Pinned clues')).getByText(copy.proof.supportingEmpty),
+    ).toBeDefined();
+  });
+
+  it('shows the prompt of the one empty slot when two example pins are visible at 371', () => {
+    setup(readyState(data, { cursor: 371, pinSet: asIds(EXAMPLE) }));
+    expect(slotOf(copy.proof.slot[0] ?? '').textContent).toContain(
+      'EV-SPD-015610',
+    );
+    expect(slotOf(copy.proof.slot[1] ?? '').textContent).toContain(
+      'EV-SPD-015611',
+    );
+    expect(slotOf(copy.proof.slot[2] ?? '').textContent).toContain(
+      copy.proof.empty[2],
+    );
+  });
+
+  it('shows the three prompts with no pins', () => {
+    setup(readyState(data, { cursor: 660 }));
+    copy.proof.slot.forEach((label, i) => {
+      expect(slotOf(label).textContent).toContain(copy.proof.empty[i]);
+    });
+    expect(
+      within(panelOf('Pinned clues')).queryAllByRole('listitem'),
+    ).toHaveLength(0);
+  });
+
+  it('shows the Strain_Tip when only an alarm is pinned', () => {
+    setup(readyState(data, { cursor: 380, pinSet: asIds(['EV-ALM-1']) }));
+    expect(screen.getByText(copy.proof.strainTip)).toBeDefined();
+    expect(slotOf(copy.proof.slot[2] ?? '').textContent).toContain(
+      copy.proof.empty[2],
+    );
+  });
+
+  it('shows a pin later than the Cursor nowhere in the board', () => {
+    setup(
+      readyState(data, { cursor: 370, pinSet: asIds(['EV-STS-015620-B1']) }),
+    );
+    const board = panelOf('Pinned clues');
+    expect(board.textContent).not.toContain('EV-STS-015620-B1');
+    expect(board.textContent).toContain(copy.hiddenPins(1, '01:56:10'));
+    copy.proof.slot.forEach((label, i) => {
+      expect(slotOf(label).textContent).toContain(copy.proof.empty[i]);
+    });
   });
 });

@@ -283,5 +283,55 @@ describe('VerdictPanel plain sentence and Hint_Record (13.3, 18.8)', () => {
     renderPanel(<VerdictPanel state={state} pins={[]} />, { state, data });
     expect(screen.queryByText(copy.verdictPlain.contradicted)).toBeNull();
     expect(screen.queryByText(/Hints used/)).toBeNull();
+    expect(screen.queryByText(copy.verdictNext.contradicted ?? '')).toBeNull();
+  });
+  describe('the Next_Line under the verdict (gameplay-clarity 7.9, 7.10)', () => {
+    it('shows the contradicted Next_Line straight after the verdict sentence', () => {
+      const state = accusedAt(660, 'H1-motor-thermal');
+      renderPanel(<VerdictPanel state={state} pins={[]} />, { state, data });
+      const plain = screen.getByText(copy.verdictPlain.contradicted);
+      const next = screen.getByText(copy.verdictNext.contradicted ?? 'missing');
+      expect(plain.parentElement?.nextElementSibling).toBe(next);
+      expect(next.textContent).toBe(
+        'Read what contradicts you. Pin it, then file again or pick another cause.',
+      );
+    });
+
+    it('shows the insufficient Next_Line for an insufficient verdict', () => {
+      const state = accusedAt(370, 'H1-motor-thermal');
+      renderPanel(<VerdictPanel state={state} pins={[]} />, { state, data });
+      expect(screen.getByText(copy.verdictPlain.insufficient)).toBeDefined();
+      expect(
+        screen.getByText('Add the clue the verdict asks for, then file again.'),
+      ).toBeDefined();
+    });
+
+    it('shows no Next_Line for a supported verdict', () => {
+      const state = accusedAt(380, 'H3-jam', [
+        'EV-SPD-015610',
+        'EV-SPD-015611',
+        'EV-STS-015620-B1',
+      ]);
+      renderPanel(<VerdictPanel state={state} pins={[]} />, { state, data });
+      expect(screen.getByText(copy.verdictPlain.supported)).toBeDefined();
+      expect(
+        screen.queryByText(copy.verdictNext.contradicted ?? 'missing'),
+      ).toBeNull();
+      expect(
+        screen.queryByText(copy.verdictNext.insufficient ?? 'missing'),
+      ).toBeNull();
+    });
+
+    it('names no ID, time or hypothesis label in the Next_Line', () => {
+      for (const text of [
+        copy.verdictNext.contradicted ?? '',
+        copy.verdictNext.insufficient ?? '',
+      ]) {
+        expect(text).not.toMatch(/EV-|\d{2}:\d{2}/);
+        for (const label of Object.values(copy.hyp)) {
+          expect(text).not.toContain(label);
+        }
+      }
+    });
   });
 });

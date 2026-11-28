@@ -219,14 +219,14 @@ describe('Clear all pins (Should 24.5), on the Clues page', () => {
       screen.getByRole('button', { name: copy.clearPinsConfirmButton }),
     );
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(board().textContent).toContain(copy.board.empty);
+    copy.proof.empty.forEach((p) => expect(board().textContent).toContain(p));
     expect(board().textContent).not.toContain('pin(s) hidden');
     expect(document.activeElement).toBe(
       screen.getByRole('heading', { name: copy.h.board }),
     );
     // The hidden pins are gone for good: nothing returns at 380.
     await scrubTo(user, 380);
-    expect(board().textContent).toContain(copy.board.empty);
+    copy.proof.empty.forEach((p) => expect(board().textContent).toContain(p));
     expect(board().querySelectorAll('li')).toHaveLength(0);
   });
 

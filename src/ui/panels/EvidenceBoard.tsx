@@ -1,9 +1,10 @@
-import { memo, useLayoutEffect, useRef, useState } from 'react';
-import type { KeyboardEvent, RefObject } from 'react';
-import { WITNESS_NAMES, wallClock } from '../../engine';
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { RefObject } from 'react';
+import { wallClock } from '../../engine';
 import { Dialog } from '../a11y/Dialog';
-import { EvidenceLink } from '../components/EvidenceLink';
 import { copy } from '../copy';
+import { buildProofBoard } from '../notebook/proof-slots';
+import { ProofBoard } from '../notebook/ProofBoard';
 import { useCaseData, useDispatch, usePinState } from '../state/context';
 
 interface EvidenceBoardProps {
@@ -17,8 +18,9 @@ interface EvidenceBoardProps {
 }
 
 /**
- * The pinned evidence at the cursor (13.3 to 13.8). A pin later than the
- * cursor is represented only by a count in the notice: no ID, time or summary.
+ * The pinned evidence at the cursor as the Proof_Board (13.3 to 13.8,
+ * gameplay-clarity 7.1). A pin later than the cursor is represented only by a
+ * count in the notice: no ID, time or summary.
  */
 export const EvidenceBoard = memo(function EvidenceBoard({
   pins,
@@ -26,11 +28,12 @@ export const EvidenceBoard = memo(function EvidenceBoard({
   cursor,
   headingRef,
 }: EvidenceBoardProps): React.JSX.Element {
-  const { ledger } = useCaseData();
+  const { index } = useCaseData();
   const dispatch = useDispatch();
   const { full } = usePinState();
+  const board = useMemo(() => buildProofBoard(pins, index), [pins, index]);
   const items = useRef(new Map<string, HTMLLIElement>());
-  /** Where focus goes once the unpinned item has left the list. */
+  /** Where focus goes once the unpinned item has left the board. */
   const focusNext = useRef<{ id: string | null } | null>(null);
   const [confirmingClear, setConfirmingClear] = useState(false);
   /** After Clear all pins the dialog's opener is gone, so focus goes to the heading. */
@@ -52,17 +55,16 @@ export const EvidenceBoard = memo(function EvidenceBoard({
     headingRef.current?.focus();
   }, [confirmingClear, headingRef]);
 
-  function unpin(id: string): void {
-    const at = pins.indexOf(id);
-    focusNext.current = { id: pins[at + 1] ?? pins[at - 1] ?? null };
-    dispatch({ type: 'unpin', id });
-  }
+  /** The board read top to bottom: the three slots, then the Supporting_List. */
+  const order = [
+    ...board.slots.filter((id): id is string => id !== null),
+    ...board.supporting,
+  ];
 
-  function onKeyDown(event: KeyboardEvent<HTMLLIElement>, id: string): void {
-    if (event.target !== event.currentTarget) return;
-    if (event.key !== 'Delete' && event.key !== 'Backspace') return;
-    event.preventDefault();
-    unpin(id);
+  function unpin(id: string): void {
+    const at = order.indexOf(id);
+    focusNext.current = { id: order[at + 1] ?? order[at - 1] ?? null };
+    dispatch({ type: 'unpin', id });
   }
 
   const total = pins.length + hiddenCount;
@@ -102,41 +104,15 @@ export const EvidenceBoard = memo(function EvidenceBoard({
         </p>
       ) : null}
       {full ? <p className="gs-board-full">{copy.board.full}</p> : null}
-      {pins.length === 0 ? (
-        <p className="gs-muted">{copy.board.empty}</p>
-      ) : (
-        <ul className="gs-board">
-          {pins.map((id) => {
-            const entry = ledger.byId(id);
-            if (entry === undefined) return null;
-            return (
-              <li
-                key={id}
-                tabIndex={0}
-                className="gs-board-item"
-                ref={(el) => {
-                  if (el === null) items.current.delete(id);
-                  else items.current.set(id, el);
-                }}
-                onKeyDown={(e) => onKeyDown(e, id)}
-              >
-                <span>{WITNESS_NAMES[entry.witness]}</span>{' '}
-                <span className="gs-mono">{wallClock(entry.t)}</span>{' '}
-                <span>{entry.summary}</span> <EvidenceLink id={id} />{' '}
-                <button
-                  type="button"
-                  className="gs-pin"
-                  aria-pressed="true"
-                  aria-label={`${copy.unpin} ${id}`}
-                  onClick={() => unpin(id)}
-                >
-                  {copy.unpin}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <ProofBoard
+        board={board}
+        editable
+        onUnpin={unpin}
+        itemRef={(id, el) => {
+          if (el === null) items.current.delete(id);
+          else items.current.set(id, el);
+        }}
+      />
     </div>
   );
 });

@@ -79,6 +79,10 @@ const board = (): HTMLElement =>
 const boardItems = (): HTMLElement[] =>
   within(board()).queryAllByRole('listitem');
 
+/** The evidence ID on a board item. */
+const idOf = (li: HTMLElement): string =>
+  /EV-[A-Z]+-[\w-]+/.exec(li.textContent ?? '')?.[0] ?? 'missing';
+
 describe('EvidenceBoard (13.1, 13.3 to 13.8)', () => {
   it('pins from a Readout and from the Alarm_Log, with aria-pressed and accessible names', async () => {
     const { user } = setup(380);
@@ -91,17 +95,14 @@ describe('EvidenceBoard (13.1, 13.3 to 13.8)', () => {
         .getAllByRole('button', { name: 'Unpin EV-SPD-015620' })[0]
         ?.getAttribute('aria-pressed'),
     ).toBe('true');
-    // Sorted by t then ID: EV-ALM-1 and EV-SPD-015620 are both at 380.
-    expect(boardItems().map((li) => li.textContent)).toEqual([
-      expect.stringContaining('EV-ALM-1'),
-      expect.stringContaining('EV-SPD-015620'),
-    ]);
-    const first = boardItems()[0] as HTMLElement;
-    expect(first.textContent).toContain('01:56:20');
-    expect(first.textContent).toContain('The Logbook');
-    expect(first.textContent).toContain('Alarm 1: TORQUE WARNING');
+    // The first out-of-band pin fills "First change"; the alarm goes to the Supporting_List.
+    expect(boardItems().map(idOf)).toEqual(['EV-SPD-015620', 'EV-ALM-1']);
+    const alarm = boardItems()[1] as HTMLElement;
+    expect(alarm.textContent).toContain('01:56:20');
+    expect(alarm.textContent).toContain('The Logbook');
+    expect(alarm.textContent).toContain('Alarm 1: TORQUE WARNING');
     // Order (12.2): witness name, time, summary, then the ID.
-    const text = first.textContent ?? '';
+    const text = alarm.textContent ?? '';
     const at = [
       'The Logbook',
       '01:56:20',
@@ -127,7 +128,9 @@ describe('EvidenceBoard (13.1, 13.3 to 13.8)', () => {
       }),
     );
     expect(boardItems()).toHaveLength(0);
-    expect(screen.getByText(copy.board.empty)).toBeDefined();
+    for (const prompt of copy.proof.empty) {
+      expect(screen.getByText(prompt)).toBeDefined();
+    }
     expect(
       screen
         .getByRole('button', { name: 'Pin EV-SPD-015620' })
@@ -142,17 +145,19 @@ describe('EvidenceBoard (13.1, 13.3 to 13.8)', () => {
     }
     expect(boardItems()).toHaveLength(3);
     const heading = screen.getByRole('heading', { name: copy.h.board });
+    const [a, b, c] = boardItems().map(idOf);
+    const itemById = (id: string | undefined): HTMLElement =>
+      boardItems().find((li) => idOf(li) === id) as HTMLElement;
 
-    act(() => (boardItems()[0] as HTMLElement).focus());
+    act(() => itemById(a).focus());
     await user.keyboard('{Delete}');
     expect(boardItems()).toHaveLength(2);
-    expect(document.activeElement).toBe(boardItems()[0]);
-    expect(boardItems()[0]?.textContent).toContain('EV-SPD-015620');
+    expect(document.activeElement).toBe(itemById(b));
 
-    act(() => (boardItems()[1] as HTMLElement).focus());
+    act(() => itemById(c).focus());
     await user.keyboard('{Backspace}');
     expect(boardItems()).toHaveLength(1);
-    expect(document.activeElement).toBe(boardItems()[0]);
+    expect(document.activeElement).toBe(itemById(b));
 
     await user.keyboard('{Delete}');
     expect(boardItems()).toHaveLength(0);

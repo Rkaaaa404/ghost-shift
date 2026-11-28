@@ -13,6 +13,7 @@ import { copy } from './copy';
 /** Keys the design's Copy plan removes. `scrub.*` is where the Replay_Deck keys lived in this code. */
 const REMOVED_KEYS: readonly string[] = [
   'simulated',
+  'board.empty',
   'room.narrator',
   'deck.jumpTo',
   'deck.speed',

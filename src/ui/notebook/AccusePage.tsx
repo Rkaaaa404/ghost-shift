@@ -4,6 +4,7 @@ import { copy } from '../copy';
 import { AccusationPanel } from '../panels/AccusationPanel';
 import { CoronerView } from '../panels/CoronerView';
 import { VerdictPanel } from '../panels/VerdictPanel';
+import { effectiveResult } from '../state/selectors';
 import type { UiState } from '../state/state';
 
 /**
@@ -20,6 +21,11 @@ export function AccusePage({
 }): React.JSX.Element {
   const verdictHeading = useRef<HTMLHeadingElement>(null);
   const coronerHeading = useRef<HTMLHeadingElement>(null);
+  const effective = effectiveResult(state);
+  const disproved =
+    effective !== null &&
+    effective.result.hypothesis === 'H1-motor-thermal' &&
+    effective.result.verdict === 'contradicted';
   return (
     <>
       <Panel heading={copy.notebook.pageHeadings.accuse} level={3}>
@@ -29,6 +35,7 @@ export function AccusePage({
           resultSeq={state.current?.seq ?? null}
           verdictHeadingRef={verdictHeading}
           hintRecord={state.hints.record}
+          disproved={disproved}
         />
       </Panel>
       <Panel heading={copy.h.verdict} headingRef={verdictHeading} level={3}>

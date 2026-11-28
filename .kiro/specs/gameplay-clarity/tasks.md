@@ -100,21 +100,22 @@ Manual results (browser, GPU) are never invented. A task that needs a browser th
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 10.2, 11.5, 13.2_
   - [x] 3.6 Checkpoint: `npm run typecheck`, `npm run lint`, `npx vitest run src/scene`, `npm test`, `npm run test:scenario` all pass
 
-- [ ] 4. Group C: the Two-Act Detective Board
-  - [ ] 4.1 The classifier (`notebook/proof-slots.ts`)
+- [x] 4. Group C: the Two-Act Detective Board
+  - [x] 4.1 The classifier (`notebook/proof-slots.ts`)
     - New `src/ui/notebook/proof-slots.ts`: `buildProofBoard(visiblePinIds, index)` and the `ProofBoard` type as in the design, with the resolve step (`index.tOf`, `samples`, `events`, `trend`), `CASE_1_BANDS` for `CUR`, `TMP`, `SPD`, `VIB`, and the rules for slots 1 to 3, the Supporting_List, `needsStrainSignalTip` and `complete`. No React, no checker import, no hypothesis label.
     - New `proof-slots.test.ts` (Node, default-seed index from `test-support/ledgers.ts`): the two examples of requirement 6.9; no pins gives empty slots and `complete` false; an in-band `TMP` sample alone fills slot 1 only; an out-of-band `SPD` sample alone fills slot 2 only; `EV-STS-020005-B2` alone fills slot 3 (status change with value 1); `EV-ALM-1` alone leaves slot 3 empty with the Tip set; a trend entry (`EV-TRD-VIB-…`) and a note go to the Supporting_List; an in-band sample after slot 2 does not fill slot 1; two in-band samples at one `t` prefer the code of slot 2; an unresolved ID goes to the Supporting_List.
     - New `proof-slots.pbt.test.ts` (P-G1) with the properties of the design's table and the branch list there. `numRuns` 200; each branch from its own weighted arbitrary and counted. Run it three times.
     - Test: `npx vitest run src/ui/notebook/proof-slots.test.ts src/ui/notebook/proof-slots.pbt.test.ts`.
+    - Run three times: proof-slots.pbt.test.ts passed in each of three runs (2026-11-28).
     - _Requirements: 6.1 to 6.9, 13.3, 13.4 (P-G1)_
-  - [ ] 4.2 The board on the Clues page
+  - [x] 4.2 The board on the Clues page
     - `copy.ts`: add `proof.slot`, `proof.empty`, `proof.strainTip`, `proof.supporting`, `proof.supportingEmpty` with the design's text.
     - New `notebook/ProofBoard.tsx` (presentational): the three slots with `<h4>`, filled items or prompts, the Strain_Tip, the Supporting_List with its heading and empty line; `editable` shows Unpin buttons (`aria-label="Unpin <id>"`, `aria-pressed`) and keeps `tabIndex={0}` with the Delete and Backspace keys on items.
     - `panels/EvidenceBoard.tsx`: compute `buildProofBoard(pins, index)` (`useCaseData().index`) and render `<ProofBoard editable />` in place of the flat list; keep the hidden-pin notice, Clear all pins with its dialog, the full-board line and every focus rule (`headingRef`, `focusNext`).
     - Rewrite `panels/EvidenceBoard.test.tsx`, `notebook/CluesPage.test.tsx` and `notebook/pin-everywhere.test.tsx` for slot items; keep the Unpin, Delete key, focus-after-unpin, hidden-pin and clear-all cases. Add: at 370, 371 and 380 with the three example pins the three slots show those entries and the board shows no empty prompt; with no pins each slot shows its prompt; with only an alarm pinned the Strain_Tip shows; a pin later than the Cursor shows nowhere in the board.
     - Test: `npx vitest run src/ui/notebook src/ui/panels`.
     - _Requirements: 2.1, 7.1, 7.5, 7.6, 7.7, 7.8, 13.3_
-  - [ ] 4.3 Act 1 and Act 2 on the Accuse page, and the verdict voice
+  - [x] 4.3 Act 1 and Act 2 on the Accuse page, and the verdict voice
     - `copy.ts`: add `accuse.act1`, `accuse.act2`, `accuse.coverStory`, `accuse.disproved`; change `verdictPlain.contradicted` and `verdictPlain.insufficient`; add `verdictNext` (typed `Readonly<Partial<Record<Verdict, string>>>`, no `supported` entry).
     - `a11y/RadioGroup.tsx`: optional `tag?: string` on `RadioOption`, rendered after the label span as `<span class="gs-radio-tag">` and included in the description. The accessible name stays the label.
     - `panels/AccusationPanel.tsx`: `<h3>` Act 1, the RadioGroup (the motor-heat option carries the tag), `<h3>` Act 2, `<ProofBoard board={…} />` (no Unpin), the attached line, the Hint_Record line, the Accuse button. A prop `disproved: boolean`. `AccusePage.tsx` passes `disproved` from `effectiveResult(state)` (hypothesis `H1-motor-thermal`, verdict `contradicted`). The dispatch of `accused` is unchanged, and the reducer still reads `visiblePins`.
@@ -122,7 +123,7 @@ Manual results (browser, GPU) are never invented. A task that needs a browser th
     - Tests: `AccusePage.test.tsx` (two Act headings; the tag reads "Night shift's claim" before any verdict, "✕ Disproved" after the motor-heat accusation at 660, and "Night shift's claim" again after another cause's verdict; the radio still has its label as its name; the board is read-only; exactly one "Accuse" button and one `.gs-primary`), `VerdictPanel.test.tsx` (Next_Line for contradicted and insufficient, none for supported, none while hidden; no ID, time or hypothesis label), `RadioGroup.test.tsx` (tag in the description, not in the name), and a case that a pin in the Supporting_List still goes to `check()` (the verdict for the three example pins plus `EV-NOTE-1` equals the verdict for the three alone). Add the new strings to `copy-length.test.ts`.
     - Test: `npx vitest run src/ui/notebook src/ui/panels src/ui/a11y src/ui/copy-length.test.ts`.
     - _Requirements: 2.1, 7.2, 7.3, 7.4, 7.9, 7.10, 11.2, 13.2, 13.3_
-  - [ ] 4.4 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario` all pass
+  - [x] 4.4 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario` all pass
 
 - [ ] 5. Group D: four live Leads and the streamlined sheet
   - [ ] 5.1 The Lead predicates (additive, `onboarding/leads.ts`)

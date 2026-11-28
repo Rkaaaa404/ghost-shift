@@ -96,6 +96,9 @@ function Details({
           {copy.verdictPlain[result.verdict]}
         </span>
       </p>
+      {copy.verdictNext[result.verdict] === undefined ? null : (
+        <p>{copy.verdictNext[result.verdict]}</p>
+      )}
       <p>
         {copy.verdictAccused(
           copy.hyp[result.hypothesis],

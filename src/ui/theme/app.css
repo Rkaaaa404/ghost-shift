@@ -900,6 +900,23 @@ html[data-effects='reduced'] *::after {
   font-size: var(--gs-fs-sm);
 }
 
+/* The Cover_Story_Tag after a cause, and the Proof_Board (gameplay-clarity 7.1 to 7.6). Weight and colour only. */
+.gs-radio-tag {
+  font-size: var(--gs-fs-sm);
+  font-weight: 700;
+  color: var(--gs-amber);
+}
+
+.gs-proof-slot h4,
+.gs-proof-supporting h4 {
+  margin: 0.6rem 0 0.2rem;
+  font-size: var(--gs-fs-sm);
+}
+
+.gs-proof-tip {
+  color: var(--gs-amber);
+}
+
 /* Backdrop, Hotspots, top bar and menu (investigation-room 4, 1, 14). */
 .gs-backdrop {
   position: relative;

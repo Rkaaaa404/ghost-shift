@@ -143,3 +143,59 @@ describe('RadioGroup', () => {
     expect(radio('Banana')).toHaveFocus();
   });
 });
+
+describe('RadioGroup tag (gameplay-clarity 7.3)', () => {
+  const TAGGED = [
+    {
+      value: 'apple',
+      label: 'Apple',
+      description: 'Red',
+      tag: "Night shift's claim",
+    },
+    { value: 'banana', label: 'Banana', description: 'Yellow' },
+  ] as const;
+
+  it('shows the tag after the label and keeps the label as the accessible name', () => {
+    render(
+      <RadioGroup
+        label="Fruit"
+        options={TAGGED}
+        value={null}
+        onChange={() => {}}
+      />,
+    );
+    const apple = screen.getByRole('radio', { name: 'Apple' });
+    expect(apple.querySelector('.gs-radio-tag')?.textContent).toBe(
+      "Night shift's claim",
+    );
+    expect(apple).toHaveAccessibleName('Apple');
+  });
+
+  it('reads the tag first in the description, then the description', () => {
+    render(
+      <RadioGroup
+        label="Fruit"
+        options={TAGGED}
+        value={null}
+        onChange={() => {}}
+      />,
+    );
+    expect(
+      screen.getByRole('radio', { name: 'Apple' }),
+    ).toHaveAccessibleDescription("Night shift's claim. Red");
+  });
+
+  it('leaves an option without a tag with no tag element', () => {
+    render(
+      <RadioGroup
+        label="Fruit"
+        options={TAGGED}
+        value={null}
+        onChange={() => {}}
+      />,
+    );
+    const banana = screen.getByRole('radio', { name: 'Banana' });
+    expect(banana.querySelector('.gs-radio-tag')).toBeNull();
+    expect(banana).toHaveAccessibleDescription('Yellow');
+  });
+});

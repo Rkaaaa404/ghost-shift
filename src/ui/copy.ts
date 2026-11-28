@@ -182,8 +182,26 @@ export const copy = {
   pin: 'Pin',
   unpin: 'Unpin',
   board: {
-    empty: 'No pins yet. Pin evidence from the charts, logs and notes.',
     full: 'Board full (64)',
+  },
+  /** The Proof_Board (gameplay-clarity 7.1 to 7.6). Slot labels and prompts are in slot order. */
+  proof: {
+    slot: [
+      'Normal before',
+      'First change',
+      'Resulting strain',
+    ] as readonly string[],
+    empty: [
+      'Empty. Nobody has seen the line healthy yet. Pin a normal reading.',
+      'Empty. Something moved first. Pin the earliest reading outside normal.',
+      'Empty. Something groaned after. Pin the reading or status change that followed.',
+    ] as readonly string[],
+    strainTip:
+      'That alarm only shouts. Pin the reading or status change behind it to fill slot 3.',
+    supporting: 'Supporting notes and alarms',
+    supportingEmpty: 'Nothing extra pinned.',
+    /** The accessible name of an Unpin button on a slot entry. */
+    unpinName: (id: string): string => `Unpin ${id}`,
   },
 
   detail: {
@@ -203,6 +221,12 @@ export const copy = {
     legend: 'What stopped Line 3?',
     button: 'Accuse',
     expectLabel: 'What you would expect to see',
+    /** Act headings (gameplay-clarity 7.2). */
+    act1: 'Act 1: Pick a suspect',
+    act2: 'Act 2: Show your proof',
+    /** The Cover_Story_Tag on the motor-heat cause (gameplay-clarity 7.3). */
+    coverStory: "Night shift's claim",
+    disproved: '✕ Disproved',
   },
   /** One Cause_Line per hypothesis (13.7 to 13.11), worded from the checker rules. */
   causeLine: {
@@ -397,9 +421,15 @@ export const copy = {
   },
   verdictPlain: {
     supported: 'Your clues back this cause.',
-    contradicted: 'Some evidence does not fit this cause.',
-    insufficient: 'Your clues are not enough to decide yet.',
+    contradicted: 'The evidence is not buying that story.',
+    insufficient: 'Your file is too thin to rule on.',
   } as Readonly<Record<Verdict, string>>,
+  /** The Next_Line under a verdict word (gameplay-clarity 7.9, 7.10). No supported entry. */
+  verdictNext: {
+    contradicted:
+      'Read what contradicts you. Pin it, then file again or pick another cause.',
+    insufficient: 'Add the clue the verdict asks for, then file again.',
+  } as Readonly<Partial<Record<Verdict, string>>>,
   hintsUsed: (tiers: readonly number[]): string =>
     tiers.length === 0 ? 'Hints used: none' : `Hints used: ${tiers.join(', ')}`,
   objective: {
