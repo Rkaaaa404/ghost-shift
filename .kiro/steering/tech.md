@@ -13,8 +13,8 @@ inclusion: always
 - **3D scene:** `three` with `@react-three/fiber` (and `@react-three/drei` only for helpers actually used), loaded as a **lazy chunk** so the 2D game works before or without it. PSX look via a low-resolution render target upscaled with nearest-neighbor filtering, vertex snapping, and ordered dithering in shaders. Geometry is built in code from primitives or taken from **CC0** asset packs only (for example Kenney or Quaternius), credited in the README. Target 60 fps on an integrated-GPU laptop; fall back to the 2D layer if WebGL is unavailable or the scene fails to load. The shed geometry is authored by `art/blender/build_line3.py` (headless Blender), committed as `public/models/line3.glb`, and loaded with `GLTFLoader` from `three/addons` inside the lazy chunk. Blender is needed only to regenerate that file; the tests never run Blender.
 - **State:** React state, `useReducer`, and context. No global state library unless a spec's design justifies it.
 - **PLC/Modbus simulation:** runs in a Web Worker; communicates with the main thread through Modbus TCP frames (see `register-map.md`).
-- **LLM:** Google Gemini via the Google AI Studio API (pay-as-you-go), called **only** from a serverless function. Use the `@google/genai` SDK with structured JSON output (`responseMimeType: "application/json"` plus a response schema).
-- **Hosting:** static frontend + one serverless function at `/api/narrate`. The host is not chosen yet; keep the handler a thin adapter around a host-independent `narrate()` function.
+- **LLM:** Google Gemini via the Google AI Studio API (pay-as-you-go), called **only** from the server-side narrate handler. Use the `@google/genai` SDK with structured JSON output (`responseMimeType: "application/json"` plus a response schema).
+- **Hosting:** static frontend served by Caddy over HTTPS from one Oracle Cloud Always Free ARM VM, plus one Node process (`server/`) that wraps `api/narrate.ts` and serves `/api/narrate` behind Caddy; deployed with `deploy/deploy.ps1`. The handler stays a thin adapter around the host-independent `narrate()` function.
 
 ## Determinism
 
@@ -49,7 +49,7 @@ The budget is about **US$10** and must last through judging (until **Jan 29, 202
 
 - ESM, named exports, no default exports except React route/page components if needed.
 - `src/sim/` and `src/engine/` are pure TypeScript: no React, no DOM, no network. They must run in Vitest and in a Web Worker.
-- Shared types (evidence entries, verdicts, narrator schema) live in one module per concept. Never duplicate them between client and serverless function.
+- Shared types (evidence entries, verdicts, narrator schema) live in one module per concept. Never duplicate them between the client and the narrate server.
 - Property-based tests live next to the code as `*.pbt.test.ts`. Print the failing seed so failures can be replayed.
 - Prefer small pure functions with explicit inputs over classes with hidden state.
 - No new runtime dependency without a one-line reason in the spec's `design.md`.

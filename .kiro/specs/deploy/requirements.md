@@ -89,7 +89,7 @@ None that block writing the spec. The advisor answered on 2026-11-28 (domain, id
 5. THE Narrate_Server SHALL set a headers timeout of 10 s and a request timeout of 15 s.
 6. IF the adapter throws, THEN THE Narrate_Server SHALL answer 500 `{"error":"Server error"}` with no stack, message or cause.
 7. THE Narrate_Server SHALL log only the handler's own records plus two lines of fixed shape: `{"evt":"server-listen","port":<n>}` and `{"evt":"server-error"}`. It SHALL NOT log a URL, header, body, client address or environment value.
-8. ON `SIGTERM` or `SIGINT`, THE Narrate_Server SHALL stop accepting connections, let running requests finish, and exit 0, forcing exit after 5 s.
+8. ON `SIGTERM` or `SIGINT`, THE Narrate_Server SHALL stop accepting connections, let running requests finish, and exit 0; if requests are still running after 5 s, it SHALL force exit with code 1 (advisor decision, matches design).
 9. THE Narrate_Server SHALL pass the environment through unchanged and SHALL set no `NARRATE_*` or `GEMINI_*` variable itself, so the daily cap, the per-client limit, the low `maxOutputTokens` and temperature, and the cached-then-template fallback are exactly those of `api/_lib/`.
 10. THE Narrate_Server SHALL import nothing from `src/ui`, `src/scene` or `planning/`, and nothing under `api/`, `src/` or `scripts/` SHALL import from `server/`.
 

@@ -10,11 +10,14 @@ inclusion: always
 /                          repository root (public GitHub repo)
 ├─ .kiro/
 │  ├─ steering/            these files
-│  ├─ specs/               incident-sim, investigation-engine, investigation-ui, investigation-scene, investigation-room, room-simplification, scene-assets
+│  ├─ specs/               incident-sim, investigation-engine, investigation-ui, investigation-scene, investigation-room, room-simplification, scene-assets, deploy
 │  └─ hooks/
 ├─ api/
-│  ├─ narrate.ts           serverless adapter → src/engine/narrator (server side only)
+│  ├─ narrate.ts           adapter → src/engine/narrator (server side only), served by `server/` on the VM
 │  └─ _lib/                server-only: Gemini provider, config, rate limiter, request handling, logging
+├─ server/                 deploy: Node shell around api/narrate.ts, SSR build config, tests
+├─ deploy/                 deploy: Caddyfile, systemd unit, env template, deploy.ps1, runbook
+├─ dist-server/            generated server bundle, git-ignored, never inside dist/
 ├─ art/blender/            scene-assets: build_line3.py, geom.py, render_preview.py, line3.manifest.json
 ├─ art/build.ps1           scene-assets: wrapper that regenerates the GLB and the previews
 ├─ art/previews/           generated, git-ignored
@@ -64,6 +67,7 @@ inclusion: always
 - `src/scene` receives a cursor-derived view model as props from `src/ui` and may import types from `src/sim`. It may also `import type` from `src/ui/scene-model.ts`, and from nothing else in `src/ui`. It never imports `src/engine` or reads the ledger beyond what it is given, so it cannot show future evidence. Scene test files (`src/scene/**/*.test.ts(x)`, never shipped) may also import values from `src/sim`, `src/ui/scene-model.ts` and `src/data` for cross-checks.
 - `api/` (and its server-only `api/_lib/`) may import from `src/engine` (narrator and checker), `src/sim` (to build the memoized ledger), and shared types. It never imports UI or scene code. Only `api/` and `scripts/` may import `@google/genai`.
 - Nothing imports from `planning/`.
+- `server/` may import `api/narrate` (and Node built-ins). It never imports `src/ui` or `src/scene`. Nothing imports from `server/`.
 - `src/scene/assets` loads `public/models/line3.glb` by URL at runtime and never imports the GLB file.
 
 ## Spec ownership
@@ -78,6 +82,7 @@ inclusion: always
 | `investigation-room` | `src/ui/room/**`, `src/ui/notebook/**`, `src/ui/onboarding/**`. It may also change any other file in `src/ui/**`, `src/main.tsx` and `index.html` to build the room screen, rewriting old-layout tests rather than deleting them. In `src/scene` it may change only the framing exceptions: in `src/scene/look.ts`, the camera presets and the lights-out visibility constants `FOG` and `SELECTABLE_EMISSIVE_FLOOR` (the selectable emissive floor); in `src/scene/Scene.tsx`, the full-bleed layout and the single `onUnavailable` call (the optional `SceneProps.onUnavailable` in `src/ui/scene-model.ts`); full-bleed layout and the Witness_List position in `src/scene/scene.css`; hit boxes in `src/scene/witness-parts.ts`; the scene tests that assert those values, the `Scene.test.ts` cases for `onUnavailable`, and new framing tests. It never changes `src/sim`, `src/engine`, `src/data`, `api` or `scripts`. |
 | `room-simplification` | `src/ui/room/**` (including `src/ui/room/witness/`), `src/ui/notebook/**`, `src/ui/onboarding/**`. It may also change any other file in `src/ui/**`, `src/main.tsx` and `index.html`. In `src/scene` it may change only `scene.css` (the Witness_List position and look) and the scene tests that assert it (`witness-row.test.ts`, and the `Scene.test.ts` or `WitnessList.test.ts` cases that read those rules). It never changes `src/sim`, `src/engine`, `src/data`, `api` or `scripts`. |
 | `scene-assets` | `art/**`, `public/models/**`, `src/scene/assets/**`, `src/scene/test-support/{glb-json,line3-disk,line3-stats}.ts`. In `src/scene` it may also change `resources.ts`, `CanvasContent.tsx`, `look.ts` (group colours and `BEACON_LAMP_AT` only), `health/fail-reason.ts`, `geometry/**` (extract `overlays.ts`, delete `builders.ts`) and the tests that read geometry, group colours or copied room constants: `resources.test.ts`, `picking.test.ts`, `lights-out.test.ts`, `framing.test.ts`, `source-rules.test.ts`. Also the test-support block of `eslint.config.js` and its case in `scripts/lint-rules.test.ts`, the README Credits section, and `.gitignore` (`art/previews/`). It never changes `src/sim`, `src/engine`, `src/data`, `api`, `src/ui`, other `scripts/`, `mapping.ts`, `animation.ts`, `animator.ts`, `transitions.ts`, `constants.ts`, `picking.ts`, `witness-parts.ts`, `materials/**` or `WitnessList.tsx`. |
+| `deploy` | `server/**`, `deploy/**`, `dist-server/` (generated). It may also change: `.gitignore` (`dist-server/`, `deploy/*.local.*`); `tsconfig.server.json` (`include` gains `server`); `eslint.config.js` (`ignores` gains `dist-server`, and the Node-server block's `files` gains `server/**/*.ts`); the `node` project `include` of `vite.config.ts` (gains `server/**/*.test.ts`); the Hosting line of `tech.md` and the word "serverless" in its LLM bullet; and the layout (including the `api/narrate.ts` line, reworded to drop "serverless") and dependency rules of `structure.md`. It consumes `POST` and `GET` from `api/narrate.ts` and never changes `api` (including its comment, which `investigation-engine` owns), `src`, `scripts`, `tests`, `package.json` or `.kiro/hooks`. |
 
 A task in one spec must not rewrite another spec's files except to consume a published type. If a change is needed across specs, update the owning spec first.
 

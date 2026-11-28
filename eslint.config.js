@@ -100,7 +100,7 @@ const sceneShippedOnly = [
 ];
 
 export default tseslint.config(
-  { ignores: ['dist', 'node_modules', 'planning', 'coverage'] },
+  { ignores: ['dist', 'dist-server', 'node_modules', 'planning', 'coverage'] },
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
   prettier,
@@ -174,7 +174,7 @@ export default tseslint.config(
   },
   {
     // Server-side code: Node APIs allowed; no UI, scene or planning imports.
-    files: ['api/**/*.ts', 'scripts/**/*.ts'],
+    files: ['api/**/*.ts', 'scripts/**/*.ts', 'server/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',

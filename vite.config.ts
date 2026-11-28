@@ -68,6 +68,7 @@ export default defineConfig(({ mode }) => ({
             'scripts/**/*.test.ts',
             'api/**/*.test.ts',
             'tests/**/*.test.ts',
+            'server/**/*.test.ts',
           ],
         },
       },
