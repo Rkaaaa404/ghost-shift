@@ -44,19 +44,19 @@ describe('CluesPage (12.1 to 12.5)', () => {
     expect(headings).toEqual(['Pinned clues', copy.h.alarmLog, copy.h.notes]);
   });
 
-  it('puts Term_Buttons for PLC and "latched and not acknowledged" beside the alarm log', () => {
+  it('puts one Term_Button, for "latched and not acknowledged", beside the alarm log', () => {
     setup(readyState(data, { cursor: 660 }));
     const log = panelOf(copy.h.alarmLog);
-    expect(
-      within(log).getByRole('button', {
-        name: copy.glossary.termButton('PLC'),
-      }),
-    ).toBeDefined();
     expect(
       within(log).getByRole('button', {
         name: copy.glossary.termButton('latched and not acknowledged'),
       }),
     ).toBeDefined();
+    expect(
+      within(log).queryByRole('button', {
+        name: copy.glossary.termButton('PLC'),
+      }),
+    ).toBeNull();
   });
 
   it('shows the alarm log as printouts and no events list', () => {

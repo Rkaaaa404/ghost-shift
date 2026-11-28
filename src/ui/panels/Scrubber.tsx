@@ -7,12 +7,8 @@ import { useDispatch } from '../state/context';
 
 interface ScrubberProps {
   cursor: number;
-  /** An event earlier than the cursor exists. */
-  hasPrevious: boolean;
   /** The slider element, so the app can move focus to it after the cold open. */
   sliderRef?: Ref<HTMLDivElement>;
-  /** 'track' renders only the slider; the Replay_Deck supplies the rest (default 'full'). */
-  chrome?: 'full' | 'track';
   /** Space and K on the slider call this (5.9). */
   onTogglePlay?: () => void;
 }
@@ -45,14 +41,14 @@ function timeFromPointer(e: PointerEvent<HTMLDivElement>): number | null {
 }
 
 /**
- * The time slider (4.2 to 4.8). Single-key shortcuts are bound on the slider
- * element only (18.2). Pointer drags send at most one `cursorSet` per frame.
+ * The Replay_Deck's time slider (4.2 to 4.8, room-simplification 5.8). It is
+ * the only Scrubber: no buttons and no bounds text. Single-key shortcuts are
+ * bound on the slider element only (18.2). Pointer drags send at most one
+ * `cursorSet` per frame.
  */
 export const Scrubber = memo(function Scrubber({
   cursor,
-  hasPrevious,
   sliderRef,
-  chrome = 'full',
   onTogglePlay,
 }: ScrubberProps): React.JSX.Element {
   const dispatch = useDispatch();
@@ -150,7 +146,7 @@ export const Scrubber = memo(function Scrubber({
   };
 
   const percent = (cursor / WINDOW_END_T) * 100;
-  const track = (
+  return (
     <div
       role="slider"
       tabIndex={0}
@@ -161,7 +157,7 @@ export const Scrubber = memo(function Scrubber({
       aria-valuemax={WINDOW_END_T}
       aria-valuenow={cursor}
       aria-valuetext={wallClock(cursor)}
-      aria-describedby={chrome === 'track' ? 'gs-deck-keys' : 'gs-scrub-help'}
+      aria-describedby="gs-deck-keys"
       onKeyDown={onKeyDown}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -173,43 +169,6 @@ export const Scrubber = memo(function Scrubber({
         style={{ left: `${percent}%` }}
         aria-hidden="true"
       />
-    </div>
-  );
-  if (chrome === 'track') return track;
-  return (
-    <div className="gs-scrubber">
-      <p className="gs-scrub-time gs-mono">
-        <span className="gs-scrub-clock">{wallClock(cursor)}</span>
-      </p>
-      {track}
-      <p className="gs-scrub-bounds gs-muted gs-mono">
-        <span>{copy.scrub.start}</span>
-        <span>{copy.scrub.end}</span>
-      </p>
-      <div className="gs-scrub-buttons">
-        <button
-          type="button"
-          onClick={() => dispatch({ type: 'cursorStepped', delta: -1 })}
-        >
-          {copy.scrub.back}
-        </button>
-        <button
-          type="button"
-          onClick={() => dispatch({ type: 'cursorStepped', delta: 1 })}
-        >
-          {copy.scrub.forward}
-        </button>
-        <button
-          type="button"
-          disabled={!hasPrevious}
-          onClick={() => dispatch({ type: 'previousEvent' })}
-        >
-          {copy.scrub.previousEvent}
-        </button>
-      </div>
-      <p id="gs-scrub-help" className="gs-muted">
-        {copy.scrub.help}
-      </p>
     </div>
   );
 });

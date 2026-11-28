@@ -54,7 +54,7 @@ export function AskBox({ ask }: { ask: Ask }): React.JSX.Element {
           <span className="gs-muted" aria-live="off">
             {copy.askCount(text.length)}
           </span>
-          <button type="submit" disabled={!canAsk}>
+          <button type="submit" className="gs-primary" disabled={!canAsk}>
             {copy.ask.button}
           </button>
         </div>

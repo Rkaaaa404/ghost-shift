@@ -48,6 +48,7 @@ export const ForemanNote = memo(function ForemanNote({
             <button
               ref={primaryRef}
               type="button"
+              className="gs-primary"
               {...(closing ? {} : gotIt)}
               onClick={() => dispatch({ type: 'guideAcknowledged' })}
             >

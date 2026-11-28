@@ -200,28 +200,28 @@ Manual results (browser, GPU) are never invented. A task that needs a browser th
     - _Requirements: 13.3_
   - [x] 10.4 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario` all pass
 
-- [ ] 11. Visual pass
-  - [ ] 11.1 One type scale
+- [x] 11. Visual pass
+  - [x] 11.1 One type scale
     - `theme/app.css`: define the six `--gs-fs-*` properties in a `:root` block. Replace every `font-size` value with the nearest token (body 1rem; `h1` and `.gs-bigclock` `xl`; sheet and page titles `lg`; tags, muted labels, hotspot tags and the deck window `xs`). The cold open title uses `display`.
     - New Node test `src/ui/theme/type-scale.test.ts`: reads `app.css`, finds every `font-size:` declaration, and fails on any that is not `var(--gs-fs-xs|sm|md|lg|xl|display)` outside the `:root` definitions; a self-check on an in-memory sample proves it can fail.
     - Test: `npx vitest run src/ui/theme src/ui/room/RoomScreen.test.tsx`.
     - _Requirements: 9.1, D17_
-  - [ ] 11.2 One primary action per surface
+  - [x] 11.2 One primary action per surface
     - Add `.gs-primary` (background `var(--gs-text)`, text `var(--gs-bg)`, no border, bold) in `app.css`, and the class on: the Play/Pause button, the Ask button in `AskBox`, the Accuse button in `panels/AccusationPanel.tsx`, and the "Got it" or "Close guide" button in `ForemanNote.tsx` (not "Skip guide"). Add the `bg` on `text` pair to `CONTRAST_PAIRS` in `theme/tokens.ts` at 4.5 and let `theme/tokens.test.ts` check it.
     - New `src/ui/room/primary-action.test.tsx`: for the deck, a sheet, the Accuse page and the Foreman_Note (step 1 and closing), `container.querySelectorAll('.gs-primary')` has length 1 (0 for a Surface with none visible); no Surface has two.
     - Test: `npx vitest run src/ui/room/primary-action.test.tsx src/ui/theme`.
     - _Requirements: 9.3, 9.4, D19_
-  - [ ] 11.3 Fewer borders
+  - [x] 11.3 Fewer borders
     - Reduce the border lines of `app.css` to at most `floor(BORDER_BASELINE * 2 / 3)` (the number recorded in task 1.1): panel edges become a background step, list items separated by spacing, sheet sections without a box, the card box gone. Keep printout paper edges, the dashed guide frame and the dashed foreman note, and replace the pressed-state double 4 px border by a bottom bar plus bold text.
     - New Node test `src/ui/theme/borders.test.ts`: counts lines with the pattern of task 1.1 and fails above the limit (write the limit as a named constant with a comment giving the baseline and the date). Self-check on a sample.
     - Check by hand that selected tabs, pressed buttons and pinned state still differ by more than colour (the existing tests for `aria-pressed` styling in `RoomScreen.should.test.tsx` and `Notebook.test.tsx` pass).
     - Test: `npx vitest run src/ui/theme src/ui/room src/ui/notebook`.
     - _Requirements: 9.2, 9.5, 9.6, D18_
-  - [ ] 11.4 Words that must not come back
+  - [x] 11.4 Words that must not come back
     - New `src/ui/removed-copy.test.ts` (Node): fails if `copy` has any of the removed keys of the design's Copy plan; fails if any text in `copy.foreman`, `copy.hints` or `copy.glossary` contains a removed control name (`Start`, `Machines`, `Witnesses`, `1 s`, `Hint button`, `Rewind`).
     - Test: `npx vitest run src/ui/removed-copy.test.ts src/ui/copy-length.test.ts src/ui/copy-rules.test.ts`.
     - _Requirements: 8.5_
-  - [ ] 11.5 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test` all pass
+  - [x] 11.5 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test` all pass
 
 - [ ] 12. Budgets, gate and browser check
   - [ ] 12.1 Simplicity budget tests

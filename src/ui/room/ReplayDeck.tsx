@@ -124,7 +124,7 @@ export const ReplayDeck = memo(function ReplayDeck({
         <button
           ref={playRef}
           type="button"
-          className="gs-deck-play"
+          className="gs-deck-play gs-primary"
           disabled={atEnd}
           {...playGuide}
           onClick={toggle}
@@ -155,13 +155,7 @@ export const ReplayDeck = memo(function ReplayDeck({
       </div>
       <GuideTag target="track" />
       <div className="gs-deck-track" {...trackGuide}>
-        <Scrubber
-          chrome="track"
-          cursor={cursor}
-          hasPrevious={index.previousEventT(cursor) !== null}
-          sliderRef={sliderRef}
-          onTogglePlay={toggle}
-        />
+        <Scrubber cursor={cursor} sliderRef={sliderRef} onTogglePlay={toggle} />
         <TickStrip cursor={cursor} index={index} />
       </div>
       <p id="gs-deck-keys" className="gs-visually-hidden">

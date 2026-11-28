@@ -7,8 +7,8 @@ import { AlarmLog } from '../panels/AlarmLog';
 import { EvidenceBoard } from '../panels/EvidenceBoard';
 import { NotesPanel } from '../panels/NotesPanel';
 
-/** Glossary terms beside the alarm log heading (17.6). */
-const ALARM_TERMS: readonly string[] = ['PLC', 'latched and not acknowledged'];
+/** The glossary term beside the alarm log heading (17.6): the latched tag on the torque warning row. */
+const ALARM_TERM = 'latched and not acknowledged';
 
 /**
  * The Clues page (12.1 to 12.5, room-simplification 7.2): the pinned clues, the
@@ -42,9 +42,7 @@ export function CluesPage({
         heading={copy.h.alarmLog}
         headingExtra={
           <span className="gs-terms">
-            {ALARM_TERMS.map((term) => (
-              <TermButton key={term} term={term} />
-            ))}
+            <TermButton term={ALARM_TERM} />
           </span>
         }
         level={3}

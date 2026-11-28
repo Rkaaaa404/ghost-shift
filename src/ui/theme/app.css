@@ -1,4 +1,16 @@
 /*
+ * Type scale: the only font sizes the theme uses (requirement 9.1).
+ */
+:root {
+  --gs-fs-xs: 0.75rem;
+  --gs-fs-sm: 0.875rem;
+  --gs-fs-md: 1rem;
+  --gs-fs-lg: 1.25rem;
+  --gs-fs-xl: 1.75rem;
+  --gs-fs-display: 2.25rem;
+}
+
+/*
  * Ghost Shift: CRT-terminal theme for the 2D layer.
  * Colour comes only from the --gs-* custom properties that App injects from
  * theme/tokens.ts. Nothing here is a literal colour.
@@ -20,7 +32,7 @@ body {
 body {
   font-family:
     ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace;
-  font-size: 0.95rem;
+  font-size: var(--gs-fs-md);
   line-height: 1.45;
 }
 
@@ -32,12 +44,12 @@ h3 {
 }
 
 h1 {
-  font-size: 1.75rem;
+  font-size: var(--gs-fs-xl);
   text-shadow: 0 0 8px color-mix(in srgb, var(--gs-text) 55%, transparent);
 }
 
 h2 {
-  font-size: 1rem;
+  font-size: var(--gs-fs-md);
   letter-spacing: 0.04em;
 }
 
@@ -75,12 +87,12 @@ button:disabled {
   cursor: not-allowed;
 }
 
-/* Pressed state is shown by a double border as well as by the changed label. */
+/* Pressed state: a bottom bar and bold text, so the mark is a shape and not colour alone. */
 button[aria-pressed='true'],
 [role='radio'][aria-checked='true'],
 [role='switch'][aria-checked='true'] {
-  border-style: double;
-  border-width: 4px;
+  border-bottom: 3px solid var(--gs-text);
+  font-weight: 700;
 }
 
 textarea,
@@ -126,11 +138,10 @@ a,
 .gs-simulated {
   display: inline-block;
   padding: 0.05rem 0.5rem;
-  border: 1px solid var(--gs-amber);
   color: var(--gs-amber);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  font-size: 0.8rem;
+  font-size: var(--gs-fs-xs);
 }
 
 /* Panels: the scanlines are part of the background, so they only darken it. */
@@ -142,7 +153,6 @@ a,
       color-mix(in srgb, var(--gs-bg) 45%, transparent) 2px 3px
     ),
     var(--gs-panel);
-  border: 1px solid var(--gs-border);
   padding: 0.6rem 0.8rem;
   margin: 0 0 0.75rem;
 }
@@ -176,7 +186,7 @@ a,
   align-items: center;
   gap: 1rem;
   color: var(--gs-alarm);
-  font-size: 2.25rem;
+  font-size: var(--gs-fs-display);
   font-weight: 700;
   letter-spacing: 0.12em;
 }
@@ -217,16 +227,11 @@ a,
 }
 
 .gs-cold-open-line {
-  font-size: 1.25rem;
+  font-size: var(--gs-fs-lg);
   margin: 0;
 }
 
 /* Timeline: slider track, thumb and event list. */
-.gs-scrub-time {
-  margin: 0;
-  font-size: 1.6rem;
-}
-
 .gs-scrub-track {
   position: relative;
   height: 2rem;
@@ -247,19 +252,6 @@ a,
   pointer-events: none;
 }
 
-.gs-scrub-bounds {
-  display: flex;
-  justify-content: space-between;
-  margin: 0;
-}
-
-.gs-scrub-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin: 0.4rem 0;
-}
-
 .gs-events {
   list-style: none;
   margin: 0;
@@ -278,7 +270,7 @@ a,
 }
 
 .gs-chart-title {
-  font-size: 0.95rem;
+  font-size: var(--gs-fs-md);
 }
 
 .gs-chart-svg {
@@ -286,7 +278,6 @@ a,
   width: 100%;
   height: auto;
   background: var(--gs-panel);
-  border: 1px solid var(--gs-border);
 }
 
 .gs-band {
@@ -301,7 +292,7 @@ a,
 
 .gs-chart-text {
   fill: var(--gs-muted);
-  font-size: 11px;
+  font-size: var(--gs-fs-xs);
 }
 
 .gs-line {
@@ -339,7 +330,7 @@ a,
 
 .gs-alarm-text {
   fill: var(--gs-alarm);
-  font-size: 11px;
+  font-size: var(--gs-fs-xs);
 }
 
 .gs-cursor-line {
@@ -373,7 +364,7 @@ a,
 }
 
 .gs-radio-description {
-  font-size: 0.8rem;
+  font-size: var(--gs-fs-xs);
 }
 
 .gs-dialog-backdrop {
@@ -410,7 +401,7 @@ a,
 
 /* Wire tap, tables, log, status, notes, board and detail. */
 .gs-frame-title {
-  font-size: 0.9rem;
+  font-size: var(--gs-fs-sm);
   margin: 0.4rem 0 0.2rem;
 }
 
@@ -422,7 +413,7 @@ a,
 }
 
 .gs-field dt {
-  font-size: 0.8rem;
+  font-size: var(--gs-fs-xs);
 }
 
 .gs-field dd {
@@ -442,8 +433,7 @@ a,
 .gs-table th,
 .gs-table td {
   text-align: left;
-  padding: 0.15rem 0.4rem;
-  border-bottom: 1px solid var(--gs-border);
+  padding: 0.3rem 0.4rem;
   vertical-align: top;
 }
 
@@ -487,12 +477,12 @@ a,
 .gs-note-text {
   margin: 0;
   font-family: 'Segoe Print', 'Bradley Hand', 'Chalkboard SE', sans-serif;
-  font-size: 1.05rem;
+  font-size: var(--gs-fs-md);
 }
 
 .gs-note-meta {
   margin-top: 0.3rem;
-  font-size: 0.85rem;
+  font-size: var(--gs-fs-sm);
 }
 
 .gs-board {
@@ -503,7 +493,6 @@ a,
 
 .gs-board-item {
   padding: 0.3rem 0.4rem;
-  border: 1px solid var(--gs-border);
   margin-bottom: 0.3rem;
 }
 
@@ -515,7 +504,7 @@ a,
 
 .gs-detail dt {
   color: var(--gs-muted);
-  font-size: 0.8rem;
+  font-size: var(--gs-fs-xs);
 }
 
 .gs-detail dd {
@@ -579,7 +568,7 @@ a,
 }
 
 .gs-source {
-  font-size: 0.8rem;
+  font-size: var(--gs-fs-xs);
   margin: 0.3rem 0 0;
 }
 
@@ -592,7 +581,7 @@ a,
   align-items: center;
   gap: 0.4rem;
   padding: 0.1rem 0.6rem;
-  font-size: 1.2rem;
+  font-size: var(--gs-fs-lg);
   font-weight: 700;
   letter-spacing: 0.06em;
   border: 2px solid var(--gs-border);
@@ -600,20 +589,17 @@ a,
 
 .gs-verdict-supported {
   color: var(--gs-ok);
-  border-color: var(--gs-ok);
-  border-style: solid;
+  border: 2px solid var(--gs-ok);
 }
 
 .gs-verdict-contradicted {
   color: var(--gs-alarm);
-  border-color: var(--gs-alarm);
-  border-style: dashed;
+  border: 2px dashed var(--gs-alarm);
 }
 
 .gs-verdict-insufficient {
   color: var(--gs-amber);
-  border-color: var(--gs-amber);
-  border-style: dotted;
+  border: 2px dotted var(--gs-amber);
 }
 
 .gs-evidence-list {
@@ -726,7 +712,7 @@ a,
 .gs-trend-points p {
   flex-basis: 100%;
   margin: 0;
-  font-size: 0.8rem;
+  font-size: var(--gs-fs-xs);
 }
 
 .gs-history {
@@ -737,7 +723,6 @@ a,
 .gs-history > li + li {
   margin-top: 0.6rem;
   padding-top: 0.6rem;
-  border-top: 1px dashed var(--gs-border);
 }
 
 /* The "Reduce effects" switch applies the same rules as the OS setting (Should 23.3). */
@@ -752,7 +737,6 @@ html[data-effects='reduced'] *::after {
 /* Replay deck (investigation-room 5): a tape deck in CRT styling. */
 .gs-deck {
   background: var(--gs-panel);
-  border-top: 2px solid var(--gs-border);
   padding: 0.5rem 0.75rem;
 }
 
@@ -770,13 +754,13 @@ html[data-effects='reduced'] *::after {
 
 .gs-bigclock {
   margin: 0;
-  font-size: 28px;
+  font-size: var(--gs-fs-xl);
   line-height: 1.1;
 }
 
 .gs-deck-window {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--gs-fs-xs);
 }
 
 .gs-deck-track {
@@ -796,7 +780,7 @@ html[data-effects='reduced'] *::after {
   min-width: 24px;
   min-height: 24px;
   padding: 0 0.25rem;
-  font-size: 0.75rem;
+  font-size: var(--gs-fs-xs);
   white-space: nowrap;
 }
 
@@ -829,7 +813,7 @@ html[data-effects='reduced'] *::after {
 
 .gs-popover-title {
   margin: 0 0 0.4rem;
-  font-size: 1rem;
+  font-size: var(--gs-fs-md);
 }
 
 .gs-sparkline {
@@ -855,7 +839,6 @@ html[data-effects='reduced'] *::after {
 .gs-conversation > li + li {
   margin-top: 0.75rem;
   padding-top: 0.5rem;
-  border-top: 1px dotted var(--gs-border);
 }
 
 .gs-question {
@@ -863,7 +846,6 @@ html[data-effects='reduced'] *::after {
 }
 
 .gs-shown-again {
-  border: 1px solid var(--gs-border);
   padding: 0 0.35rem;
   font-weight: bold;
 }
@@ -906,7 +888,7 @@ html[data-effects='reduced'] *::after {
 /* Cause lines in the incident report (investigation-room 8.5, D25). */
 .gs-radio-expect {
   display: block;
-  font-size: 0.85rem;
+  font-size: var(--gs-fs-sm);
 }
 
 /* Backdrop, Hotspots, top bar and menu (investigation-room 4, 1, 14). */
@@ -1038,7 +1020,7 @@ html[data-effects='reduced'] *::after {
   top: 100%;
   white-space: nowrap;
   padding: 0 0.25rem;
-  font-size: 0.7rem;
+  font-size: var(--gs-fs-xs);
   line-height: 1.3;
   background: var(--gs-raised);
   color: var(--gs-text);
@@ -1065,7 +1047,6 @@ html[data-effects='reduced'] *::after {
   min-height: 48px;
   padding: 0 0.75rem;
   background: var(--gs-raised);
-  border-bottom: 1px solid var(--gs-border);
 }
 
 .gs-objective {
@@ -1168,7 +1149,6 @@ html[data-effects='reduced'] *::after {
   min-width: 0;
   min-height: 0;
   background: var(--gs-panel);
-  border-left: 2px solid var(--gs-border);
   animation: gs-notebook-in 160ms ease-out;
 }
 
@@ -1220,7 +1200,6 @@ html[data-effects='reduced'] *::after {
   justify-content: space-between;
   gap: 0.5rem;
   padding: 0.4rem 0.6rem 0;
-  border-bottom: 1px solid var(--gs-border);
 }
 
 .gs-tabs {
@@ -1272,11 +1251,10 @@ html[data-effects='reduced'] *::after {
 .gs-machine-card {
   padding: 0.5rem 0.7rem;
   background: var(--gs-raised);
-  border: 1px solid var(--gs-border);
 }
 
 .gs-machine-title {
-  font-size: 1rem;
+  font-size: var(--gs-fs-md);
 }
 
 .gs-reading {
@@ -1285,6 +1263,14 @@ html[data-effects='reduced'] *::after {
 
 .gs-deck-play {
   min-width: 6rem;
+}
+
+/* One primary action per surface (requirement 9.3): the only filled button. */
+.gs-primary {
+  background: var(--gs-text);
+  color: var(--gs-bg);
+  border: 0;
+  font-weight: 700;
 }
 
 /* Below 1280 px the transport labels give way to their glyphs; the accessible names stay. */
@@ -1351,7 +1337,7 @@ button[data-guide-active] {
 .gs-guide-tag {
   display: inline-block;
   padding: 0 0.35rem;
-  font-size: 0.8rem;
+  font-size: var(--gs-fs-xs);
   line-height: 1.4;
   color: var(--gs-text);
   background: var(--gs-raised);
@@ -1386,23 +1372,23 @@ button[data-guide-active] {
 .gs-foreman-label {
   margin: 0;
   color: var(--gs-foremanEdge);
-  font-size: 0.8rem;
+  font-size: var(--gs-fs-xs);
 }
 
 .gs-foreman-step {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: var(--gs-fs-xs);
 }
 
 .gs-foreman-title {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: var(--gs-fs-md);
 }
 
 .gs-foreman-text {
   flex: 1 1 18rem;
   margin: 0;
-  font-size: 0.9rem;
+  font-size: var(--gs-fs-sm);
 }
 
 .gs-foreman-actions {

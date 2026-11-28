@@ -71,6 +71,8 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
   ...pairs('foremanInk', ['foremanBg'], 4.5),
   ...pairs('foremanEdge', ['foremanBg'], 4.5),
   ...pairs('text', ['foremanBg'], 4.5),
+  // The filled primary action: `.gs-primary` text on its background (requirement 9.4).
+  { fg: 'bg', bg: 'text', threshold: 4.5 },
   ...pairs(
     'guide',
     ['bg', 'panel', 'raised', 'paper', 'foremanBg', 'shedBg'],

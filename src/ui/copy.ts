@@ -55,14 +55,6 @@ export const copy = {
 
   scrub: {
     label: 'Scrub time',
-    start: '01:50:00',
-    end: '02:05:00',
-    back: '−1 s',
-    forward: '+1 s',
-    backName: 'Back one second',
-    forwardName: 'Forward one second',
-    previousEvent: 'Previous event',
-    help: 'Arrows: 1 s · Shift+arrows: 10 s · Page Up/Down: 60 s · Home/End: start/end · [ : previous event',
   },
   events: {
     empty: 'No events yet.',

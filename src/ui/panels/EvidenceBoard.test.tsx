@@ -55,10 +55,7 @@ function setup(cursor: number, overrides: Partial<UiState> = {}) {
   return renderWithReducer(
     (s) => (
       <>
-        <Scrubber
-          cursor={s.cursor}
-          hasPrevious={data.index.previousEventT(s.cursor) !== null}
-        />
+        <Scrubber cursor={s.cursor} />
         <SignalChart code="CUR" cursor={s.cursor} index={data.index} />
         <SignalChart code="TMP" cursor={s.cursor} index={data.index} />
         <SignalChart code="SPD" cursor={s.cursor} index={data.index} />

@@ -8,7 +8,23 @@ const css = readFileSync(new URL('./app.css', import.meta.url), 'utf8');
 const noComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
 
 /** Layout lengths app.css uses beside the colour tokens; each needs a default declared in app.css. */
-const LAYOUT_VARIABLES: readonly string[] = ['--gs-deck-height'];
+const LAYOUT_VARIABLES: readonly string[] = [
+  '--gs-deck-height',
+  // Type_Scale sizes (requirement 9.1): lengths declared in app.css's :root block.
+  '--gs-fs-xs',
+  '--gs-fs-sm',
+  '--gs-fs-md',
+  '--gs-fs-lg',
+  '--gs-fs-xl',
+  '--gs-fs-display',
+];
+/** Type_Scale values in rem, read from the :root block, so `var(--gs-fs-*)` sizes can be compared. */
+const TYPE_SCALE_REM = new Map(
+  Array.from(
+    noComments.matchAll(/--gs-fs-([a-z]+)\s*:\s*([\d.]+)rem/g),
+    (m) => [m[1] as string, Number(m[2])] as const,
+  ),
+);
 /** The one animation allowed to be shorter than a second: it plays once as the Notebook opens. */
 const ENTRANCE_ANIMATION = 'gs-notebook-in';
 
@@ -271,9 +287,18 @@ describe('app.css', () => {
       const d = declarations(rule.body);
       if (!d.some((x) => x.property === 'text-shadow')) continue;
       const size = d.find((x) => x.property === 'font-size')?.value ?? '';
-      const rem = /^(\d+(?:\.\d+)?)rem$/.exec(size);
-      expect(rem, `${rule.selector} needs a rem font-size`).not.toBeNull();
-      expect(Number(rem?.[1]) * 16, rule.selector).toBeGreaterThanOrEqual(24);
+      const token = /^var\(--gs-fs-([a-z]+)\)$/.exec(size);
+      const literal = /^(\d+(?:\.\d+)?)rem$/.exec(size);
+      const rem = token
+        ? TYPE_SCALE_REM.get(token[1] as string)
+        : literal
+          ? Number(literal[1])
+          : undefined;
+      expect(
+        rem,
+        `${rule.selector} needs a Type_Scale or rem font-size`,
+      ).toBeDefined();
+      expect(Number(rem) * 16, rule.selector).toBeGreaterThanOrEqual(24);
     }
   });
 });

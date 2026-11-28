@@ -17,10 +17,7 @@ function setup(cursor: number) {
   const out = renderWithReducer(
     (s: UiState) => (
       <>
-        <Scrubber
-          cursor={s.cursor}
-          hasPrevious={data.index.previousEventT(s.cursor) !== null}
-        />
+        <Scrubber cursor={s.cursor} />
         <EventList events={data.index.eventsUpTo(s.cursor)} />
         <output data-testid="cursor">{s.cursor}</output>
       </>
@@ -84,48 +81,24 @@ describe('Scrubber keys (4.2, 4.3, 4.4)', () => {
   });
 
   it('"[" does nothing when focus is not on the slider (18.2)', async () => {
-    const { user, read } = setup(380);
-    await user.click(screen.getByRole('button', { name: copy.scrub.back }));
+    const { user, slider, read } = setup(380);
+    slider.focus();
+    await user.keyboard('{ArrowLeft}');
     expect(read()).toBe(379);
+    slider.blur();
     await user.keyboard('[[');
     expect(read()).toBe(379);
   });
 });
 
-describe('Scrubber buttons (4.4, 4.7)', () => {
-  it('steps one second back and forward', async () => {
-    const { user, read } = setup(660);
-    await user.click(screen.getByRole('button', { name: '−1 s' }));
-    expect(read()).toBe(659);
-    await user.click(screen.getByRole('button', { name: '+1 s' }));
-    await user.click(screen.getByRole('button', { name: '+1 s' }));
-    expect(read()).toBe(661);
-  });
-
-  it('Previous event goes back to the last earlier event and is disabled when there is none', async () => {
-    const { user, read } = setup(380);
-    const prev = screen.getByRole('button', { name: copy.scrub.previousEvent });
-    expect(prev).toBeEnabled();
-    await user.click(prev);
-    expect(read()).toBe(340);
-    // 340 is the first event, so there is nothing earlier.
-    expect(prev).toBeDisabled();
-    await user.click(prev);
-    expect(read()).toBe(340);
-  });
-});
-
-describe('Scrubber aria and text (4.2)', () => {
-  it('exposes the slider values and the window bounds', () => {
+describe('Scrubber aria (4.2)', () => {
+  it('exposes the slider values', () => {
     const { slider } = setup(380);
     expect(slider).toHaveAttribute('tabindex', '0');
     expect(slider).toHaveAttribute('aria-valuemin', '0');
     expect(slider).toHaveAttribute('aria-valuemax', '900');
     expect(slider).toHaveAttribute('aria-valuenow', '380');
     expect(slider).toHaveAttribute('aria-valuetext', '01:56:20');
-    expect(screen.getByText('01:50:00')).toBeInTheDocument();
-    expect(screen.getByText('02:05:00')).toBeInTheDocument();
-    expect(screen.getByText(copy.scrub.help)).toBeInTheDocument();
   });
 });
 
@@ -188,15 +161,13 @@ describe('EventList (4.6, 4.8)', () => {
   });
 });
 
-describe('Scrubber chrome="track" (5.8, 5.9)', () => {
+describe('Scrubber track (5.8, 5.9)', () => {
   function setupTrack(cursor: number, onTogglePlay?: () => void) {
     const out = renderWithReducer(
       (s: UiState) => (
         <>
           <Scrubber
             cursor={s.cursor}
-            hasPrevious={data.index.previousEventT(s.cursor) !== null}
-            chrome="track"
             {...(onTogglePlay === undefined ? {} : { onTogglePlay })}
           />
           <output data-testid="cursor">{s.cursor}</output>
@@ -213,7 +184,6 @@ describe('Scrubber chrome="track" (5.8, 5.9)', () => {
     setupTrack(660);
     expect(screen.getAllByRole('slider')).toHaveLength(1);
     expect(screen.queryAllByRole('button')).toHaveLength(0);
-    expect(screen.queryByText(copy.scrub.help)).toBeNull();
   });
 
   const cases: [string, number][] = [

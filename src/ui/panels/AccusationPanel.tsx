@@ -85,6 +85,7 @@ export function AccusationPanel({
       <p className="gs-muted">{copy.hintsUsed(hintRecord)}</p>
       <button
         type="button"
+        className="gs-primary"
         disabled={selected === null}
         onClick={() => dispatch({ type: 'accused' })}
       >
