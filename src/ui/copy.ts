@@ -243,9 +243,9 @@ export const copy = {
   /** Should (requirements 23 to 27). */
   replayColdOpen: 'Replay cold open',
   reduceEffects: 'Reduce effects',
-  reduceEffectsDescription: 'Turn off animation and flicker',
+  reduceEffectsDescription: 'No animation or flicker',
   view3d: '3D view',
-  view3dDescription: 'Show the 3D shed; off shows the flat drawing',
+  view3dDescription: 'Off shows the flat drawing',
   mute: 'Mute sound',
   unmute: 'Unmute sound',
   revealConfirm: 'This shows the full causal chain.',
@@ -291,7 +291,7 @@ export const copy = {
     hint: 'Hint',
     glossary: 'Glossary',
     stopAtAlarms: 'Stop at alarms',
-    stopAtAlarmsDescription: 'Pause the replay when an alarm sounds',
+    stopAtAlarmsDescription: 'Pause at each alarm',
   },
   deck: {
     heading: 'Replay deck',

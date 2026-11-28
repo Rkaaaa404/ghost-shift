@@ -127,6 +127,27 @@ describe('Menu (1.4)', () => {
     expect(before(stop, close)).toBe(true);
   });
 
+  it('holds Help and Settings in two columns of one wrapper (10.1 fit)', async () => {
+    const { user } = setup();
+    const menu = await openMenu(user);
+    const columns = menu.querySelectorAll<HTMLElement>(
+      '.gs-menu-columns > .gs-menu-column',
+    );
+    expect(columns).toHaveLength(2);
+    expect(
+      within(columns[0]).getByRole('heading', {
+        level: 3,
+        name: copy.menu.help,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(columns[1]).getByRole('heading', {
+        level: 3,
+        name: copy.menu.settings,
+      }),
+    ).toBeInTheDocument();
+  });
+
   it('moves focus in on open and back to the Menu button on Escape', async () => {
     const { user } = setup();
     const button = screen.getByRole('button', { name: copy.room.menu });

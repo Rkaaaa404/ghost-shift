@@ -73,72 +73,80 @@ export function Menu({
   const [keysOpen, setKeysOpen] = useState(false);
   return (
     <Popover title={copy.room.menu} onClose={onClose} className="gs-menu">
-      <h3 className="gs-menu-group">{copy.menu.help}</h3>
-      <ul className="gs-menu-list">
-        <li>
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onHint();
-            }}
-          >
-            {copy.menu.hint}
-          </button>
-        </li>
-        <li>
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onGlossary();
-            }}
-          >
-            {copy.menu.glossary}
-          </button>
-        </li>
-        <li>
-          <button type="button" onClick={() => setKeysOpen(true)}>
-            {copy.menu.keys}
-          </button>
-          {keysOpen ? <KeysDialog onClose={() => setKeysOpen(false)} /> : null}
-        </li>
-        <li>
-          <button
-            type="button"
-            onClick={() => {
-              dispatch({ type: 'guideReplayed' });
-              onClose();
-            }}
-          >
-            {copy.menu.replayGuide}
-          </button>
-        </li>
-      </ul>
-      <h3 className="gs-menu-group">{copy.menu.settings}</h3>
-      <ul className="gs-menu-list">
-        <li>
-          <SeanceSwitch offline={seanceOffline} endpoint={endpoint} />
-        </li>
-        <li>
-          <SoundControl />
-        </li>
-        <li>
-          <ReduceEffectsSwitch />
-        </li>
-        <li>
-          <View3dSwitch />
-        </li>
-        <li>
-          <StopAtAlarmsSwitch on={stopAtAlarms} />
-        </li>
-        <li>
-          <ReplayColdOpenButton enabled={replayEnabled} />
-        </li>
-        <li>
-          <AboutButton />
-        </li>
-      </ul>
+      <div className="gs-menu-columns">
+        <div className="gs-menu-column">
+          <h3 className="gs-menu-group">{copy.menu.help}</h3>
+          <ul className="gs-menu-list">
+            <li>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onHint();
+                }}
+              >
+                {copy.menu.hint}
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onGlossary();
+                }}
+              >
+                {copy.menu.glossary}
+              </button>
+            </li>
+            <li>
+              <button type="button" onClick={() => setKeysOpen(true)}>
+                {copy.menu.keys}
+              </button>
+              {keysOpen ? (
+                <KeysDialog onClose={() => setKeysOpen(false)} />
+              ) : null}
+            </li>
+            <li>
+              <button
+                type="button"
+                onClick={() => {
+                  dispatch({ type: 'guideReplayed' });
+                  onClose();
+                }}
+              >
+                {copy.menu.replayGuide}
+              </button>
+            </li>
+          </ul>
+        </div>
+        <div className="gs-menu-column">
+          <h3 className="gs-menu-group">{copy.menu.settings}</h3>
+          <ul className="gs-menu-list">
+            <li>
+              <SeanceSwitch offline={seanceOffline} endpoint={endpoint} />
+            </li>
+            <li>
+              <SoundControl />
+            </li>
+            <li>
+              <ReduceEffectsSwitch />
+            </li>
+            <li>
+              <View3dSwitch />
+            </li>
+            <li>
+              <StopAtAlarmsSwitch on={stopAtAlarms} />
+            </li>
+            <li>
+              <ReplayColdOpenButton enabled={replayEnabled} />
+            </li>
+            <li>
+              <AboutButton />
+            </li>
+          </ul>
+        </div>
+      </div>
       <button type="button" onClick={onClose}>
         {copy.menu.close}
       </button>

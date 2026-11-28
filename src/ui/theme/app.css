@@ -1084,6 +1084,25 @@ html[data-effects='reduced'] *::after {
 }
 
 /*
+ * Menu layout (investigation-room 17.4, room-simplification 10.1). From 1024 px,
+ * Help and Settings sit side by side in a wider popover, so the Menu fits
+ * without scrolling at 1280×720 and 1024×768 (the popover keeps its max-height
+ * for smaller screens).
+ */
+@media (min-width: 1024px) {
+  .gs-menu {
+    width: min(40rem, calc(100vw - 2rem));
+    max-width: none;
+  }
+
+  .gs-menu-columns {
+    display: grid;
+    grid-template-columns: 1fr 1.5fr;
+    gap: 1.5rem;
+  }
+}
+
+/*
  * Room screen (investigation-room 1, 2, 8, 24). Four grid rows: the top bar,
  * the room, the foreman note row and the replay deck. The page never scrolls;
  * only a Notebook page does (24.5).
