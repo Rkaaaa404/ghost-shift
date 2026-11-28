@@ -176,3 +176,4 @@ Manual results (browser, GPU) are never invented. A task that needs a browser th
     - Press Rewind, −1 s and +1 s and read the clock. Pin `EV-SPD-015610`, `EV-SPD-015611` and `EV-STS-015620-B1` and read the three Proof_Slots. File the motor-heat cause and read the tag, the verdict word and the Next_Line. Read the objective after each Lead.
     - Write the results, the Chrome version and everything not checked into `docs/kiro-log.md`. Do not write a number that was not measured. If the deck is over 120 px, reopen task 3.5 (design Risk 1).
     - _Requirements: 3.3, 3.5, 4.5, 5.5, 10.1, 10.2, 11.5, 15.1, 15.2_
+  - [x] 6.3 Remove the 2D `<Backdrop>` loading placeholder in `RoomView.tsx` so the first frame while the lazy 3D chunk loads does not flash the 2D SVG sketch; keep `<Backdrop>` only as the non-WebGL / unavailable fallback.

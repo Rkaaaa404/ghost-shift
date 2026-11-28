@@ -137,13 +137,6 @@ export function RoomView({
             onSelectWitness={onSelectWitness}
             loader={sceneLoader}
             onUnavailable={onUnavailable}
-            placeholder={
-              <Backdrop
-                model={backdropModel}
-                onSelectWitness={onSelectWitness}
-                showHotspots={false}
-              />
-            }
           />
         </div>
       ) : (

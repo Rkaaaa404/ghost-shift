@@ -237,18 +237,15 @@ describe('scene availability (4.1, 4.2, 4.8)', () => {
     expect(await screen.findAllByRole('button', { name: /,/ })).toHaveLength(7);
   });
 
-  it('shows the drawing without Hotspots while the scene chunk loads', async () => {
+  it('shows no 2D Backdrop while the scene chunk loads', async () => {
     stubWebgl2(true);
     const { container } = setup({ loader: () => new Promise(() => undefined) });
     await act(async () => {
       await Promise.resolve();
     });
-    expect(container.querySelector('svg')).not.toBeNull();
+    expect(container.querySelector('svg')).toBeNull();
+    expect(container.querySelector('.gs-backdrop')).toBeNull();
     expect(container.querySelector('[data-gs-witness]')).toBeNull();
-    expect(container.querySelector('.gs-backdrop')).toHaveAttribute(
-      'aria-hidden',
-      'true',
-    );
     expect(screen.getByRole('main', { name: copy.room.title })).toBeTruthy();
   });
 
@@ -484,7 +481,9 @@ describe('Witness_Markers on the Hotspots (gameplay-clarity 3.4)', () => {
       name: copy.room.hotspotName(WITNESS_NAMES[w], copy.backdrop[w]),
     });
     const id = button.getAttribute('aria-describedby');
-    return id === null ? null : (document.getElementById(id)?.textContent ?? null);
+    return id === null
+      ? null
+      : (document.getElementById(id)?.textContent ?? null);
   };
   const replyAt = (witness: Witness, cursor: number): UiState['testimony'] => [
     { seq: 1, witness, cursor, question: OBSERVE, body: { kind: 'no-answer' } },
