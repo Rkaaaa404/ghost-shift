@@ -124,3 +124,7 @@ Read over SSH, read-only, after the advisor gate. Address omitted.
 - VCN security list: ingress TCP 80 and 443 from `0.0.0.0/0` added with the OCI CLI (existing rules kept, etag-guarded update). No NSG is attached.
 - Check from outside: `http://<domain>/` answers 200 from Caddy's default page.
 - The public IP is reserved (switched from ephemeral with the OCI CLI on 2026-11-28), so it survives a stop. The DNS A record points at the reserved address.
+
+### Last verification (2026-11-28)
+
+Certificate valid to 2027-02-26. Live narrator answers with `source: live`; with `/api/narrate` blocked or the server stopped, cached testimony appears and no error is shown. Reboot: both units return on their own in about 22 s. Exposure audit: 8787 on loopback only, env file `root:root 600`, no key prefix in the journals or any build file. Idle-reclaim policy as accepted (Q2): an external uptime check plus a console sign-in every 30 days, both the user's (task 7.9).

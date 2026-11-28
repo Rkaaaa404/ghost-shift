@@ -3,7 +3,11 @@
 </p>
 
 <p align="center">
-  <img src="docs/media/replay.gif" alt="The replay deck stepping from 01:55:40 to 02:01:00 with the notebook open. The belt slows at 01:56:11, the beacon lights at 01:56:20, the current spikes, and the overtemp trip puts the lights out at 02:00:05." width="900">
+  <b>Play it:</b> <a href="https://ghostshift.rkaaaa.my.id">https://ghostshift.rkaaaa.my.id</a>
+</p>
+
+<p align="center">
+  <img src="docs/media/replay.gif" alt="The replay cursor stepping through the shed from 01:55:40 to 02:01:00. The beacon lights at 01:56:20, and the lights go out at the 02:00:05 overtemp trip." width="900">
 </p>
 
 <p align="center">
@@ -35,20 +39,16 @@ The lesson: **the loudest, latest alarm is rarely the cause.** Everyone blames t
 
 **The shed.** The room is the main screen. A low-poly 3D scene shows Line 3 and replays only what the cursor has reached: the belt slows, the motor glows, the beacon turns when the torque warning latches, and the lights die at the trip. Click or key-select a machine part to question that witness. Without WebGL, a 2D backdrop of the same shed takes over, with the same seven keyboard-reachable hotspots.
 
-**The replay deck** (bottom bar):
+**The witness sheet.** Clicking a machine, or picking it from the keyboard, opens one sheet for that witness: its readings in plain words with a sparkline, its testimony with evidence IDs, and a Pin button. The raw Modbus wire tap sits under "Under the hood" inside the sheet.
 
-- Rewind, step back, play or pause, step forward, and jump to the end of the known night.
-- Speeds of 1x, 4x and 16x. At 16x the whole night plays in under a minute.
-- Previous event, a track with alarm ticks up to the cursor, and a big clock.
-- A "Stop at alarms" switch that pauses playback when the cursor reaches an alarm.
-- Any manual move of the cursor pauses playback.
+**The replay deck** (bottom bar): Play or pause, a speed toggle (1x, 4x, 16x; at 16x the whole night plays in under a minute), a track with alarm ticks up to the cursor, and a big clock. Step, previous event and "Stop at alarms" are keyboard shortcuts, listed in Menu → Keys. Any manual move of the cursor pauses playback.
+
+**The menu.** The top bar holds the objective, the Notebook button and one Menu button. Hint, Glossary, Keys, Replay the guide and the settings (offline séance, sound, reduce effects, 3D view, stop at alarms) live in the menu.
 
 **The notebook** (opens over the room, and beside it at 1280 px and wider):
 
 | Tab | What is there |
 |---|---|
-| Machines | Plain-language readings with sparklines. The raw Modbus wire tap sits under the hood. |
-| Witnesses | One conversation per witness. Testimony cites evidence IDs. |
 | Clues | Your pinned evidence, plus the alarm log and shift notes as printouts. |
 | Accuse | The incident report, the verdict and, when it is allowed, the coroner's report. |
 
@@ -132,39 +132,36 @@ Three parts that don't usually meet:
       <sub><b>Cold open.</b> The alarm sounds and the case file opens.</sub>
     </td>
     <td width="50%" valign="top">
-      <img src="docs/media/room.png" alt="The shed at 01:56:26 with the replay deck at the bottom." width="100%"><br>
-      <sub><b>The shed.</b> Line 3 at 01:56:26, with the replay deck below.</sub>
+      <img src="docs/media/room.png" alt="The shed at 01:56:26 with the beacon lit and the replay deck at the bottom." width="100%"><br>
+      <sub><b>The shed.</b> Line 3 at 01:56:26, with the beacon lit and the replay deck below.</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/media/guide.png" alt="The night foreman's first guided step, with the notebook open." width="100%"><br>
+      <img src="docs/media/guide.png" alt="The night foreman's first guided step, shown over the shed with the replay deck below." width="100%"><br>
       <sub><b>The night foreman.</b> A guide note, not evidence. It waits for your action.</sub>
     </td>
     <td width="50%" valign="top">
-      <img src="docs/media/machines.png" alt="The Machines page in plain words with sparklines." width="100%"><br>
-      <sub><b>Machines.</b> Plain-language readings with sparklines.</sub>
+      <img src="docs/media/witness.png" alt="The Belt's Witness_Sheet at 01:56:10, with its speed reading, a sparkline, cited testimony and Pin buttons." width="100%"><br>
+      <sub><b>Witness sheet.</b> Click a machine in the room. The Belt answers in a sheet, and every claim cites evidence IDs.</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/media/witness.png" alt="The Belt's cited testimony on the Witnesses page." width="100%"><br>
-      <sub><b>Witnesses.</b> The Belt answers, and every claim cites evidence IDs.</sub>
+      <img src="docs/media/clues.png" alt="Three pinned clues on the Clues page: two belt speed readings and the torque warning bit." width="100%"><br>
+      <sub><b>Clues.</b> Pinned evidence, with the alarm log as printouts.</sub>
     </td>
     <td width="50%" valign="top">
-      <img src="docs/media/clues.png" alt="Pinned clues and alarm printouts on the Clues page." width="100%"><br>
-      <sub><b>Clues.</b> Pinned evidence and the alarm log as printouts.</sub>
+      <img src="docs/media/verdict.png" alt="A SUPPORTED verdict on the Accuse page, with the start of the coroner's report below it." width="100%"><br>
+      <sub><b>Verdict.</b> SUPPORTED after the pinned clues back the conveyor jam.</sub>
     </td>
   </tr>
   <tr>
-    <td width="50%" valign="top">
-      <img src="docs/media/verdict.png" alt="A SUPPORTED verdict with the coroner's report." width="100%"><br>
-      <sub><b>Verdict.</b> SUPPORTED, with the coroner's report.</sub>
-    </td>
     <td width="50%" valign="top">
       <img src="docs/media/backdrop.png" alt="The 2D backdrop of the shed, used when WebGL is unavailable." width="100%"><br>
       <sub><b>2D backdrop.</b> The same case without WebGL.</sub>
     </td>
+    <td width="50%"></td>
   </tr>
 </table>
 
@@ -290,7 +287,7 @@ A reply that fails is dropped, and the game falls back to cached testimony and t
 <summary>How to solve Case 1 (spoilers)</summary>
 
 1. Dismiss the cold open and follow the foreman, or skip the guide. Open the notebook's Accuse tab and accuse "Motor overheated". The checker says **contradicted** and lists the belt speed drop, the torque warning and the current rise that came first.
-2. On the replay deck, go to 01:56:10 and pin the normal belt speed from the Machines or Witnesses page. Step forward to 01:56:11 and pin the drop. At 01:56:20, pin the torque warning from the alarm log on the Clues page.
+2. On the replay deck, go to 01:56:10 and pin the normal belt speed from The Belt's witness sheet. Step forward to 01:56:11 and pin the drop. At 01:56:20, pin the torque warning from the alarm log on the Clues page.
 3. On the Accuse tab, choose "Conveyor jammed", attach your pins and file the report. The verdict is **supported**, and the coroner's report walks the causal chain with your pins marked.
 
 </details>
@@ -303,7 +300,7 @@ src/engine/         causal checker, narrator, response validator, blocked terms
 src/data/           Case 1: scenario, bands, notes, cached testimony
 src/ui/             React app: state, panels, charts, wire tap, evidence board, verdict, audio
 src/ui/room/        room screen, replay deck, 2D backdrop, top bar, menu
-src/ui/notebook/    notebook shell and its pages (Machines, Witnesses, Clues, Accuse)
+src/ui/notebook/    notebook shell and its two pages (Clues, Accuse)
 src/ui/onboarding/  night foreman guide, glossary, hints
 src/scene/          three.js + react-three-fiber PSX scene, loaded lazily
 api/                serverless narrate endpoint and server-only Gemini provider

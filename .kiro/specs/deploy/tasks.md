@@ -191,7 +191,7 @@ A task is done when its own acceptance commands pass and, for repository changes
     - Remote: `ss -ltn` (expect `127.0.0.1:8787`, never `0.0.0.0:8787` or `*:8787`); `sudo stat -c '%U:%G %a' /etc/ghost-shift/env` and `sudo stat -c '%U:%G %a' /etc/ghost-shift` (expect `root:root 600`, `root:root 700`); `sudo grep -c '^GEMINI_API_KEY=.' /etc/ghost-shift/env` (expect `1`); `sudo journalctl -u ghost-shift --no-pager | grep -c 'AIza'` and `sudo journalctl -u caddy --no-pager | grep -c 'AIza'` (expect `0` each); `systemctl show ghost-shift -p Environment` (expect no `GEMINI`; prints only the `Environment=` lines, not the file). Never print the journal.
     - Local: `Test-NetConnection <host> -Port 8787` (expect `TcpTestSucceeded : False`); `Get-ChildItem dist, dist-server, .kiro, deploy, server -Recurse -File | Select-String -Pattern 'AIza' -List` finds nothing (the pattern is the prefix of Google API keys; print file names only, never matched lines). Confirms F10 (the service runs, so systemd read the root-only file).
     - _Requirements: 1.7, 5.1, 7.2, 8.4_
-  - [ ] 7.8 Final gate and log
+  - [x] 7.8 Final gate and log
     - ```powershell
       foreach ($c in 'typecheck','lint','test','test:scenario','build') { npm run $c; if ($LASTEXITCODE -ne 0) { throw "npm run $c failed" } }
       ```
