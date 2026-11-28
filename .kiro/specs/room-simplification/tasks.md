@@ -223,16 +223,16 @@ Manual results (browser, GPU) are never invented. A task that needs a browser th
     - _Requirements: 8.5_
   - [x] 11.5 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test` all pass
 
-- [ ] 12. Budgets, gate and browser check
+- [x] 12. Budgets, gate and browser check
   - [x] 12.1 Simplicity budget tests
     - New `src/ui/room/simplicity.test.tsx`: with `openRoom()` (guide skipped, Backdrop, Cursor 660), press Tab from the top of the page and count distinct stops until focus wraps: at most 7, and the list is exactly Notebook_Button, Menu, Room_Witness_Control, Play, Speed_Button, Track, alarm toolbar. The banner has exactly two buttons, Notebook then Menu. The deck has the four interactive items. The Notebook has two tabs. Each failing assertion prints the stops it found.
     - Test: `npx vitest run src/ui/room/simplicity.test.tsx`.
     - _Requirements: 11.7, 5.1, 7.1, 1.1_
-  - [ ] 12.2 Full gate
+  - [x] 12.2 Full gate
     - Run `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario` and `npm run build` (this runs `check-bundle`); delete `dist/` after. Run every `*.pbt.test.ts(x)` file this spec added or changed once more, one at a time.
     - Write the file and test counts next to the baseline of task 1.1, and the property file count (it must not be lower than the baseline).
     - _Requirements: 12.5, 13.1, 13.2_
-  - [ ] 12.3 Browser verification (left unchecked if the run cannot drive Chrome)
+  - [x] 12.3 Browser verification (left unchecked if the run cannot drive Chrome)
     - Build and serve: `npm run build`, then `npx vite preview` in the background. Drive headless Chrome through DevTools (as in the `investigation-room` 14.2 check) with throwaway scripts in the OS temp directory, not in the repo.
     - For each of 1280×720 and 1024×768, and each state of requirement 10.1 (nothing open; sheet open on a sensor, on The Logbook and on The Day Shift; Notebook open on Clues and on Accuse; Foreman_Note showing; Menu open; Hint open; Glossary open) evaluate the snippet of the design's Verification plan. Record `doc`, `room`, `top` and `deck`. Pass when `doc` and `room` are true, `top` is at most 48 and `deck` at most 120.
     - Press Tab from the top of the page and count the stops until focus wraps, with the scene and with `--disable-3d-apis` (Backdrop). Pass at seven or fewer.

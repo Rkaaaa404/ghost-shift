@@ -69,6 +69,8 @@ describe('scene.css Witness_List layout', () => {
     const button = rule(BUTTON);
     expect(button).toMatch(/width:\s*1px/);
     expect(button).toMatch(/height:\s*1px/);
+    expect(button).toMatch(/min-width:\s*0/);
+    expect(button).toMatch(/min-height:\s*0/);
     expect(button).toMatch(/overflow:\s*hidden/);
     expect(button).toMatch(/clip-path:\s*inset\(50%\)/);
     expect(button).toMatch(/white-space:\s*nowrap/);
