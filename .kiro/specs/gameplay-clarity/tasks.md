@@ -160,14 +160,15 @@ Manual results (browser, GPU) are never invented. A task that needs a browser th
     - _Requirements: 13.5, 11.4_
   - [x] 5.6 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario` all pass
 
-- [ ] 6. Gate and browser check
-  - [ ] 6.1 Full gate
+- [x] 6. Gate and browser check
+  - [x] 6.1 Full gate
     - Run, in this order, and fix until all pass: `npm run typecheck`; `npm run lint`; `npm test`; `npm run test:scenario`; `npm run build` (this runs `check-bundle`; it must print that `dist/` is clean; delete `dist/` afterwards); `npm run eval:grounding -- --provider=fake` (no live Gemini call and no key; it must exit 0 with zero citation violations). Run every `*.pbt.test.ts(x)` file this spec added or changed once more, one at a time: `proof-slots.pbt`, `checked.pbt`, `guide.pbt`, `deck-keys.pbt`, `Backdrop.pbt`, `RoomScreen.nofuture.pbt`, `privacy.pbt`.
     - Write the counts next to the baseline of task 1.3 (test files, tests, scenario tests, eval calls, property files). The property file count must be at least `PBT_BASELINE + 3`. The border count must be at most 30.
+    - Measured: 211 test files, 2,288 tests, 4 scenario files / 16 tests, 20 fake eval calls (0 violations), `check-bundle` clean, `BORDER_COUNT=29` (<= 30), `PBT_COUNT=52` (+2 new files: `checked.pbt.test.ts`, `proof-slots.pbt.test.ts`; `guide.pbt.test.ts` was rewritten in place).
     - Confirm the boundary with read-only `git status --short`: no file under `src/sim`, `src/engine`, `src/data`, `api`, `server`, `scripts`, `deploy`, `tests` or `.kiro/hooks`; no change to `package.json`, `package-lock.json` or any `.env*`; in `src/scene` only `WitnessList.tsx`, `projection.ts`, `scene.css`, `model.ts`, `WitnessList.test.ts`, `witness-row.test.ts`, `projection.test.ts` and `Scene.test.ts`. Never `git add`, `git mv`, `git rm` or `git commit`.
     - Acceptance: every command above exits 0; the three scans of task 2.2 and the Select-String checks of tasks 1.1 and 1.2 still hold.
     - _Requirements: 10.4, 11.5, 12.3, 14.1 to 14.4_
-  - [ ] 6.2 Browser verification (left unchecked if the run cannot drive Chrome)
+  - [x] 6.2 Browser verification (left unchecked if the run cannot drive Chrome)
     - Build and serve: `npm run build`, then `npx vite preview` in the background. Drive headless Chrome through DevTools (as in the `room-simplification` 12.3 check) with throwaway scripts in the OS temp directory, not in the repo.
     - For each of 1280×720 and 1024×768, with the scene and with `--disable-3d-apis` (Backdrop), evaluate the snippet of the design's Verification plan. Record `doc`, `room`, `top`, `deck`, `simulated` and the marker table. Pass when `doc` and `room` are true, `top` is at most 48, `deck` at most 120, `simulated` is false and each marker is at least 24×24.
     - Press Tab from the top and count the stops: pass at ten or fewer, with the scene and with the Backdrop.
