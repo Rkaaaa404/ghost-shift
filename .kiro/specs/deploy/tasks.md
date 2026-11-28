@@ -118,7 +118,7 @@ A task is done when its own acceptance commands pass and, for repository changes
   - [x] 4.3 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test` pass. Append a `docs/kiro-log.md` row (plan output reviewed, `tar.exe` archive check result).
 
 - [ ] 5. VM setup (the user, then gated steps)
-  - [ ] 5.0 **USER**: Oracle console, DNS and Google account (no agent; the VM already exists, so there is no create step)
+  - [x] 5.0 **USER**: Oracle console, DNS and Google account (no agent; the VM already exists, so there is no create step)
     - In the Oracle console, check the existing instance: it is the `VM.Standard.A1.Flex` shape with at most 2 OCPU, 12 GB and a boot volume of at most 50 GB, and it is Always Free-eligible. Check that its public IP is reserved so it survives a stop. Check that no resource in the account is outside Always Free (Requirement 8.5). Do not create, resize or replace the VM.
     - VCN security list or NSG: ingress TCP 80 and 443 from anywhere; TCP 22 from the user's own address range; nothing else.
     - DNS: at the DNS host of the domain the user owns (Q1), an A record for the chosen name pointing to the VM's public IP. Confirm with `Resolve-DnsName <domain>` (an agent may run this; `<domain>` is read from the Deploy_Config as the conventions say).
@@ -126,12 +126,12 @@ A task is done when its own acceptance commands pass and, for repository changes
     - Create `deploy/deploy.local.conf` (git-ignored) or set the environment variables `GS_DEPLOY_HOST`, `GS_DEPLOY_USER`, `GS_DEPLOY_KEY`, `GS_DOMAIN`, optionally `GS_DEPLOY_PORT`. The values describe the existing VM; the user fills them in from their existing SSH setup. An executor never opens anything under `oracle-vm/keys/`.
     - Acceptance (the user's word, plus `Resolve-DnsName` by an agent): the VM is `RUNNING` and Always Free-eligible, the DNS name resolves to its IP, the budget alert exists, the Deploy_Config is in place.
     - _Requirements: 7.1, 7.2, 7.5, 8.4, 8.5, A1_
-  - [ ] 5.1 **ADVISOR GATE: ask the user first.** First SSH and read-only facts
+  - [x] 5.1 **ADVISOR GATE: ask the user first.** First SSH and read-only facts
     - The VM exists (Q5), so this task reads its release and login; it chooses nothing. Connect with the Deploy_Config values, or with `oracle-vm/connect.ps1` if the user prefers; the user says which at the gate.
     - Remote commands (all read-only): `uname -m`; `lsb_release -ds`; `id`; `sudo -n true && echo sudo-ok`; `df -h /`; `free -m`; `sudo iptables -S INPUT`; `systemctl is-active caddy ghost-shift` (expected inactive or unknown); `ss -ltn`.
     - Confirms F6 (are 80 and 443 rejected?), F7 (`sudo-ok`), the CPU is `aarch64`, and records the Ubuntu release and the login name (Q5). If the login is not the `GS_DEPLOY_USER` of the Deploy_Config, stop and tell the user. Record the answers in `deploy/README.md`, section "Confirmed facts", without the address.
     - _Requirements: 7.4_
-  - [ ] 5.2 **ADVISOR GATE: ask the user first.** Install Node, Caddy and the folders (installs packages)
+  - [x] 5.2 **ADVISOR GATE: ask the user first.** Install Node, Caddy and the folders (installs packages)
     - Node, same major as local (task 1.1), arm64 build from the official site, checked against the SHA-256 in the release's `SHASUMS256.txt`:
       `cd /tmp && curl -fsSLO https://nodejs.org/dist/v<VERSION>/node-v<VERSION>-linux-arm64.tar.xz && curl -fsSLO https://nodejs.org/dist/v<VERSION>/SHASUMS256.txt && grep ' node-v<VERSION>-linux-arm64.tar.xz$' SHASUMS256.txt | sha256sum -c - && sudo tar -C /usr/local --strip-components=1 -xJf node-v<VERSION>-linux-arm64.tar.xz && rm -f node-v<VERSION>-linux-arm64.tar.xz SHASUMS256.txt && /usr/local/bin/node --version`
     - Caddy, from its official apt repository (follow the current instructions on caddyserver.com, "Install → Debian, Ubuntu, Raspbian"), then `caddy version`; `systemctl is-enabled caddy`. If the instructions have changed, stop and ask. Confirms F8.
@@ -139,11 +139,11 @@ A task is done when its own acceptance commands pass and, for repository changes
     - Nothing else is installed.
     - Acceptance: `/usr/local/bin/node --version` prints the expected version; `caddy version` prints; the four directories exist with the owners above (`stat -c '%U:%G %a %n'`).
     - _Requirements: 7.3, 7.4_
-  - [ ] 5.3 **ADVISOR GATE: ask the user first.** Instance firewall for ports 80 and 443
+  - [x] 5.3 **ADVISOR GATE: ask the user first.** Instance firewall for ports 80 and 443
     - Only if 5.1 showed 80 or 443 rejected. Insert two accept rules for TCP 80 and 443 before the REJECT rule in `INPUT`, save them so they survive reboot using the method the image supports (for example `netfilter-persistent save`), and show the resulting `sudo iptables -S INPUT`. State each command to the user before running it. Do not open 8787 and do not touch port 22 rules.
     - Acceptance: `sudo iptables -S INPUT` shows accept rules for dports 80 and 443; after the first deploy (6.1) the site answers from outside.
     - _Requirements: 7.2, 7.4_
-  - [ ] 5.4 **ADVISOR GATE: ask the user first, then USER types the key.** Create the Env_File
+  - [x] 5.4 **ADVISOR GATE: ask the user first, then USER types the key.** Create the Env_File
     - Precondition: the user has said the Google budget alert is set (5.0).
     - Executor step: `scp` `deploy/ghost-shift.env.template` to `~/gs-stage/`, then over SSH `sudo install -m 600 -o root -g root "$HOME/gs-stage/ghost-shift.env.template" /etc/ghost-shift/env` (the template holds no key and is LF-only).
     - **USER** step in their own interactive SSH session: `read -rs -p 'Key: ' K; echo; printf 'GEMINI_API_KEY=%s\n' "$K" | sudo tee -a /etc/ghost-shift/env >/dev/null; unset K`. The user pastes the key at the silent prompt. The executor never sees it.

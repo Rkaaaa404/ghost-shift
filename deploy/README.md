@@ -101,3 +101,26 @@ Checked on the dev machine on 2026-11-28. Versions are the values `node`, `npm`,
 | `caddy`                    | Not installed on the dev machine. Nothing was installed.                                                   |
 
 The client code is in `src/ui/narration/`. `router.ts` posts to the relative path `/api/narrate` with `POST` and a JSON body built by `request-body.ts` (`buildNarrateBody`). It probes the route with `GET`, and it accepts only a 405 with a JSON content type (`probeEndpoint`). When a live call fails, times out, returns a non-200 status or gives an invalid reply, `routeQuestion` answers from the local narrator (`narrate()` with the cache, then templates). The player sees testimony with no error message.
+
+### VM facts (task 5.1, 2026-11-28)
+
+Read over SSH, read-only, after the advisor gate. Address omitted.
+
+| Fact | Value |
+| --- | --- |
+| Release | Ubuntu 24.04.5 LTS |
+| CPU | `aarch64`, 2 cores; 11 GiB RAM; 45 GB root disk (6% used) |
+| Login | `ubuntu`, matches `GS_DEPLOY_USER`; `sudo -n true` succeeds (F7) |
+| Instance firewall | `iptables` INPUT accepts 22 and rejects everything else, so 80 and 443 are closed (F6: yes, task 5.3 needed). No ufw or firewalld |
+| Already present | No Node, npm, Caddy, nginx, Apache or Docker; listening only on 22 (sshd), 111 (rpcbind) and local DNS |
+| DNS | `ghostshift.<domain>` A record, DNS only (not proxied), resolves to the VM through Cloudflare and 1.1.1.1 |
+
+### VM setup done (tasks 5.2 and 5.3, 2026-11-28)
+
+- Node v26.4.0 (npm 11.17.0) from nodejs.org, SHA-256 checked, in `/usr/local`. The minimal image lacked `libatomic1`, which Node needs; it was installed from apt.
+- Caddy v2.11.9 from the official Cloudsmith apt repository; enabled and active.
+- Folders: `/opt/ghost-shift`, `/var/www/ghost-shift/dist`, `~/gs-stage` (`ubuntu:ubuntu 755`) and `/etc/ghost-shift` (`root:root 700`).
+- Instance firewall: accept rules for TCP 80 and 443 inserted before the REJECT rule and saved with `netfilter-persistent save`.
+- VCN security list: ingress TCP 80 and 443 from `0.0.0.0/0` added with the OCI CLI (existing rules kept, etag-guarded update). No NSG is attached.
+- Check from outside: `http://<domain>/` answers 200 from Caddy's default page.
+- The public IP is reserved (switched from ephemeral with the OCI CLI on 2026-11-28), so it survives a stop. The DNS A record points at the reserved address.
