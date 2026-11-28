@@ -63,20 +63,20 @@ describe('ObjectiveTracker (14.1 to 14.7)', () => {
     expect(names).toEqual([
       'Guide 1/7: What happened',
       'Guide 2/7: Play the replay',
-      'Guide 3/7: Open the notebook',
-      'Guide 4/7: The loudest alarm is not always the cause',
-      'Guide 5/7: Ask a machine',
-      'Guide 6/7: Pin a clue',
+      'Guide 3/7: The loudest alarm is not always the cause',
+      'Guide 4/7: Ask a machine',
+      'Guide 5/7: Pin a clue',
+      'Guide 6/7: Open the notebook',
       'Guide 7/7: Accuse',
     ]);
   });
 
-  it('keeps the whole step 4 text as the accessible name and the tooltip', () => {
+  it('keeps the whole step 3 text as the accessible name and the tooltip', () => {
     const text = objectiveText({
       ...base,
-      guide: { status: 'running', step: 4, baselineT: null },
+      guide: { status: 'running', step: 3, baselineT: null },
     });
-    expect(text).toBe('Guide 4/7: The loudest alarm is not always the cause');
+    expect(text).toBe('Guide 3/7: The loudest alarm is not always the cause');
     render(<ObjectiveTracker text={text} />);
     const line = screen.getByRole('group', { name: text });
     expect(line).toHaveAttribute('title', text);

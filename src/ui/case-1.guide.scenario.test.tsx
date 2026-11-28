@@ -7,7 +7,7 @@ import {
   memoryPreferences,
   renderApp,
 } from './test-support/render';
-import { openPage, openWitness, section, sheet } from './test-support/room';
+import { openWitness, section, sheet } from './test-support/room';
 import { fakeTicker } from './test-support/ticker';
 
 type User = ReturnType<typeof renderApp>['user'];
@@ -95,7 +95,7 @@ describe('Case 1, the guided first case with the keyboard alone (4.9, 21.3, 22.1
     await user.keyboard('{Enter}');
     expectStep(2);
 
-    // (2) Home on the Track, speed 16x, then Play. Playing completes the step; the guide never waits on a timer.
+    // (2) Home on the Track, speed 16x, then Play. Playing completes step 2; the guide never waits on a timer.
     await tabTo(user, copy.scrub.label);
     await user.keyboard('{Home}');
     expect(cursor()).toBe(0);
@@ -111,7 +111,8 @@ describe('Case 1, the guided first case with the keyboard alone (4.9, 21.3, 22.1
     expect(document.activeElement).toHaveAccessibleName(copy.deck.play);
     await user.keyboard('{Enter}');
     expectStep(3);
-    // A few seconds of tape at 16x, then Pause.
+
+    // (3) A few seconds of tape at 16x, then Pause. The tape alone does not complete step 3.
     act(() => {
       vi.advanceTimersByTime(3000);
     });
@@ -125,21 +126,16 @@ describe('Case 1, the guided first case with the keyboard alone (4.9, 21.3, 22.1
     });
     expect(cursor()).toBe(paused);
     expectStep(3);
+    // No alarm is visible at this Cursor, so the note gives the variant without "the last alarm".
+    expect(within(note()).getByText(copy.foreman.step3NoAlarm)).toBeDefined();
 
-    // (3) Open the Notebook.
-    await tabTo(user, copy.room.notebook);
-    await user.keyboard('{Enter}');
-    expect(document.activeElement).toHaveAttribute('role', 'tab');
+    // Move the Cursor back before the first alarm: Home on the Track. Step 3 began before the alarm, so this move completes it.
+    await tabTo(user, copy.scrub.label);
+    await user.keyboard('{Home}');
+    expect(cursor()).toBe(0);
     expectStep(4);
 
-    // (4) No alarm is visible at the Cursor, so the note says so and one step back on the Track completes it.
-    expect(within(note()).getByText(copy.foreman.step4NoAlarm)).toBeDefined();
-    await tabTo(user, copy.scrub.label);
-    await user.keyboard('{ArrowLeft}');
-    expect(cursor()).toBe(paused - 1);
-    expectStep(5);
-
-    // (5) Ask The Belt from its Hotspot and read the reply.
+    // (4) Ask The Belt from its Hotspot and read the reply. The reply completes step 4.
     await tabTo(user, copy.room.hotspotName('The Drive', copy.backdrop.drive));
     await press(user, '{ArrowRight}', 2);
     expect(document.activeElement).toHaveAccessibleName(
@@ -152,41 +148,43 @@ describe('Case 1, the guided first case with the keyboard alone (4.9, 21.3, 22.1
         '.gs-conversation',
       ) as HTMLElement;
     expect(
-      await within(log()).findByText(
-        copy.conversation.askedAt(wallClock(paused - 1)),
-      ),
+      await within(log()).findByText(copy.conversation.askedAt(wallClock(0))),
     ).toBeDefined();
     expect(log().querySelectorAll('.gs-claims li').length).toBeGreaterThan(0);
-    expectStep(6);
+    expectStep(5);
 
-    // Go to 370 (01:56:10) on the Track: Home, Page Up x6, Shift+Right.
+    // (5) Go to 370 (01:56:10) on the Track: Home, Page Up x6, Shift+Right. Pin The Belt's reading from its Witness_Sheet.
     await tabTo(user, copy.scrub.label);
     await user.keyboard('{Home}');
     await press(user, '{PageUp}', 6);
     await user.keyboard('{Shift>}{ArrowRight}{/Shift}');
     expect(cursor()).toBe(370);
-    expectStep(6);
-
-    // (6) Pin a reading: the belt at 370, from its Witness_Sheet. The Notebook is closed here.
+    expectStep(5);
     await openWitness(user, 'belt');
     const first = await tabTo(user, `Pin EV-SPD-${idTime(370)}`);
     await user.keyboard(' ');
     expect(first).toHaveAccessibleName(`Unpin EV-SPD-${idTime(370)}`);
-    expectStep(7);
+    expectStep(6);
 
-    // (7) The other two pins of 27.3, then accuse "Conveyor jammed".
+    // The second reading of 27.3, pinned from the same sheet before the Notebook opens (it closes the sheet).
     await tabTo(user, copy.scrub.label);
     await user.keyboard('{ArrowRight}');
     expect(cursor()).toBe(371);
     await tabTo(user, `Pin EV-SPD-${idTime(371)}`);
     await user.keyboard(' ');
+    expectStep(6);
+
+    // (6) Open the Notebook. Step 6 completes on the opening.
+    await tabTo(user, copy.room.notebook);
+    await user.keyboard('{Enter}');
+    expect(document.activeElement).toHaveAttribute('role', 'tab');
+    expectStep(7);
+
+    // (7) The third pin, the alarm printout at 380, then accuse "Conveyor jammed".
     await tabTo(user, copy.scrub.label);
     await press(user, '{ArrowRight}', 9);
     expect(cursor()).toBe(380);
-    await openPage(user, 'clues');
-    expect(document.activeElement).toHaveAccessibleName(
-      copy.notebook.cluesTab(2),
-    );
+    await tabTo(user, copy.notebook.cluesTab(2), 'tab');
     await tabTo(user, 'Pin EV-STS-015620-B1');
     await user.keyboard(' ');
     expectStep(7);

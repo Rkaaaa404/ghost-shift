@@ -428,18 +428,19 @@ export const copy = {
     close: 'Close guide',
     tag: (target: string): string => `Next: ${target}`,
     /** The target named in each step's tag. */
+    /** The name of the control each step's tag names, by the guide target it points at. */
     tags: [
       'Got it',
-      'Speed, then Play',
-      'Notebook',
+      'Track, speed, then Play',
       'the track',
       'a machine',
       'a Pin button',
+      'Notebook',
       'Accuse',
     ] as readonly string[],
     announce: (n: number, title: string, text: string): string =>
       `Night foreman, step ${n} of 7: ${title}. ${text}`,
-    /** Steps 1 to 7. Step 4's text is the variant for a visible alarm. */
+    /** Steps 1 to 7 in order. Step 3's text is the variant for a visible alarm. */
     steps: [
       {
         title: 'What happened',
@@ -447,32 +448,32 @@ export const copy = {
       },
       {
         title: 'Play the replay',
-        text: 'This deck replays the night like a tape. Press the speed button until it shows 16x, then press Play. At 16x the whole night plays in under a minute.',
-      },
-      {
-        title: 'Open the notebook',
-        text: 'Your notebook holds every machine’s readings, your conversations and your clues. Open it.',
+        text: 'This deck replays the night like a tape. Click the left end of the track to rewind. Press the speed button until it shows 16x, then press Play. At 16x the whole night plays in under a minute.',
       },
       {
         title: 'The loudest alarm is not always the cause',
-        text: 'The last alarm is the loudest one. Trouble usually starts earlier and quieter. Go back before the first alarm. Use the track or the left arrow to find the reading that left normal first.',
+        text: 'The last alarm is the loudest one. Trouble usually starts earlier and quieter. Click the track or press the left arrow to go back before the first alarm. Find the reading that left normal first.',
       },
       {
         title: 'Ask a machine',
-        text: 'Machines remember what they measured. Click one in the shed, or pick one in the notebook, and ask.',
+        text: 'Machines remember what they measured. Click one in the shed and read its panel. Then ask it a question.',
       },
       {
         title: 'Pin a clue',
-        text: 'When a reading or an answer matters, pin it. Pinned clues go into your report.',
+        text: 'When a reading or an answer matters, press its Pin button. Pinned clues go into your report.',
+      },
+      {
+        title: 'Open the notebook',
+        text: 'Your notebook keeps your pinned clues, the alarm log and the shift notes. Open it.',
       },
       {
         title: 'Accuse',
-        text: 'When your clues tell a story, open Accuse. Choose a cause, check your clues and file the report.',
+        text: 'When your clues tell a story, open Accuse in the notebook. Choose a cause, check your clues and file the report.',
       },
     ] as readonly { title: string; text: string }[],
-    /** Step 4 while no alarm is visible at the cursor. */
-    step4NoAlarm:
-      'Trouble usually starts quietly, before any alarm. Move through the night and find the reading that left normal first.',
+    /** Step 3 while no alarm is visible at the cursor. */
+    step3NoAlarm:
+      'Trouble usually starts quietly, before any alarm. Click the track or press the left arrow, and find the reading that left normal first.',
     closing: {
       supported: {
         title: 'Case closed',
@@ -597,7 +598,7 @@ export const copy = {
       },
       'find-change': {
         1: 'Look for the reading that left normal first, not the loudest alarm.',
-        2: 'Open Machines. Step back through the night and watch The Belt’s card.',
+        2: 'Click The Belt in the shed. Step back through the night and watch its reading.',
       },
       'find-normal': {
         1: 'Look for the reading that left normal first, not the loudest alarm.',
@@ -605,11 +606,11 @@ export const copy = {
       },
       'find-strain': {
         1: 'Look for the reading that left normal first, not the loudest alarm.',
-        2: 'After The Belt changed, check The Drive and The Logbook. Pin what strained.',
+        2: 'After The Belt changed, click The Drive and The Logbook. Pin what strained.',
       },
       ready: {
         1: 'Your clues may be enough. Open Accuse and file your report.',
-        2: 'Open Accuse, choose a cause and attach your clues.',
+        2: 'Open the notebook, then Accuse. Choose a cause and attach your clues.',
       },
     } as Readonly<
       Record<

@@ -31,10 +31,10 @@ describe('objectiveText', () => {
     const expected = [
       'Guide 1/7: What happened',
       'Guide 2/7: Play the replay',
-      'Guide 3/7: Open the notebook',
-      'Guide 4/7: The loudest alarm is not always the cause',
-      'Guide 5/7: Ask a machine',
-      'Guide 6/7: Pin a clue',
+      'Guide 3/7: The loudest alarm is not always the cause',
+      'Guide 4/7: Ask a machine',
+      'Guide 5/7: Pin a clue',
+      'Guide 6/7: Open the notebook',
       'Guide 7/7: Accuse',
     ];
     const texts = ([1, 2, 3, 4, 5, 6, 7] as GuideStep[]).map((step) =>

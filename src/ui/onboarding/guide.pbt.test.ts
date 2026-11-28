@@ -79,7 +79,7 @@ describe('P7: guide no-future (15.3, 15.4, 20.6)', () => {
           );
         }
         expect(full.cursorRef).toBeLessThanOrEqual(c);
-        if (key === 4) {
+        if (key === 3) {
           const alarms = data.index.alarmsUpTo(c);
           const variant = full.text.startsWith('The last alarm');
           // The alarm variant appears only when an alarm with t <= c exists.
@@ -95,12 +95,12 @@ describe('P7: guide no-future (15.3, 15.4, 20.6)', () => {
       }),
       { numRuns: NUM_RUNS },
     );
-    // Each step 4 variant was reached (a note for step 4 is drawn in about a tenth of runs).
+    // Each step 3 variant was reached (a note for step 3 is drawn in about a tenth of runs).
     expect(alarmVariants).toBeGreaterThan(0);
     expect(plainVariants).toBeGreaterThan(0);
   }, 60_000);
 
-  it('gives step 4 both variants from dedicated cursors', () => {
+  it('gives step 3 both variants from dedicated cursors', () => {
     fc.assert(
       fc.property(
         fc.oneof(
@@ -108,8 +108,8 @@ describe('P7: guide no-future (15.3, 15.4, 20.6)', () => {
           { weight: 1, arbitrary: fc.integer({ min: 380, max: 900 }) },
         ),
         (c) => {
-          const full = foremanNoteFor(4, { cursor: c }, data.index);
-          const cut = foremanNoteFor(4, { cursor: c }, truncatedIndex(c));
+          const full = foremanNoteFor(3, { cursor: c }, data.index);
+          const cut = foremanNoteFor(3, { cursor: c }, truncatedIndex(c));
           expect(cut).toEqual(full);
           expect(full.text.startsWith('The last alarm')).toBe(c >= 380);
         },
@@ -132,15 +132,13 @@ const MANUAL = new Set<Action['type']>([
 const replay: Step = { kind: 'guide', mode: 'replay' };
 const acknowledge: Step = { kind: 'guide', mode: 'acknowledge' };
 const play: Step = { kind: 'play' };
-const openNotebook: Step = { kind: 'notebook', mode: 'open', pick: 0 };
 
-/** Replay, "Got it", Play, open the Notebook: step 4 begins at the Cursor the prefix leaves. */
-const toStep4 = (cursor: number | null): Step[] => [
+/** Replay, "Got it", Play: step 3 begins at the Cursor the prefix leaves. */
+const toStep3 = (cursor: number | null): Step[] => [
   replay,
   ...(cursor === null ? [] : [{ kind: 'cursor', t: cursor } as Step]),
   acknowledge,
   play,
-  openNotebook,
 ];
 
 const genericArb: fc.Arbitrary<Step[]> = stepsArb(30).map((steps) => [
@@ -150,7 +148,7 @@ const genericArb: fc.Arbitrary<Step[]> = stepsArb(30).map((steps) => [
 const suffixArb = stepsArb(15);
 
 interface Branch {
-  name: 'generic' | 'step4-alarm' | 'step4-none' | 'skip' | 'replay';
+  name: 'generic' | 'step3-alarm' | 'step3-none' | 'skip' | 'replay';
   steps: Step[];
 }
 
@@ -160,21 +158,21 @@ const branchArb: fc.Arbitrary<Branch> = fc.oneof(
     arbitrary: genericArb.map((steps): Branch => ({ name: 'generic', steps })),
   },
   {
-    // Step 4 begins at 660, with the alarms at 380 and 605 visible.
+    // Step 3 begins at 660, with the alarms at 380 and 605 visible.
     weight: 3,
     arbitrary: suffixArb.map((s): Branch => ({
-      name: 'step4-alarm',
-      steps: [...toStep4(null), ...s],
+      name: 'step3-alarm',
+      steps: [...toStep3(null), ...s],
     })),
   },
   {
-    // Step 4 begins at a cursor before the first alarm: no baseline.
+    // Step 3 begins at a cursor before the first alarm: no baseline.
     weight: 3,
     arbitrary: fc
       .tuple(fc.integer({ min: 0, max: 379 }), suffixArb)
       .map(([c, s]): Branch => ({
-        name: 'step4-none',
-        steps: [...toStep4(c), ...s],
+        name: 'step3-none',
+        steps: [...toStep3(c), ...s],
       })),
   },
   {
@@ -186,7 +184,7 @@ const branchArb: fc.Arbitrary<Branch> = fc.oneof(
     })),
   },
   {
-    // Replay while step 3 is active.
+    // Replay while step 2 is done and step 3 is active.
     weight: 2,
     arbitrary: suffixArb.map((s): Branch => ({
       name: 'replay',
@@ -216,26 +214,26 @@ function expectedCompletion(
       );
     case 3:
       return (
-        (action.type === 'notebookOpened' ||
-          action.type === 'roomWitnessActivated') &&
-        !before.notebook.open &&
-        after.notebook.open
-      );
-    case 4:
-      return (
         MANUAL.has(action.type) &&
         after.cursor !== before.cursor &&
         (baseline === null || after.cursor < baseline)
       );
-    case 5:
+    case 4:
       return (
         (action.type === 'narrationReceived' &&
           after.testimony !== before.testimony) ||
         (action.type === 'roomWitnessActivated' &&
           action.reuse === 'reuse-exchange')
       );
-    case 6:
+    case 5:
       return after.pinSet.some((id) => !before.pinSet.includes(id));
+    case 6:
+      return (
+        (action.type === 'notebookOpened' ||
+          action.type === 'roomWitnessActivated') &&
+        !before.notebook.open &&
+        after.notebook.open
+      );
     case 7:
       return (
         after.current !== null && after.current.seq !== before.current?.seq
@@ -244,26 +242,26 @@ function expectedCompletion(
 }
 
 interface Seen {
-  step4Alarm: number;
-  step4None: number;
+  step3Alarm: number;
+  step3None: number;
   skipMid: number;
   replayMid: number;
 }
 
 function check(trace: readonly TraceEntry[]): Seen {
-  const seen: Seen = { step4Alarm: 0, step4None: 0, skipMid: 0, replayMid: 0 };
-  // The earliest alarm visible when step 4 began, tracked here and not read from the guide.
+  const seen: Seen = { step3Alarm: 0, step3None: 0, skipMid: 0, replayMid: 0 };
+  // The earliest alarm visible when step 3 began, tracked here and not read from the guide.
   let baseline: number | null = null;
   for (const e of trace) {
     const { before, after, action } = e;
     const was = before.guide;
     const now = after.guide;
-    if (now.status === 'running' && now.step === 4 && was !== now) {
+    if (now.status === 'running' && now.step === 3 && was !== now) {
       baseline = data.index.alarmsUpTo(after.cursor)[0]?.t ?? null;
       expect(now.baselineT).toBe(baseline);
-      if (action.type !== 'guideReplayed' && stepNo(was) === 3) {
-        if (baseline === null) seen.step4None += 1;
-        else seen.step4Alarm += 1;
+      if (action.type !== 'guideReplayed' && stepNo(was) === 2) {
+        if (baseline === null) seen.step3None += 1;
+        else seen.step3Alarm += 1;
       }
     }
     if (was.status === 'running') {
@@ -313,23 +311,23 @@ describe('P8: a guide step completes only by its own action (15.1, 15.5, 16.3, 1
   it('changes the step only when the active step predicate holds', () => {
     const ran = {
       generic: 0,
-      'step4-alarm': 0,
-      'step4-none': 0,
+      'step3-alarm': 0,
+      'step3-none': 0,
       skip: 0,
       replay: 0,
     };
-    const reached = { step4Alarm: 0, step4None: 0, skipMid: 0, replayMid: 0 };
+    const reached = { step3Alarm: 0, step3None: 0, skipMid: 0, replayMid: 0 };
     fc.assert(
       fc.property(branchArb, ({ name, steps }) => {
         ran[name] += 1;
         const seen = check(runSteps(steps, ctx));
         // Each dedicated branch reaches its situation every time.
-        if (name === 'step4-alarm') expect(seen.step4Alarm).toBeGreaterThan(0);
-        if (name === 'step4-none') expect(seen.step4None).toBeGreaterThan(0);
+        if (name === 'step3-alarm') expect(seen.step3Alarm).toBeGreaterThan(0);
+        if (name === 'step3-none') expect(seen.step3None).toBeGreaterThan(0);
         if (name === 'skip') expect(seen.skipMid).toBeGreaterThan(0);
         if (name === 'replay') expect(seen.replayMid).toBeGreaterThan(0);
-        reached.step4Alarm += seen.step4Alarm;
-        reached.step4None += seen.step4None;
+        reached.step3Alarm += seen.step3Alarm;
+        reached.step3None += seen.step3None;
         reached.skipMid += seen.skipMid;
         reached.replayMid += seen.replayMid;
       }),
@@ -339,8 +337,8 @@ describe('P8: a guide step completes only by its own action (15.1, 15.5, 16.3, 1
     for (const name of Object.keys(ran) as (keyof typeof ran)[]) {
       expect(ran[name], `${name} runs`).toBeGreaterThan(10);
     }
-    expect(reached.step4Alarm).toBeGreaterThan(10);
-    expect(reached.step4None).toBeGreaterThan(10);
+    expect(reached.step3Alarm).toBeGreaterThan(10);
+    expect(reached.step3None).toBeGreaterThan(10);
     expect(reached.skipMid).toBeGreaterThan(10);
     expect(reached.replayMid).toBeGreaterThan(10);
   }, 60_000);

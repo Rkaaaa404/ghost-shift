@@ -117,14 +117,17 @@ export function RoomScreen({
     }
   }, [guide]);
 
-  // The guide's highlight targets; a first-pin target the open Page cannot show moves to the Notebook button (16.4).
+  // The guide's highlight targets; a first-pin target the open sheet cannot show moves to the room's Witness control (16.4).
   const [pinMissing, setPinMissing] = useState(false);
   const guideTargets = useMemo<ReadonlySet<GuideTarget>>(() => {
-    const targets = highlightTargets(guide, state.notebook);
+    const targets = highlightTargets(guide, {
+      notebookOpen: state.notebook.open,
+      sheetOpen: state.witnessPanel.open,
+    });
     return targets.has('first-pin') && pinMissing
-      ? new Set<GuideTarget>(['notebook-button'])
+      ? new Set<GuideTarget>(['room-witness'])
       : targets;
-  }, [guide, state.notebook.open, pinMissing]);
+  }, [guide, state.notebook.open, state.witnessPanel.open, pinMissing]);
   const note =
     guide.status === 'off' ? null : currentNote(guide, state, data.index);
 
@@ -182,9 +185,10 @@ export function RoomScreen({
   const objective = objectiveText(objectiveInput(state, data.index));
 
   const notebookOpen = state.notebook.open;
+  const sheetOpen = state.witnessPanel.open;
   useEffect(() => {
-    if (!notebookOpen) setPinMissing(false);
-  }, [notebookOpen]);
+    if (!sheetOpen) setPinMissing(false);
+  }, [sheetOpen]);
 
   const dispatch = useDispatch();
   // Close returns focus to the control of the witness; the Notebook_Button when
@@ -262,16 +266,11 @@ export function RoomScreen({
                 data={data}
                 ask={ask}
                 onClose={closeSheet}
+                onFirstPinMissing={setPinMissing}
               />
             </PanelBoundary>
           ) : null}
-          {notebookOpen ? (
-            <Notebook
-              state={state}
-              data={data}
-              onFirstPinMissing={setPinMissing}
-            />
-          ) : null}
+          {notebookOpen ? <Notebook state={state} data={data} /> : null}
           <div ref={deckSlot} className="gs-deck-slot">
             <PanelBoundary heading={copy.deck.heading}>
               <ReplayDeck

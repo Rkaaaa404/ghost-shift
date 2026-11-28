@@ -5,7 +5,6 @@ import { NOTEBOOK_ID } from '../constants';
 import { copy } from '../copy';
 import type { CaseData } from '../data/load-case';
 import { GuideTag } from '../onboarding/GuideTag';
-import { highlightTargets } from '../onboarding/guide';
 import { useDispatch } from '../state/context';
 import { hiddenPinCount, visiblePins } from '../state/selectors';
 import type { UiState } from '../state/state';
@@ -16,12 +15,6 @@ import { NotebookTabs, panelId, tabId } from './NotebookTabs';
 interface NotebookProps {
   state: UiState;
   data: CaseData;
-  /**
-   * Reports whether the Guide_Highlight wants the open Page's first Pin_Control
-   * and the Page has none, so the room can move the tag to the Notebook button
-   * (16.4).
-   */
-  onFirstPinMissing?: (missing: boolean) => void;
 }
 
 /**
@@ -32,7 +25,6 @@ interface NotebookProps {
 export function Notebook({
   state,
   data,
-  onFirstPinMissing,
 }: NotebookProps): React.JSX.Element | null {
   const dispatch = useDispatch();
   const idPrefix = useId();
@@ -51,23 +43,6 @@ export function Notebook({
     };
     // Only when the open state changes.
   }, [open]);
-
-  const body = useRef<HTMLDivElement>(null);
-  const wantsFirstPin =
-    open && highlightTargets(state.guide, state.notebook).has('first-pin');
-
-  // The open Page marks its first Pin_Control for the step 6 highlight (11.3).
-  useLayoutEffect(() => {
-    const root = body.current;
-    if (!wantsFirstPin || root === null) {
-      onFirstPinMissing?.(false);
-      return undefined;
-    }
-    const first = root.querySelector('.gs-pin');
-    first?.setAttribute('data-guide-active', '');
-    onFirstPinMissing?.(first === null);
-    return () => first?.removeAttribute('data-guide-active');
-  });
 
   const pins = useMemo(
     () => visiblePins(state, data.index),
@@ -110,10 +85,8 @@ export function Notebook({
         id={panelId(idPrefix)}
         aria-labelledby={tabId(idPrefix, page)}
         className="gs-notebook-page"
-        ref={body}
       >
         <PanelBoundary heading={copy.notebook.pageHeadings[page]} key={page}>
-          <GuideTag target="first-pin" />
           <h2 className="gs-page-heading">
             {copy.notebook.pageHeadings[page]}
           </h2>

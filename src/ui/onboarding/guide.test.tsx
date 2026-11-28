@@ -96,7 +96,7 @@ describe('guide: the seven steps in order, each waiting for its action (15.1, 16
     expect(tags()).toEqual([copy.foreman.tag('Got it')]);
     await user.click(button(copy.foreman.gotIt));
 
-    // Step 2: three targets, one tag.
+    // Step 2: three targets, two tags (the Speed_Button has no tag of its own).
     const second = copy.foreman.steps[1] as { title: string; text: string };
     expectNote(2, second.title, second.text);
     expect(marked()).toHaveLength(3);
@@ -106,7 +106,7 @@ describe('guide: the seven steps in order, each waiting for its action (15.1, 16
     );
     expect(playButton()).toHaveAttribute('data-guide-active');
     expect(tags()).toEqual([
-      copy.foreman.tag('Speed, then Play'),
+      copy.foreman.tag('Track, speed, then Play'),
       copy.foreman.tag('the track'),
     ]);
     // The step 2 text names no case time (interpretation 7).
@@ -121,17 +121,10 @@ describe('guide: the seven steps in order, each waiting for its action (15.1, 16
     const play = playButton();
     await user.click(play);
 
-    // Step 3: the Notebook button.
+    // Step 3 at Cursor 660: only the track is marked, and the step needs a move below the first alarm.
     const third = copy.foreman.steps[2] as { title: string; text: string };
     expectNote(3, third.title, third.text);
     expect(play).toHaveFocus();
-    expect(marked()).toEqual([button(copy.room.notebook)]);
-    expect(tags()).toEqual([copy.foreman.tag('Notebook')]);
-    await user.click(button(copy.room.notebook));
-
-    // Step 4 at Cursor 660: the alarm variant, and the step back and the track.
-    const fourth = copy.foreman.steps[3] as { title: string; text: string };
-    expectNote(4, fourth.title, fourth.text);
     expect(marked()).toHaveLength(1);
     expect(document.querySelector('.gs-deck-track')).toHaveAttribute(
       'data-guide-active',
@@ -145,124 +138,116 @@ describe('guide: the seven steps in order, each waiting for its action (15.1, 16
       '{Shift>}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{/Shift}',
     );
     expect(slider().getAttribute('aria-valuenow')).toBe('500');
-    expect(within(note()).getByText(copy.foreman.counter(4))).toBeTruthy();
+    expect(within(note()).getByText(copy.foreman.counter(3))).toBeTruthy();
     await keys(user, '{PageDown}{PageDown}');
     expect(slider().getAttribute('aria-valuenow')).toBe('380');
-    expect(within(note()).getByText(copy.foreman.counter(4))).toBeTruthy();
+    expect(within(note()).getByText(copy.foreman.counter(3))).toBeTruthy();
     await keys(user, '{ArrowLeft}');
     expect(slider().getAttribute('aria-valuenow')).toBe('379');
 
-    // Step 5: the room control. Its answer shows in the Witness_Sheet, so the Notebook state does not change the target.
-    const fifth = copy.foreman.steps[4] as { title: string; text: string };
-    expectNote(5, fifth.title, fifth.text);
+    // Step 4: the room control. Its answer shows in the Witness_Sheet, so the Notebook state does not change the target.
+    const fourth = copy.foreman.steps[3] as { title: string; text: string };
+    expectNote(4, fourth.title, fourth.text);
     expect(marked()).toEqual([
       screen.getByRole('group', { name: copy.room.witnessGroup }),
     ]);
     expect(tags()).toEqual([copy.foreman.tag('a machine')]);
   });
 
-  it('step 4 with no alarm visible shows the variant, completes on any manual Cursor move, and not on Playback (15.5)', async () => {
-    const { user, clock } = await openAt(3);
+  it('step 3 with no alarm visible shows the variant, completes on any manual Cursor move, and not on Playback (15.5)', async () => {
+    const { user, clock } = await openAt(2);
     await keys(
       user,
       '{PageDown}{PageDown}{PageDown}{PageDown}{PageDown}{PageDown}',
     );
     expect(slider().getAttribute('aria-valuenow')).toBe('300');
-    await user.click(button(copy.room.notebook));
-    const fourth = copy.foreman.steps[3] as { title: string };
-    expectNote(4, fourth.title, copy.foreman.step4NoAlarm);
+    // Play starts step 3 at 300, before the first alarm, so the step has no baseline.
+    await user.click(playButton());
+    const third = copy.foreman.steps[2] as { title: string };
+    expectNote(3, third.title, copy.foreman.step3NoAlarm);
     expect(note().textContent).not.toMatch(/last alarm/);
 
     // Playback moves the Cursor but completes nothing.
-    await user.click(playButton());
     await act(async () => {
       clock.advance(1000);
     });
     expect(slider().getAttribute('aria-valuenow')).toBe('301');
-    expect(within(note()).getByText(copy.foreman.counter(4))).toBeTruthy();
+    expect(within(note()).getByText(copy.foreman.counter(3))).toBeTruthy();
 
     // A manual move completes it, up or down.
     await keys(user, '{ArrowLeft}');
-    expect(within(note()).getByText(copy.foreman.counter(5))).toBeTruthy();
+    expect(within(note()).getByText(copy.foreman.counter(4))).toBeTruthy();
   });
 
-  it('step 5 completes when the witness answers, and on a shown-again exchange, with no new Question', async () => {
-    const { user } = await openAt(4);
-    // An exchange at 660 exists before step 5 begins.
+  it('step 4 completes when the witness answers, and on a shown-again exchange, with no new Question', async () => {
+    const { user } = await openAt(3);
+    // An exchange at 660 exists before step 4 begins: asking does not complete step 3.
     await user.click(hotspot('The Belt', copy.backdrop.belt));
     expect(
       await screen.findByText(copy.conversation.askedAt(wallClock(660))),
     ).toBeTruthy();
-    expect(within(note()).getByText(copy.foreman.counter(4))).toBeTruthy();
+    expect(within(note()).getByText(copy.foreman.counter(3))).toBeTruthy();
 
-    // Go below the first alarm: step 5 begins, with the Notebook open.
+    // Go below the first alarm: step 4 begins.
     await keys(user, '{PageDown}{PageDown}{PageDown}{PageDown}');
     await keys(
       user,
       '{Shift>}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{/Shift}{ArrowLeft}',
     );
     expect(slider().getAttribute('aria-valuenow')).toBe('379');
-    expect(within(note()).getByText(copy.foreman.counter(5))).toBeTruthy();
+    expect(within(note()).getByText(copy.foreman.counter(4))).toBeTruthy();
 
-    // Back at 660 the same witness already answered: its exchange is shown, and step 5 completes.
+    // Back at 660 the same witness already answered: its exchange is shown, and step 4 completes.
     await keys(user, 'J');
     expect(slider().getAttribute('aria-valuenow')).toBe('660');
-    expect(within(note()).getByText(copy.foreman.counter(5))).toBeTruthy();
+    expect(within(note()).getByText(copy.foreman.counter(4))).toBeTruthy();
     await user.click(hotspot('The Belt', copy.backdrop.belt));
-    expect(within(note()).getByText(copy.foreman.counter(6))).toBeTruthy();
+    expect(within(note()).getByText(copy.foreman.counter(5))).toBeTruthy();
     expect(
       screen.getAllByText(copy.conversation.askedAt(wallClock(660))),
     ).toHaveLength(1);
   });
 
-  it('a closed Notebook sends the step 5 highlight to the room, and steps 6 and 7 to the Notebook button (16.4)', async () => {
+  it('step 5 marks the room while the Witness_Sheet is closed, then its first Pin_Control, and a pin completes it (16.4)', async () => {
     const five = await openAt(5);
     const group = screen.getByRole('group', { name: copy.room.witnessGroup });
     expect(marked()).toEqual([group]);
     expect(tags()).toEqual([copy.foreman.tag('a machine')]);
-    // The Hotspot answers in the Witness_Sheet, and step 6 waits with the Notebook closed.
+    // The Hotspot opens the sheet, and the highlight moves to its first Pin_Control.
     await five.user.click(hotspot('The Belt', copy.backdrop.belt));
     await screen.findByText(copy.conversation.askedAt(wallClock(660)));
-    expect(marked()).toEqual([button(copy.room.notebook)]);
-    expect(tags()).toEqual([copy.foreman.tag('Notebook')]);
-    // Opening the Notebook marks the first Pin_Control of its page.
-    await five.user.click(button(copy.room.notebook));
     const marker = marked();
     expect(marker).toHaveLength(1);
     expect(marker[0]).toHaveClass('gs-pin');
-    expect(
-      within(screen.getByRole('tabpanel')).getByText(
-        copy.foreman.tag('a Pin button'),
-      ),
-    ).toBeTruthy();
-    // Pinning completes step 6 and leaves focus on the pin.
+    expect(tags()).toEqual([copy.foreman.tag('a Pin button')]);
+    // Pinning completes step 5 and leaves focus on the pin.
     const target = marker[0] as HTMLElement;
     await five.user.click(target);
-    expect(within(note()).getByText(copy.foreman.counter(7))).toBeTruthy();
+    expect(within(note()).getByText(copy.foreman.counter(6))).toBeTruthy();
     expect(target).toHaveFocus();
-    expect(marked()).toEqual([
-      screen.getByRole('tab', { name: copy.notebook.accuse }),
-    ]);
-    expect(tags()).toEqual([copy.foreman.tag('Accuse')]);
+    expect(marked()).toEqual([button(copy.room.notebook)]);
+    expect(tags()).toEqual([copy.foreman.tag('Notebook')]);
   });
 
-  it('steps 6 and 7 start on the Notebook button while the Notebook is closed, then move to their targets', async () => {
+  it('step 5 moves the highlight back to the room when the open Witness_Sheet has no Pin_Control (16.4)', async () => {
+    const five = await openAt(5);
+    await scrubTo(five.user, 0);
+    // At Cursor 0 the Night Watch has written nothing yet, so its sheet has no Pin_Control.
+    await openWitness(five.user, 'night-watch');
+    expect(sheet('night-watch').querySelector('.gs-pin')).toBeNull();
+    const group = screen.getByRole('group', { name: copy.room.witnessGroup });
+    await waitFor(() => expect(marked()).toEqual([group]));
+  });
+
+  it('step 6 starts on the Notebook button, opening the Notebook completes it, then step 7 marks the Accuse tab', async () => {
     const six = await openAt(6);
     expect(marked()).toEqual([button(copy.room.notebook)]);
     expect(tags()).toEqual([copy.foreman.tag('Notebook')]);
     await six.user.click(button(copy.room.notebook));
-    const first = marked();
-    expect(first).toHaveLength(1);
-    expect(first[0]).toHaveClass('gs-pin');
-    expect(first[0]).toBe(document.querySelector('[role="tabpanel"] .gs-pin'));
-    // A Page with no Pin_Control sends the tag back to the Notebook button.
-    await six.user.click(
-      screen.getByRole('tab', { name: copy.notebook.accuse }),
-    );
-    expect(document.querySelector('[role="tabpanel"] .gs-pin')).toBeNull();
-    expect(marked()).toEqual([button(copy.room.notebook)]);
-    await six.user.click(screen.getByRole('tab', { name: /^Clues \(/ }));
-    expect(marked()[0]).toHaveClass('gs-pin');
+    expect(within(note()).getByText(copy.foreman.counter(7))).toBeTruthy();
+    const tab = screen.getByRole('tab', { name: copy.notebook.accuse });
+    expect(marked()).toEqual([tab]);
+    expect(tags()).toEqual([copy.foreman.tag('Accuse')]);
   });
 
   it('step 7 starts on the Notebook button, then marks the Accuse tab, and completes when a report is filed', async () => {
@@ -471,7 +456,7 @@ describe('guide: the room-witness frame with the scene showing (interpretation 4
     ) => (kind === 'webgl2' ? {} : null)) as never);
   }
 
-  it('marks the Room_View for the scene Witness_List while step 5 waits with the Notebook closed', async () => {
+  it('marks the Room_View for the scene Witness_List while step 5 waits with the Witness_Sheet closed', async () => {
     webgl();
     const stub = createSceneStub();
     await openAt(5, { sceneLoader: stub.loader });
@@ -488,7 +473,7 @@ describe('guide: the room-witness frame with the scene showing (interpretation 4
     expect(main.querySelector('.gs-scene-witnesses')).not.toBeNull();
   });
 
-  it('marks nothing on the room once the Notebook is open, and not after the scene falls back', async () => {
+  it('keeps the room target while the Notebook is open, and after the scene falls back', async () => {
     webgl();
     const stub = createSceneStub();
     const { user } = await openAt(5, { sceneLoader: stub.loader });
@@ -543,7 +528,7 @@ describe('guide: the highlight and the note never animate (16.11)', () => {
     await user.click(button(copy.foreman.gotIt));
     expect(marked()).toHaveLength(3);
     expect(tags()).toEqual([
-      copy.foreman.tag('Speed, then Play'),
+      copy.foreman.tag('Track, speed, then Play'),
       copy.foreman.tag('the track'),
     ]);
   });

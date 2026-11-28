@@ -8,11 +8,10 @@ const TAG_INDEX: Readonly<Record<GuideTarget, number>> = {
   'got-it': 0,
   speed: 1,
   play: 1,
-  'notebook-button': 2,
-  track: 3,
-  'room-witness': 4,
-  'witnesses-tab': 4,
-  'first-pin': 5,
+  track: 2,
+  'room-witness': 3,
+  'first-pin': 4,
+  'notebook-button': 5,
   'accuse-tab': 6,
 };
 

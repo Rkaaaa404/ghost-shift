@@ -9,7 +9,6 @@ import type {
   GuideProgress,
   GuideState,
   GuideStep,
-  NotebookState,
   UiState,
 } from '../state/state';
 
@@ -24,7 +23,7 @@ export interface ForemanNote {
   text: string;
   /**
    * The cursor of the evidence the note refers to: the t of the earliest
-   * visible alarm for the step 4 alarm variant, else 0. Used as the
+   * visible alarm for the step 3 alarm variant, else 0. Used as the
    * announcement cursor, so moving before it clears the message (15.3, 20.1).
    */
   cursorRef: number;
@@ -35,7 +34,7 @@ function isStep(key: NoteKey): key is GuideStep {
 }
 
 /**
- * The note for a step or a closing verdict. Step 4 gives the alarm variant only
+ * The note for a step or a closing verdict. Step 3 gives the alarm variant only
  * while an alarm entry is visible at the Cursor (15.3). Reads the index only
  * through `alarmsUpTo(cursor)`, so it cannot depend on later evidence.
  */
@@ -48,10 +47,10 @@ export function foremanNoteFor(
     return { ...copy.foreman.closing[key], cursorRef: 0 };
   }
   const step = copy.foreman.steps[key - 1] as { title: string; text: string };
-  if (key !== 4) return { ...step, cursorRef: 0 };
+  if (key !== 3) return { ...step, cursorRef: 0 };
   const first = index?.alarmsUpTo(state.cursor)[0];
   if (first === undefined) {
-    return { title: step.title, text: copy.foreman.step4NoAlarm, cursorRef: 0 };
+    return { title: step.title, text: copy.foreman.step3NoAlarm, cursorRef: 0 };
   }
   return {
     title: step.title,
@@ -80,39 +79,43 @@ export type GuideTarget =
   | 'got-it'
   | 'speed'
   | 'play'
-  | 'notebook-button'
   | 'track'
   | 'room-witness'
-  | 'witnesses-tab'
   | 'first-pin'
+  | 'notebook-button'
   | 'accuse-tab';
 
 /**
- * The controls to outline for the active step. A target inside the closed
- * Notebook is redirected to the Notebook button (16.4).
+ * The controls to outline for the active step (the step table). Closed-panel
+ * redirects: a Pin control the Witness_Sheet does not show, and the Accuse tab
+ * while the Notebook is closed, move to the control that opens them (16.4).
+ * The `first-pin` redirect for a sheet with no Pin is applied by the room
+ * from what the sheet reports.
  */
 export function highlightTargets(
   guide: GuideState,
-  notebook: Pick<NotebookState, 'open'>,
+  panels: { notebookOpen: boolean; sheetOpen: boolean },
 ): ReadonlySet<GuideTarget> {
   if (guide.status !== 'running') return new Set();
-  const open = notebook.open;
   switch (guide.step) {
     case 1:
       return new Set<GuideTarget>(['got-it']);
     case 2:
       return new Set<GuideTarget>(['track', 'speed', 'play']);
     case 3:
-      return new Set<GuideTarget>(['notebook-button']);
-    case 4:
       return new Set<GuideTarget>(['track']);
-    case 5:
-      // The answer shows in the Witness_Sheet, so step 5 always points at the room (room-simplification 8.4).
+    case 4:
       return new Set<GuideTarget>(['room-witness']);
+    case 5:
+      return new Set<GuideTarget>([
+        panels.sheetOpen ? 'first-pin' : 'room-witness',
+      ]);
     case 6:
-      return new Set<GuideTarget>([open ? 'first-pin' : 'notebook-button']);
+      return new Set<GuideTarget>(['notebook-button']);
     case 7:
-      return new Set<GuideTarget>([open ? 'accuse-tab' : 'notebook-button']);
+      return new Set<GuideTarget>([
+        panels.notebookOpen ? 'accuse-tab' : 'notebook-button',
+      ]);
   }
 }
 
@@ -169,7 +172,7 @@ export function beginStep(
   index: LedgerIndex | null,
 ): UiState {
   const baselineT =
-    step === 4 ? (index?.alarmsUpTo(state.cursor)[0]?.t ?? null) : null;
+    step === 3 ? (index?.alarmsUpTo(state.cursor)[0]?.t ?? null) : null;
   const guide: GuideState = { status: 'running', step, baselineT };
   const note = foremanNoteFor(step, state, index);
   return withPolite(
@@ -248,14 +251,12 @@ export function stepCompleted(
         prev.playback.status === 'paused' && next.playback.status === 'playing'
       );
     case 3:
-      return !prev.notebook.open && next.notebook.open;
-    case 4:
       return (
         MANUAL_CURSOR_ACTIONS.has(action.type) &&
         next.cursor !== prev.cursor &&
         (guide.baselineT === null || next.cursor < guide.baselineT)
       );
-    case 5:
+    case 4:
       return (
         (action.type === 'narrationReceived' &&
           next.testimony !== prev.testimony) ||
@@ -263,8 +264,10 @@ export function stepCompleted(
           action.reuse === 'reuse-exchange' &&
           next.witnessPanel.revealSeq !== null)
       );
-    case 6:
+    case 5:
       return next.pinSet.some((id) => !prev.pinSet.includes(id));
+    case 6:
+      return !prev.notebook.open && next.notebook.open;
     case 7:
       return next.current !== null && next.current.seq !== prev.current?.seq;
   }
@@ -283,11 +286,11 @@ export function advanceGuide(
 ): UiState {
   const index = data?.index ?? null;
   const guide = next.guide;
-  // The case finished loading while step 4 was waiting for its baseline.
+  // The case finished loading while step 3 was waiting for its baseline.
   if (
     action.type === 'loadSucceeded' &&
     guide.status === 'running' &&
-    guide.step === 4 &&
+    guide.step === 3 &&
     index !== null
   ) {
     return {

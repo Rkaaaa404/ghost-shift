@@ -32,7 +32,7 @@ interface Labelled {
 
 const foremanTexts: Labelled[] = [
   { where: 'foreman.label', text: copy.foreman.label },
-  { where: 'foreman.step4NoAlarm', text: copy.foreman.step4NoAlarm },
+  { where: 'foreman.step3NoAlarm', text: copy.foreman.step3NoAlarm },
   ...copy.foreman.steps.flatMap((s, i) => [
     { where: `foreman.steps[${i}].title`, text: s.title },
     { where: `foreman.steps[${i}].text`, text: s.text },

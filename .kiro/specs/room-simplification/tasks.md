@@ -181,24 +181,24 @@ Manual results (browser, GPU) are never invented. A task that needs a browser th
     - _Requirements: 7.4, D2_
   - [x] 9.4 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario` all pass
 
-- [ ] 10. Guide and hints
-  - [ ] 10.1 Rewrite the seven steps
+- [x] 10. Guide and hints
+  - [x] 10.1 Rewrite the seven steps
     - `onboarding/guide.ts`: step table in the design's order. Move the baseline logic from step 4 to step 3 (`beginStep`, the `loadSucceeded` branch of `advanceGuide`, `foremanNoteFor`, `stepCompleted`). `stepCompleted`: 1 acknowledged; 2 paused → playing; 3 a Manual_Cursor_Action below `baselineT` or any change when `baselineT` is null; 4 a reply added or a `reuse-exchange` shown again; 5 a new pin; 6 `!prev.notebook.open && next.notebook.open`; 7 a new `current.seq`. `highlightTargets(guide, { notebookOpen, sheetOpen })` as the design's table, including the redirects. `GuideTarget` loses `witnesses-tab`.
     - `copy.ts`: the seven titles, texts and `tags` of the design's Copy plan; `step4NoAlarm` becomes `step3NoAlarm`. Each sentence at most 20 words, no evidence ID, no time, no hypothesis label, no removed control name.
     - `room/witness/WitnessSheet.tsx` marks its first `.gs-pin` with `data-guide-active` while `first-pin` is a target and reports `onFirstPinMissing` as the Notebook did; `Notebook.tsx` loses that code. `RoomScreen.tsx` passes the new arguments.
     - Update `onboarding/guide.test.tsx`, `onboarding/guide.pbt.test.ts` (P7: each of the seven steps and closing notes has no future leak; P8: step changes only on the predicate; the step-3 vacuity guards for "alarm visible" and "none"), the `guide` describe in `state/reducer.test.ts`, `room/objective.test.ts` (titles in the new order) and `onboarding/ForemanNote` tests. Run the guide property file three times.
     - Test: `npx vitest run src/ui/onboarding src/ui/state src/ui/room/objective.test.ts src/ui/copy-length.test.ts`.
     - _Requirements: 8.1, 8.2, 8.3, 8.5_
-  - [ ] 10.2 Hint wording for the new controls
+  - [x] 10.2 Hint wording for the new controls
     - `copy.hints.tiers`: tier 2 of `find-change`, `find-strain` and `ready` as in the design's Copy plan; reword `find-normal` only if it names a removed control. `chooseHint` and `hint-table.ts` logic do not change.
     - Update `onboarding/hints.test.ts`, `hints.pbt.test.ts`, `HintPopover.test.tsx` and `HintPopover.pbt.test.tsx` where they match text. Run both property files three times.
     - Test: `npx vitest run src/ui/onboarding src/ui/copy-length.test.ts`.
     - _Requirements: 8.4_
-  - [ ] 10.3 Rewrite the two scenario tests
+  - [x] 10.3 Rewrite the two scenario tests
     - `case-1.solve.scenario.test.tsx`: the keyboard-only solve of requirement 13.3, with `openWitness` for the pins and the question. `case-1.guide.scenario.test.tsx`: all seven steps and the closing note by keyboard, from the cold open, with the Backdrop, offline, ending SUPPORTED. In order: acknowledge step 1; click the left end of the track by keyboard (Home), set 16x with the Speed_Button and Play (step 2); pause; move the Cursor before the first alarm (step 3); open a witness from a Hotspot and read the reply (step 4); pin from the sheet (step 5); open the Notebook (step 6); gather the three pins and accuse "Conveyor jammed" (step 7). Both use a `fetch` that fails if called.
     - Test: `npx vitest run src/ui/case-1.solve.scenario.test.tsx src/ui/case-1.guide.scenario.test.tsx` and `npm run test:scenario`.
     - _Requirements: 13.3_
-  - [ ] 10.4 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario` all pass
+  - [x] 10.4 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario` all pass
 
 - [ ] 11. Visual pass
   - [ ] 11.1 One type scale
