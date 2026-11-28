@@ -278,6 +278,11 @@ export const copy = {
     /** The accessible name of a Backdrop Hotspot: witness name, then part word. */
     hotspotName: (name: string, part: string): string => `${name}, ${part}`,
   },
+  /** Witness_Marker descriptions: read by assistive technology, shown as the glyph shape. */
+  marker: {
+    asked: 'Asked',
+    notAsked: 'Not asked yet',
+  },
   menu: {
     replayGuide: 'Replay the guide',
     keys: 'Keys',
@@ -295,6 +300,15 @@ export const copy = {
     pause: 'Pause',
     endOfTape: 'End of tape',
     speeds: ['1x', '4x', '16x'] as readonly string[],
+    /** Compact secondary buttons: Rewind to Cursor 0, and one second back or forward (5.1 to 5.4). */
+    rewind: '⏮',
+    rewindName: 'Rewind to the start of the tape',
+    back: '−1 s',
+    backName: 'Back one second',
+    forward: '+1 s',
+    forwardName: 'Forward one second',
+    atStart: ', at the start',
+    atEnd: ', at the end',
     stopAtAlarmsFlag: 'Stops at alarms',
     stopAtAlarmsAnnounce: (on: boolean): string =>
       on ? 'Stop at alarms on' : 'Stop at alarms off',

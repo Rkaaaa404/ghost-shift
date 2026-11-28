@@ -8,6 +8,16 @@ export interface SceneFlags {
   phase: 'cold-open' | 'investigation';
   reducedMotion: boolean;
   selectedWitness: Witness | null;
+  /** Witnesses with a reply at or before the Cursor. Missing means none. */
+  checkedWitnesses?: readonly Witness[];
+}
+
+/** One Witness_Marker: whether the player has a reply from the witness at the Cursor. */
+export interface SceneWitness {
+  witness: Witness;
+  name: string;
+  silent: boolean;
+  checked: boolean;
 }
 
 export interface SceneViewModel {
@@ -32,7 +42,7 @@ export interface SceneViewModel {
   /** `!thermalTrip && !eStop`. */
   lightsOn: boolean;
   /** In `WITNESSES` order. */
-  witnesses: readonly { witness: Witness; name: string; silent: boolean }[];
+  witnesses: readonly SceneWitness[];
   selectedWitness: Witness | null;
   reducedMotion: boolean;
 }
@@ -89,6 +99,7 @@ export function deriveSceneViewModel(
   };
   const heard = new Set<Witness>();
   for (const e of visible) heard.add(e.witness);
+  const checked = new Set<Witness>(flags.checkedWitnesses ?? []);
   return {
     phase: flags.phase,
     cursor,
@@ -101,6 +112,7 @@ export function deriveSceneViewModel(
       witness,
       name: WITNESS_NAMES[witness],
       silent: !heard.has(witness),
+      checked: checked.has(witness),
     })),
     selectedWitness: flags.selectedWitness,
     reducedMotion: flags.reducedMotion,

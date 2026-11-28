@@ -60,8 +60,8 @@ Manual results (browser, GPU) are never invented. A task that needs a browser th
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.6, 1.7, 13.3_
   - [x] 2.3 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario` all pass
 
-- [ ] 3. Group B: Witness_Markers and the deck buttons
-  - [ ] 3.1 The checked flag (additive)
+- [x] 3. Group B: Witness_Markers and the deck buttons
+  - [x] 3.1 The checked flag (additive)
     - `state/selectors.ts`: `checkedWitnesses(state)` returns the witnesses, in `WITNESSES` order, that have at least one record in `state.testimony` with `cursor <= state.cursor`.
     - `scene-model.ts`: add `SceneWitness { witness, name, silent, checked }`, `SceneFlags.checkedWitnesses?: readonly Witness[]` and `SceneViewModel.witnesses: readonly SceneWitness[]`. `deriveSceneViewModel` sets `checked` from the flag (none when absent). `src/scene/model.ts` re-exports `SceneWitness` (type only).
     - `room/RoomView.tsx`: pass `checkedWitnesses(state)` in the flags, add `state.testimony` to the `useMemo` dependencies, and add `checked: readonly Witness[]` to `backdropModel`. `Backdrop.tsx` accepts the field and ignores it until task 3.4.
@@ -69,7 +69,7 @@ Manual results (browser, GPU) are never invented. A task that needs a browser th
     - New `state/checked.pbt.test.ts` (P-G3): for all testimony lists and cursors, `checkedWitnesses` equals the definition; scrubbing to an earlier cursor unchecks a witness whose only reply is later; `deriveSceneViewModel(...).witnesses[i].checked` equals the selector. `numRuns` 200; dedicated weighted arbitraries for no replies, replies all earlier, replies all later, mixed, and all seven witnesses; each counted. Run the file three times.
     - Test: `npx vitest run src/ui/scene-model.test.ts src/ui/state src/ui/panels/SceneSlot.test.tsx src/ui/room/RoomView* src/scene` and `npm run typecheck`.
     - _Requirements: 3.5, 11.1, 13.4 (P-G3), design D5, D7_
-  - [ ] 3.2 Projection (`src/scene/projection.ts`)
+  - [x] 3.2 Projection (`src/scene/projection.ts`)
     - Confirm design A2 against the note of task 1.3: stop and report if the camera path adds a zoom or a field of view that is not in `CAMERA_PRESETS`.
     - New `src/scene/projection.ts`: `projectPoint(point, pose, aspect)` and `markerPercent(witness, aspect)` as in the design: the `lookAt` basis, `ndcX = x / (d · tan(fov/2) · aspect)`, `ndcY = y / (d · tan(fov/2))`, `left = (ndcX + 1) / 2 · 100`, `top = (1 − ndcY) / 2 · 100`, clamped to 2..98. It imports only `./look` and `./witness-parts` (types and constants) and no React and no `three`.
     - New `src/scene/projection.test.ts`: build `new PerspectiveCamera(fov, aspect, CAMERA_NEAR, CAMERA_FAR)` from `CAMERA_PRESETS.investigation`, `lookAt` the target, `updateMatrixWorld()`, and compare `new Vector3(...markerAt).project(camera)` with `projectPoint` within `1e-9` for the seven witnesses and for aspects 0.5 to 3.0 in steps of 0.05. Assert that every `markerPercent` is within 2..98, and that for the Room_View sizes 1280×552, 1024×600, 640×552 and 640×480 every pair of projected centres is at least 24 px apart (print the smallest distance and its pair in the failure message). Add a self-check that a wrong aspect fails the comparison.
@@ -77,20 +77,20 @@ Manual results (browser, GPU) are never invented. A task that needs a browser th
     - If `source-rules.test.ts` rejects the new file, stop and report (design Risk 3).
     - Test: `npx vitest run src/scene/projection.test.ts src/scene/source-rules.test.ts`. Write the smallest distance per size into this task's note.
     - _Requirements: 4.1, 4.2, 4.5, 4.6, 12.2, design A2, A3_
-  - [ ] 3.3 Markers in the scene's Witness_List
+  - [x] 3.3 Markers in the scene's Witness_List
     - `scene/WitnessList.tsx`: as the design's `WitnessList.tsx` section: local toolbar ref merged with `toolbarRef`; `ResizeObserver` aspect (default 16/9, skipped when the class is missing, zero sizes ignored); per button `left` and `top` from `markerPercent`, `data-checked`, `data-side="left"` when `left > 65`, `aria-describedby`; a glyph span (`◇` or `✓`) and a label span inside, both `aria-hidden`; seven visually hidden description spans with static text "Asked" or "Not asked yet". Keep the roving tab stop, keys, `data-gs-scene-witness`, `aria-pressed`, `data-hover`, the handlers and the name "<name>, <part>". Do not touch `Scene.tsx`.
     - `scene/scene.css`: the rules of the design's `scene.css` block: the list fills the Room_View and takes no pointer; each button is a 24×24 px absolutely placed badge with pointer events on; checked and selected styles; the label opens on hover, focus, `data-hover` and selection; the focus outline; no transition and no animation.
     - Rewrite `scene/witness-row.test.ts` for these rules. Add to `scene/WitnessList.test.ts`: the seven names are unchanged; one Tab_Stop with Arrow, Home and End; `data-checked` and the glyph follow `model.witnesses[i].checked`; each button has a description "Asked" or "Not asked yet"; `left` and `top` equal `markerPercent` at the measured aspect and at the default; a `ResizeObserver` stub that reports a new size moves the buttons; Enter, Space and click call `onSelectWitness`; `left > 65` sets `data-side="left"`. Update `Scene.test.ts` where it reads the list or the CSS. `witness-row.test.ts` and `Scene.test.ts` keep every case about `onUnavailable` and focus rescue.
     - In `src/ui/theme/contrast.ts` add the marker pairs of the design's Visual pass if they are not covered (a test in `tokens.test.ts` checks them).
     - Test: `npx vitest run src/scene src/ui/theme`.
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.7, 3.8, 3.9, 4.3, 4.4, 10.5, 10.6_
-  - [ ] 3.4 Markers on the Backdrop
+  - [x] 3.4 Markers on the Backdrop
     - `room/Backdrop.tsx`: each Hotspot gets `data-checked` from `model.checked`, a `<span aria-hidden="true" className="gs-marker-glyph">` (`◇` or `✓`), an `aria-describedby` to a visually hidden "Asked" or "Not asked yet" span (from `copy.marker`), and keeps its name tag, `aria-label`, `aria-pressed` and roving tab stop. `copy.ts` gains `marker.asked` and `marker.notAsked`.
     - `theme/app.css`: the marker style (24×24, `box-shadow` ring, ✓ and ◇ shapes, selected and checked styles, no border line, no animation). Keep each Hotspot's outline at rest and its 24×24 minimum.
     - Tests in `Backdrop.test.tsx` and `Backdrop.pbt.test.tsx`: each of the seven Hotspots shows the unchecked marker at first; after a reply it shows the checked marker; scrubbing before the reply unchecks it; the name, roving focus and keys are unchanged; no `border` line was added (task 5.4 counts). Keep every branch of the property file. Run the pbt file three times.
     - Test: `npx vitest run src/ui/room/Backdrop.test.tsx src/ui/room/Backdrop.pbt.test.tsx src/ui/room/RoomScreen.test.tsx`.
     - _Requirements: 3.2, 3.4, 3.6, 3.8, 10.4_
-  - [ ] 3.5 Deck buttons
+  - [x] 3.5 Deck buttons
     - `copy.ts`: add `deck.rewind` ("⏮"), `deck.rewindName`, `deck.back` ("−1 s"), `deck.backName`, `deck.forward` ("+1 s"), `deck.forwardName`, as in the design's Copy plan (each name says "at the start" or "at the end" when disabled). In `removed-copy.test.ts` remove `deck.rewind`, `deck.rewindName`, `deck.back`, `deck.backName`, `deck.forward`, `deck.forwardName` from `REMOVED_KEYS` and drop "Rewind" and "1 s" from `REMOVED_CONTROL_NAMES`.
     - `room/ReplayDeck.tsx`: order Rewind, −1 s, Play, +1 s, Speed_Button. Rewind dispatches `{ type: 'cursorSet', t: 0 }`, −1 s `{ type: 'cursorStepped', delta: -1 }`, +1 s `{ type: 'cursorStepped', delta: 1 }`. Disabled at 0 and 900, and the names say so. No `.gs-primary` on them. `useGuideTarget('rewind')` is added in task 5.2, not here. `theme/app.css`: the three buttons in the existing row, at least 24×24, with no new border line.
     - Rewrite `ReplayDeck.test.tsx`: the deck items are Rewind, −1 s, Play, +1 s, Speed, Track and the alarm toolbar, in that order; each new button moves the Cursor as its key does, pauses Playback first (a Manual_Cursor_Action), and is disabled at its end; Play is the only `.gs-primary`. Extend `deck-keys.pbt.test.tsx` (P-S4) so keys sent to the new buttons give the same state as keys sent to Play (they are buttons, so Space and Enter still activate them). Update `primary-action.test.tsx` (the deck has exactly one `.gs-primary`) and `simplicity.test.tsx`: the Tab_Stops are exactly `notebook, menu, witness, rewind, back, play, forward, speed, track, alarms` (ten), the banner has two buttons, and the deck items are the seven of requirement 5.1.
@@ -98,7 +98,7 @@ Manual results (browser, GPU) are never invented. A task that needs a browser th
     - Run `deck-keys.pbt.test.tsx` three times.
     - Test: `npx vitest run src/ui/room src/ui/removed-copy.test.ts src/ui/theme`.
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 10.2, 11.5, 13.2_
-  - [ ] 3.6 Checkpoint: `npm run typecheck`, `npm run lint`, `npx vitest run src/scene`, `npm test`, `npm run test:scenario` all pass
+  - [x] 3.6 Checkpoint: `npm run typecheck`, `npm run lint`, `npx vitest run src/scene`, `npm test`, `npm run test:scenario` all pass
 
 - [ ] 4. Group C: the Two-Act Detective Board
   - [ ] 4.1 The classifier (`notebook/proof-slots.ts`)

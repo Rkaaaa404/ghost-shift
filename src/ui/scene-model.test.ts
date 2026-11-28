@@ -57,6 +57,18 @@ describe('deriveSceneViewModel (16.6)', () => {
     expect(m.cursor).toBe(660);
   });
 
+  it('marks a witness checked only when the flag names it', () => {
+    const none = model(660).witnesses.map((w) => w.checked);
+    expect(none.every((c) => c === false)).toBe(true);
+    const m = deriveSceneViewModel(defaultLedger(), 660, {
+      ...FLAGS,
+      checkedWitnesses: ['stator', 'bearing'],
+    });
+    expect(
+      m.witnesses.filter((w) => w.checked).map((w) => w.witness),
+    ).toEqual(['stator', 'bearing']);
+  });
+
   it('contains no evidence ID in the serialized model', () => {
     for (const c of [0, 340, 380, 605, 900]) {
       expect(JSON.stringify(model(c))).not.toContain('EV-');

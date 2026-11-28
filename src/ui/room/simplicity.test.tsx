@@ -6,9 +6,9 @@ import { openRoom, scrubTo } from '../test-support/room';
 /**
  * Requirement 11.7 and the simplicity budget: with the guide skipped, both side
  * panels closed, Cursor 660 and the Backdrop showing, Tab from the top of the
- * page reaches at most seven Tab_Stops, and they are exactly these, in order:
- * the Notebook_Button, the Menu button, the Room_Witness_Control, Play/Pause,
- * the Speed_Button, the Track and the alarm toolbar (one roving stop).
+ * page reaches at most ten Tab_Stops, and they are exactly these, in order:
+ * the Notebook_Button, the Menu button, the Room_Witness_Control, Rewind, −1 s,
+ * Play/Pause, +1 s, the Speed_Button, the Track and the alarm toolbar (one roving stop).
  *
  * A jsdom run has no WebGL, so the scene never loads and the Backdrop shows.
  */
@@ -28,6 +28,9 @@ function classify(el: HTMLElement): string {
   )
     return 'play';
   if (/^Playback speed/.test(name)) return 'speed';
+  if (name.startsWith(copy.deck.rewindName)) return 'rewind';
+  if (name.startsWith(copy.deck.backName)) return 'back';
+  if (name.startsWith(copy.deck.forwardName)) return 'forward';
   return `other: ${name}`;
 }
 
@@ -35,14 +38,17 @@ const BUDGET = [
   'notebook',
   'menu',
   'witness',
+  'rewind',
+  'back',
   'play',
+  'forward',
   'speed',
   'track',
   'alarms',
 ] as const;
 
 describe('simplicity budget (11.7)', () => {
-  it('Tab from the top reaches exactly the seven budget stops, in order', async () => {
+  it('Tab from the top reaches exactly the ten budget stops, in order', async () => {
     const { user } = await openRoom();
     await scrubTo(user, 660);
     act(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -74,7 +80,7 @@ describe('simplicity budget (11.7)', () => {
     ]);
   });
 
-  it('the deck has four interactive items: Play, Speed, Track and the alarm toolbar (5.1)', async () => {
+  it('the deck has seven interactive items: Rewind, −1 s, Play, +1 s, Speed, Track and the alarm toolbar (5.1)', async () => {
     await openRoom();
     const deck = document.querySelector<HTMLElement>('.gs-deck');
     expect(deck).not.toBeNull();
@@ -89,7 +95,10 @@ describe('simplicity budget (11.7)', () => {
     );
     const kinds = items.map(classify);
     expect(kinds, `deck items found: ${kinds.join(' | ')}`).toEqual([
+      'rewind',
+      'back',
       'play',
+      'forward',
       'speed',
       'track',
       'alarms',

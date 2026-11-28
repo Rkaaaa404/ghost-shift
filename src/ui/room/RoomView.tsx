@@ -17,6 +17,7 @@ import { GuideTag } from '../onboarding/GuideTag';
 import { DEFAULT_SCENE_LOADER, SceneSlot } from '../panels/SceneSlot';
 import type { SceneLoader } from '../panels/SceneSlot';
 import { deriveSceneViewModel } from '../scene-model';
+import { checkedWitnesses } from '../state/selectors';
 import type { UiState } from '../state/state';
 import { Backdrop } from './Backdrop';
 import { useRoomAsk } from './use-room-ask';
@@ -64,22 +65,33 @@ export function RoomView({
   const backdropRef = useRef<HTMLDivElement>(null);
   const restoreFocus = useRef(false);
 
+  // Witnesses with a reply at or before the Cursor (Witness_Markers, D5).
+  const checked = useMemo(
+    () => checkedWitnesses(state),
+    [state.testimony, state.cursor],
+  );
   const model = useMemo(
     () =>
       deriveSceneViewModel(data.ledger, state.cursor, {
         phase: 'investigation',
         reducedMotion,
         selectedWitness: state.selectedWitness,
+        checkedWitnesses: checked,
       }),
-    [data.ledger, state.cursor, state.selectedWitness, reducedMotion],
+    [data.ledger, state.cursor, state.selectedWitness, reducedMotion, checked],
   );
   // Only a scene that could attach gets the model (16.7).
   const sceneModel = sceneLoader === undefined || !view3d ? undefined : model;
-  // The Backdrop shows the selected witness and the two lamps (Should 29.2).
+  // The Backdrop shows the selected witness, the two lamps and the markers (Should 29.2).
   const { lightsOn, beaconOn } = model;
   const backdropModel = useMemo(
-    () => ({ selectedWitness: state.selectedWitness, lightsOn, beaconOn }),
-    [state.selectedWitness, lightsOn, beaconOn],
+    () => ({
+      selectedWitness: state.selectedWitness,
+      lightsOn,
+      beaconOn,
+      checked,
+    }),
+    [state.selectedWitness, lightsOn, beaconOn, checked],
   );
 
   // Same handler for the scene's Witness_List and the Hotspots (2.2, D24). It moves no focus.

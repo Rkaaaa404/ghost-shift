@@ -1,4 +1,4 @@
-import { memo, useState } from 'react';
+import { memo, useId, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { WITNESS_NAMES } from '../../engine';
 import type { Witness } from '../../sim';
@@ -297,8 +297,10 @@ export const BackdropLights = memo(function BackdropLights({
 });
 
 interface BackdropProps {
-  /** `selectedWitness` (4.7), and the two lamps the Cursor sets (Should 29.2). */
-  model: Pick<SceneViewModel, 'selectedWitness' | 'lightsOn' | 'beaconOn'>;
+  /** `selectedWitness` (4.7), the two lamps the Cursor sets (Should 29.2), and the witnesses checked at the Cursor (Witness_Markers). */
+  model: Pick<SceneViewModel, 'selectedWitness' | 'lightsOn' | 'beaconOn'> & {
+    checked?: readonly Witness[];
+  };
   onSelectWitness: (witness: Witness) => void;
   /** False for the loading placeholder: the drawing alone, hidden from assistive technology (4.2). */
   showHotspots?: boolean;
@@ -316,9 +318,11 @@ export function Backdrop({
   showHotspots = true,
 }: BackdropProps): React.JSX.Element {
   const [roving, setRoving] = useState<Witness | null>(null);
+  const descriptionBase = useId();
   const groupGuide = useGuideTarget('room-witness');
   const first = HOTSPOTS[0]?.witness;
   const stop = roving ?? model.selectedWitness ?? first;
+  const checked = new Set<Witness>(model.checked ?? []);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     const keys = [
@@ -364,13 +368,16 @@ export function Backdrop({
             {HOTSPOTS.map((h) => {
               const name = WITNESS_NAMES[h.witness];
               const accessibleName = copy.room.hotspotName(name, h.part);
+              const isChecked = checked.has(h.witness);
               return (
                 <button
                   key={h.witness}
                   type="button"
                   className="gs-hotspot"
                   data-gs-witness={h.witness}
+                  data-checked={isChecked ? 'true' : 'false'}
                   aria-label={accessibleName}
+                  aria-describedby={`${descriptionBase}-${h.witness}`}
                   aria-pressed={
                     model.selectedWitness === h.witness ? true : undefined
                   }
@@ -384,10 +391,24 @@ export function Backdrop({
                   onFocus={() => setRoving(h.witness)}
                   onClick={() => onSelectWitness(h.witness)}
                 >
+                  <span aria-hidden="true" className="gs-marker-glyph">
+                    {isChecked ? '✓' : '◇'}
+                  </span>
                   <span className="gs-hotspot-tag">{name}</span>
                 </button>
               );
             })}
+            {HOTSPOTS.map((h) => (
+              <span
+                key={h.witness}
+                id={`${descriptionBase}-${h.witness}`}
+                className="gs-visually-hidden"
+              >
+                {checked.has(h.witness)
+                  ? copy.marker.asked
+                  : copy.marker.notAsked}
+              </span>
+            ))}
           </div>
         ) : null}
       </div>

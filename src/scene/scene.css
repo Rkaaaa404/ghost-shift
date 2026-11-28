@@ -21,58 +21,96 @@
 }
 
 /*
- * Witness_List: the keyboard route to the same parts the scene shows (7.3, 7.5).
- * The buttons are visually collapsed (room-simplification 4.2) and show one label
- * chip at the bottom-left only while one has focus or its part is hovered (4.3).
+ * Witness_List: the keyboard route to the same parts the scene shows (7.3, 7.5),
+ * drawn as Witness_Markers over their parts (gameplay-clarity D2, D3). The list fills
+ * the view and takes no pointer, so clicks on a part reach the canvas.
  */
 .gs-scene-witnesses {
   position: absolute;
-  left: 0.5rem;
-  bottom: 0.5rem;
+  inset: 0;
   z-index: 2;
   box-sizing: border-box;
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: flex-end;
-  gap: 4px;
-  /* The list takes no pointer: clicks on a part reach the canvas. */
   pointer-events: none;
 }
 
+/* A 24 px badge centred on its part. Placed by inline left and top in percent. */
 .gs-scene-witnesses button {
-  position: relative;
-  flex: none;
-  width: 1px;
-  height: 1px;
-  /* The global 24 px target minimum in app.css would keep the box; the chip restores it on focus or hover. */
-  min-width: 0;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  clip-path: inset(50%);
-  font: inherit;
-  color: inherit;
-  background: transparent;
-  border: 0;
-}
-
-.gs-scene-witnesses button:focus-visible,
-.gs-scene-witnesses button[data-hover] {
-  width: auto;
-  height: auto;
+  position: absolute;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
   min-width: 24px;
   min-height: 24px;
-  padding: 0 8px;
-  line-height: 1.2;
-  clip-path: none;
+  margin: 0;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  line-height: 1;
+  color: var(--gs-text, #e8f6ff);
   background: var(--gs-raised, #141c17);
-  border: 1px solid currentColor;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px currentColor;
+}
+
+.gs-scene-witnesses button[data-checked='true'] {
+  box-shadow: 0 0 0 2px currentColor;
+}
+
+.gs-marker-glyph {
+  pointer-events: none;
+}
+
+/* The label opens beside the badge, on the side that stays inside the view. */
+.gs-marker-label {
+  display: none;
+  position: absolute;
+  top: 50%;
+  left: 100%;
+  margin-left: 4px;
+  transform: translateY(-50%);
+  padding: 0 8px;
+  white-space: nowrap;
+  line-height: 1.4;
+  color: var(--gs-text, #e8f6ff);
+  background: var(--gs-raised, #141c17);
+  pointer-events: none;
+}
+
+.gs-scene-witnesses button[data-side='left'] .gs-marker-label {
+  left: auto;
+  right: 100%;
+  margin-left: 0;
+  margin-right: 4px;
+}
+
+.gs-scene-witnesses button:hover .gs-marker-label,
+.gs-scene-witnesses button:focus-visible .gs-marker-label,
+.gs-scene-witnesses button[data-hover] .gs-marker-label,
+.gs-scene-witnesses button[aria-pressed='true'] .gs-marker-label {
+  display: block;
+}
+
+.gs-scene-witnesses button[aria-pressed='true'] {
+  outline: 2px solid var(--gs-focus, #6ad8ff);
+  outline-offset: 2px;
 }
 
 .gs-scene-witnesses button:focus-visible {
   outline: 2px solid var(--gs-focus, #6ad8ff);
-  /* Inside the button: the chip is drawn inside the Room_View edge. */
-  outline-offset: -2px;
+  outline-offset: 2px;
+}
+
+/* The Asked and Not asked yet descriptions, read by assistive technology only. */
+.gs-scene-description {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

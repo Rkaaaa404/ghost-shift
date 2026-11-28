@@ -745,6 +745,11 @@ html[data-effects='reduced'] *::after {
   gap: 0.2rem 0.6rem;
 }
 
+/* Rewind, −1 s and +1 s: compact secondary buttons in the deck row (gameplay-clarity 5.2). They take the global button border. */
+.gs-deck-step {
+  padding: 0.2rem 0.4rem;
+}
+
 /* The window label sits beside the Big_Clock, so the first row is one line high (room-simplification 5.6). */
 .gs-deck-clock {
   display: flex;
@@ -1042,6 +1047,31 @@ html[data-effects='reduced'] *::after {
 .gs-hotspot[aria-pressed='true'] .gs-hotspot-tag {
   font-weight: bold;
   text-decoration: underline;
+}
+
+/* Witness_Marker on a Hotspot: a 24 px badge at the top centre. Its shape says asked or not; no border line. */
+.gs-hotspot .gs-marker-glyph {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: var(--gs-fs-xs);
+  line-height: 1;
+  color: var(--gs-text);
+  background: var(--gs-raised);
+  box-shadow: 0 0 0 1px currentColor;
+  pointer-events: none;
+}
+
+.gs-hotspot[data-checked='true'] .gs-marker-glyph {
+  box-shadow: 0 0 0 2px currentColor;
 }
 
 .gs-topbar {

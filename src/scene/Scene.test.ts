@@ -1,4 +1,4 @@
-﻿// @vitest-environment jsdom
+// @vitest-environment jsdom
 import { cleanup, render } from '@testing-library/react';
 import { createElement } from 'react';
 import type { ComponentType } from 'react';
@@ -87,7 +87,7 @@ describe('Scene with WebGL 2 (canvas stubbed)', () => {
     expect(cold.container.querySelector('[role="toolbar"]')).toBeNull();
   });
 
-  it('puts the Witness_List in its own row after the canvas, not inside or over it', async () => {
+  it('puts the Witness_List after the canvas, as its sibling and never inside it', async () => {
     const { Scene } = await load(true);
     const view = render(createElement(Scene, props(makeModel())));
     const root = view.container.querySelector('.gs-scene');

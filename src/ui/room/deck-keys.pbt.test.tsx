@@ -11,7 +11,9 @@ import { ReplayDeck } from './ReplayDeck';
  * P-S4: a Deck_Shortcut sent to the Track and the same key sent to the Play
  * button leave the same state. The deck routes both through `deckKeyAction`,
  * and the Track's own keys (arrows, Home, End, [, Space, K) reach the same
- * reducer actions. Sequences come from the table of Requirement 6.2.
+ * reducer actions. Sequences come from the table of Requirement 6.2. The
+ * Step_Buttons (Rewind, −1 s, +1 s) get the same check without Space, since a
+ * focused button activates itself on Space and Enter.
  */
 
 const data = caseDataFor();
@@ -137,6 +139,44 @@ const anyRun: fc.Arbitrary<Run> = fc
     keys: end ? [...keys, 'End' as const] : keys,
   }));
 
+/**
+ * Keys for the Step_Buttons. Space and Enter are left out: a focused button
+ * activates itself on them, so they are not the Deck_Shortcut path. Starts sit
+ * between 361 and 540 so Rewind, −1 s and +1 s stay enabled through a
+ * sequence (at most 60 s of steps, or a jump to 660), and no focused button
+ * is disabled while keys are sent to it.
+ */
+const BUTTON_KEYS = [
+  'ArrowLeft',
+  'ArrowRight',
+  'ShiftArrowLeft',
+  'ShiftArrowRight',
+  'BracketLeft',
+  'J',
+  'A',
+  'K',
+] as const satisfies readonly KeyToken[];
+
+type StepButton = 'rewind' | 'back' | 'forward';
+
+function buttonRun(target: StepButton): fc.Arbitrary<{
+  target: StepButton;
+  start: number;
+  keys: readonly KeyToken[];
+}> {
+  return fc.record({
+    start: fc.integer({ min: 361, max: 540 }),
+    keys: fc.array(fc.constantFrom(...BUTTON_KEYS), { maxLength: 8 }),
+  }).map(({ start, keys }) => ({ target, start, keys }));
+}
+
+/** One weighted branch per Step_Button, so each one reaches its own runs. */
+const buttonRunArb = fc.oneof(
+  { weight: 1, arbitrary: buttonRun('rewind') },
+  { weight: 1, arbitrary: buttonRun('back') },
+  { weight: 1, arbitrary: buttonRun('forward') },
+);
+
 const runArb: fc.Arbitrary<Run> = fc.oneof(
   { weight: 3, arbitrary: stepRun },
   { weight: 2, arbitrary: jumpRun },
@@ -144,11 +184,29 @@ const runArb: fc.Arbitrary<Run> = fc.oneof(
   { weight: 2, arbitrary: anyRun },
 );
 
+/** What a key is sent to: the Track, Play, or one of the three Step_Buttons (5.1). */
+type DeckTarget = 'track' | 'play' | 'rewind' | 'back' | 'forward';
+
+function targetElement(target: DeckTarget): HTMLElement {
+  switch (target) {
+    case 'track':
+      return screen.getByRole('slider');
+    case 'play':
+      return screen.getByRole('button', { name: /^(Play|Pause)$/ });
+    case 'rewind':
+      return screen.getByRole('button', { name: /^Rewind to the start/ });
+    case 'back':
+      return screen.getByRole('button', { name: /^Back one second/ });
+    case 'forward':
+      return screen.getByRole('button', { name: /^Forward one second/ });
+  }
+}
+
 /** Renders the deck over the real reducer, sends the keys, and reads the state back. */
 async function drive(
   start: number,
   keys: readonly KeyToken[],
-  target: 'track' | 'play',
+  target: DeckTarget,
 ): Promise<Snap> {
   const ticker = manualTicker().ticker;
   const { user, unmount } = renderWithReducer(
@@ -178,10 +236,7 @@ async function drive(
     },
   );
   try {
-    const el =
-      target === 'track'
-        ? screen.getByRole('slider')
-        : screen.getByRole('button', { name: /^(Play|Pause)$/ });
+    const el = targetElement(target);
     el.focus();
     const typed = keys.map((k) => TYPED[k]).join('');
     if (typed !== '') await user.keyboard(typed);
@@ -229,5 +284,24 @@ describe('P-S4: deck shortcuts match the Track and the Play button', () => {
     expect(guards.stepMoved).toBeGreaterThan(15);
     expect(guards.jumpMoved).toBeGreaterThan(10);
     expect(guards.aToggled).toBeGreaterThan(10);
+  }, 180_000);
+
+  it('leaves the same state whether a key is sent to a Step_Button or to Play (5.3, 5.6)', async () => {
+    const guards = { rewind: 0, back: 0, forward: 0, moved: 0 };
+    await fc.assert(
+      fc.asyncProperty(buttonRunArb, async ({ target, start, keys }) => {
+        const onButton = await drive(start, keys, target);
+        const onPlay = await drive(start, keys, 'play');
+        expect(onButton, `${target} from ${start}`).toEqual(onPlay);
+        guards[target] += 1;
+        if (onButton.cursor !== start) guards.moved += 1;
+      }),
+      { numRuns: 100, endOnFailure: true },
+    );
+    // Each button gets its share of runs, and the cursor moves in most of them.
+    expect(guards.rewind).toBeGreaterThan(10);
+    expect(guards.back).toBeGreaterThan(10);
+    expect(guards.forward).toBeGreaterThan(10);
+    expect(guards.moved).toBeGreaterThan(40);
   }, 180_000);
 });

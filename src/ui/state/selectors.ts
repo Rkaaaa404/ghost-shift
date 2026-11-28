@@ -1,4 +1,4 @@
-import { effectiveVerdict } from '../../engine';
+import { WITNESSES, effectiveVerdict } from '../../engine';
 import type { CoronerReport, VerdictContext } from '../../engine';
 import type { EvidenceId, Witness } from '../../sim';
 import type { AlarmEntry } from '../../sim';
@@ -112,6 +112,18 @@ export function shownTestimony(
         ? { hidden: true, seq: record.seq }
         : { hidden: false, record },
     );
+}
+
+/**
+ * The witnesses with at least one reply at or before the Cursor, in
+ * WITNESSES order. A later reply does not count (Witness_Markers, D5).
+ */
+export function checkedWitnesses(state: UiState): readonly Witness[] {
+  const replied = new Set<Witness>();
+  for (const record of state.testimony) {
+    if (record.cursor <= state.cursor) replied.add(record.witness);
+  }
+  return WITNESSES.filter((witness) => replied.has(witness));
 }
 
 /** True when questions must be answered locally. */

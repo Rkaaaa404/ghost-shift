@@ -14,12 +14,6 @@ import { copy } from './copy';
 const REMOVED_KEYS: readonly string[] = [
   'simulated',
   'room.narrator',
-  'deck.rewind',
-  'deck.rewindName',
-  'deck.back',
-  'deck.backName',
-  'deck.forward',
-  'deck.forwardName',
   'deck.jumpTo',
   'deck.speed',
   'deck.stopAtAlarms',
@@ -48,9 +42,7 @@ const REMOVED_CONTROL_NAMES: readonly string[] = [
   'Start',
   'Machines',
   'Witnesses',
-  '1 s',
   'Hint button',
-  'Rewind',
 ];
 
 function hasPath(root: unknown, path: string): boolean {

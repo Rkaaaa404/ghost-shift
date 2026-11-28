@@ -54,12 +54,18 @@ function deckButtons(): HTMLElement[] {
 }
 
 describe('ReplayDeck controls (5.1 to 5.9)', () => {
-  it('offers exactly Play/Pause and the Speed_Button, then the Track and its alarm ticks', () => {
+  it('offers Rewind, −1 s, Play/Pause, +1 s and the Speed_Button, then the Track and its alarm ticks', () => {
     setup(380);
     const names = deckButtons().map(
       (b) => b.getAttribute('aria-label') ?? b.textContent?.trim(),
     );
-    expect(names).toEqual(['▶ Play', copy.deck.speedName('1x', '4x')]);
+    expect(names).toEqual([
+      copy.deck.rewindName,
+      copy.deck.backName,
+      '▶ Play',
+      copy.deck.forwardName,
+      copy.deck.speedName('1x', '4x'),
+    ]);
     const deck = screen.getByRole('region', { name: copy.deck.heading });
     expect(
       within(deck).getByRole('slider', { name: 'Scrub time' }),
@@ -69,11 +75,11 @@ describe('ReplayDeck controls (5.1 to 5.9)', () => {
     ).toBeTruthy();
   });
 
-  it('has no Rewind, step, Jump, Previous event, speed radio or Stop-at-alarms control', () => {
+  it('has no Jump, Previous event, speed radio or Stop-at-alarms control', () => {
     setup(380);
     expect(
       screen.queryByRole('button', {
-        name: /Rewind|Back one second|Forward one second|Jump to|Previous event/,
+        name: /Jump to|Previous event/,
       }),
     ).toBeNull();
     expect(screen.queryByRole('radiogroup')).toBeNull();
@@ -156,6 +162,69 @@ describe('ReplayDeck controls (5.1 to 5.9)', () => {
       'aria-describedby',
       'gs-deck-keys',
     );
+  });
+});
+
+describe('Rewind, −1 s and +1 s (5.1 to 5.5)', () => {
+  const step = (name: string): HTMLElement =>
+    screen.getByRole('button', { name: new RegExp(`^${name}`) });
+
+  it('shows the three buttons with their visible texts, and no .gs-primary among them', () => {
+    setup(380);
+    expect(screen.getByRole('button', { name: /^Rewind/ }).textContent).toBe(
+      copy.deck.rewind,
+    );
+    expect(screen.getByRole('button', { name: /^Back one second/ }).textContent).toBe(
+      copy.deck.back,
+    );
+    expect(
+      screen.getByRole('button', { name: /^Forward one second/ }).textContent,
+    ).toBe(copy.deck.forward);
+    const deck = screen.getByRole('region', { name: copy.deck.heading });
+    const primary = deck.querySelectorAll('.gs-primary');
+    expect(primary).toHaveLength(1);
+    expect(primary[0]?.textContent).toContain('Play');
+  });
+
+  it('Rewind moves the Cursor to 0, −1 s back one second and +1 s forward one second', async () => {
+    const { user, read } = setup(380);
+    await user.click(step('Back one second'));
+    expect(read('cursor')).toBe('379');
+    await user.click(step('Forward one second'));
+    expect(read('cursor')).toBe('380');
+    await user.click(step('Forward one second'));
+    expect(read('cursor')).toBe('381');
+    await user.click(step('Rewind to the start'));
+    expect(read('cursor')).toBe('0');
+  });
+
+  it('pauses Playback first, as a Manual_Cursor_Action (5.3)', async () => {
+    const { user, read } = setup(380);
+    await user.click(screen.getByRole('button', { name: /^Play$/ }));
+    expect(read('status')).toBe('playing');
+    await user.click(step('Back one second'));
+    expect(read('status')).toBe('paused');
+    expect(read('cursor')).toBe('379');
+  });
+
+  it('Rewind and −1 s are disabled at 0 and say so in the name (5.4)', () => {
+    setup(0);
+    const rewind = step('Rewind to the start');
+    expect(rewind).toBeDisabled();
+    expect(rewind).toHaveAccessibleName(`${copy.deck.rewindName}${copy.deck.atStart}`);
+    const back = step('Back one second');
+    expect(back).toBeDisabled();
+    expect(back).toHaveAccessibleName(`${copy.deck.backName}${copy.deck.atStart}`);
+    expect(step('Forward one second')).toBeEnabled();
+  });
+
+  it('+1 s is disabled at 900 and says so in the name (5.4)', () => {
+    setup(900);
+    const forward = step('Forward one second');
+    expect(forward).toBeDisabled();
+    expect(forward).toHaveAccessibleName(`${copy.deck.forwardName}${copy.deck.atEnd}`);
+    expect(step('Rewind to the start')).toBeEnabled();
+    expect(step('Back one second')).toBeEnabled();
   });
 });
 

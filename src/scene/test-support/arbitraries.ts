@@ -48,7 +48,7 @@ const arbWitnessEntries: fc.Arbitrary<SceneViewModel['witnesses']> = fc
   .map(([subset, extras]) =>
     subset.map((witness, i) => {
       const [name, silent] = extras[i] as [string, boolean];
-      return { witness, name, silent };
+      return { witness, name, silent, checked: !silent };
     }),
   );
 

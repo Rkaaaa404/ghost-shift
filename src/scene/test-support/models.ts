@@ -29,6 +29,7 @@ export function makeModel(over: Partial<SceneViewModel> = {}): SceneViewModel {
       witness,
       name: `The ${witness}`,
       silent: false,
+      checked: false,
     })),
     selectedWitness: null,
     reducedMotion: false,

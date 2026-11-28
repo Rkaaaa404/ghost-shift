@@ -83,9 +83,22 @@ export const ReplayDeck = memo(function ReplayDeck({
   const trackGuide = useGuideTarget('track');
 
   const atEnd = cursor >= WINDOW_END_T;
+  const atStart = cursor <= 0;
   const playing = playback.status === 'playing';
   const toggle = (): void => dispatch({ type: 'playToggled' });
   const next = nextSpeed(playback.speed);
+
+  // Rewind, −1 s and +1 s send the actions `deckKeyAction` sends for Home and the arrows,
+  // so a click and a key share one rule (5.3). Disabled at the ends; the name says so (5.4).
+  const rewindName = atStart
+    ? `${copy.deck.rewindName}${copy.deck.atStart}`
+    : copy.deck.rewindName;
+  const backName = atStart
+    ? `${copy.deck.backName}${copy.deck.atStart}`
+    : copy.deck.backName;
+  const forwardName = atEnd
+    ? `${copy.deck.forwardName}${copy.deck.atEnd}`
+    : copy.deck.forwardName;
 
   // The Deck_Shortcuts (6.2). The slider and the alarm ticks handle their own
   // keys and mark them as handled, so a handled event is not applied twice.
@@ -122,6 +135,24 @@ export const ReplayDeck = memo(function ReplayDeck({
       </h2>
       <div className="gs-deck-row">
         <button
+          type="button"
+          className="gs-deck-step"
+          aria-label={rewindName}
+          disabled={atStart}
+          onClick={() => dispatch({ type: 'cursorSet', t: 0 })}
+        >
+          {copy.deck.rewind}
+        </button>
+        <button
+          type="button"
+          className="gs-deck-step"
+          aria-label={backName}
+          disabled={atStart}
+          onClick={() => dispatch({ type: 'cursorStepped', delta: -1 })}
+        >
+          {copy.deck.back}
+        </button>
+        <button
           ref={playRef}
           type="button"
           className="gs-deck-play gs-primary"
@@ -130,6 +161,15 @@ export const ReplayDeck = memo(function ReplayDeck({
           onClick={toggle}
         >
           <span aria-hidden="true">{playGlyph}</span> {playText}
+        </button>
+        <button
+          type="button"
+          className="gs-deck-step"
+          aria-label={forwardName}
+          disabled={atEnd}
+          onClick={() => dispatch({ type: 'cursorStepped', delta: 1 })}
+        >
+          {copy.deck.forward}
         </button>
         <GuideTag target="play" />
         <button

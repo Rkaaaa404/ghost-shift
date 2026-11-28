@@ -107,6 +107,9 @@ describe('Case 1, the guided first case with the keyboard alone (4.9, 21.3, 22.1
       screen.getByRole('button', { name: /^Playback speed/ }),
     ).toHaveTextContent(/^16x$/);
     expectStep(2);
+    // Shift+Tab from the Speed_Button passes +1 s (gameplay-clarity 5.1 order) before Play.
+    await user.tab({ shift: true });
+    expect(document.activeElement).toHaveAccessibleName(copy.deck.forwardName);
     await user.tab({ shift: true });
     expect(document.activeElement).toHaveAccessibleName(copy.deck.play);
     await user.keyboard('{Enter}');

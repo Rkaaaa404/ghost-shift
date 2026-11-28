@@ -118,7 +118,9 @@ describe('Backdrop Hotspots (4.4, 4.5)', () => {
       screen.getByRole('button', { name: 'The Belt, conveyor belt' }),
     ).toBeInTheDocument();
     // A visible tag carries the witness name.
-    expect(buttons[2]?.textContent).toBe('The Belt');
+    expect(buttons[2]?.querySelector('.gs-hotspot-tag')?.textContent).toBe(
+      'The Belt',
+    );
   });
 
   it('gives each Hotspot at least 24 × 24 CSS px at the smallest 16:9 box', () => {
@@ -467,6 +469,64 @@ describe('Backdrop lights and beacon (Should 29.2, 23.1)', () => {
         (BACKDROP_WIDTH * BACKDROP_HEIGHT);
       expect(share).toBeLessThan(0.111 / 10);
     });
+  });
+});
+
+describe('Witness_Markers on the Hotspots (gameplay-clarity 3.4)', () => {
+  const marker = (w: Witness): HTMLElement =>
+    screen
+      .getByRole('button', {
+        name: copy.room.hotspotName(WITNESS_NAMES[w], copy.backdrop[w]),
+      })
+      .querySelector<HTMLElement>('.gs-marker-glyph') as HTMLElement;
+  const description = (w: Witness): string | null => {
+    const button = screen.getByRole('button', {
+      name: copy.room.hotspotName(WITNESS_NAMES[w], copy.backdrop[w]),
+    });
+    const id = button.getAttribute('aria-describedby');
+    return id === null ? null : (document.getElementById(id)?.textContent ?? null);
+  };
+  const replyAt = (witness: Witness, cursor: number): UiState['testimony'] => [
+    { seq: 1, witness, cursor, question: OBSERVE, body: { kind: 'no-answer' } },
+  ];
+
+  it('shows an empty diamond on every Hotspot before any reply', () => {
+    setup();
+    for (const w of WITNESSES) {
+      expect(marker(w).textContent, w).toBe('◇');
+      expect(description(w), w).toBe(copy.marker.notAsked);
+      expect(
+        screen.getByRole('button', {
+          name: copy.room.hotspotName(WITNESS_NAMES[w], copy.backdrop[w]),
+        }),
+      ).toHaveAttribute('data-checked', 'false');
+    }
+  });
+
+  it('shows a check mark on the witness that has replied at the Cursor, and no other', () => {
+    setup({ state: { cursor: 380, testimony: replyAt('stator', 380) } });
+    expect(marker('stator').textContent).toBe('✓');
+    expect(description('stator')).toBe(copy.marker.asked);
+    for (const w of WITNESSES.filter((x) => x !== 'stator')) {
+      expect(marker(w).textContent, w).toBe('◇');
+    }
+  });
+
+  it('unchecks the Hotspot when the Cursor is before the only reply', () => {
+    setup({ state: { cursor: 300, testimony: replyAt('stator', 380) } });
+    expect(marker('stator').textContent).toBe('◇');
+    expect(description('stator')).toBe(copy.marker.notAsked);
+  });
+
+  it('keeps the marker out of the accessible name, which stays "name, part"', () => {
+    setup({ state: { cursor: 380, testimony: replyAt('stator', 380) } });
+    const button = screen.getByRole('button', {
+      name: copy.room.hotspotName(WITNESS_NAMES.stator, copy.backdrop.stator),
+    });
+    expect(button.getAttribute('aria-label')).toBe(
+      copy.room.hotspotName(WITNESS_NAMES.stator, copy.backdrop.stator),
+    );
+    expect(marker('stator')).toHaveAttribute('aria-hidden', 'true');
   });
 });
 
