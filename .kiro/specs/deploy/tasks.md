@@ -167,7 +167,7 @@ A task is done when its own acceptance commands pass and, for repository changes
     - From the dev machine: `curl.exe -sSI https://<domain>/` (expect `HTTP/… 200`, no `-k`); `curl.exe -sSI http://<domain>/` (expect a redirect to `https://`); `curl.exe -vI https://<domain>/ 2>&1 | Select-String 'subject:','issuer:','expire date:','subjectAltName'` (or read the same fields from the browser's certificate view). Record issuer, the name matched, and `notAfter` (curl's "expire date").
     - Acceptance: 200 with no error; the host name matches; `notAfter` is after today (`Get-Date -Format yyyy-MM-dd`) and ideally after 2027-01-29 (if it is earlier, the renewal check in 7.5 matters more); HTTP redirects; the browser shows no warning.
     - _Requirements: 10.1_
-  - [ ] 7.2 Full case end to end
+  - [x] 7.2 Full case end to end
     - In a signed-out browser (private window, no extensions, not signed in to Google or Oracle) on a network other than the VM's: open `https://<domain>/`. Confirm the "Simulated incident" label. Play the cold open. Accuse `H1-motor-thermal` and record the verdict (expect **contradicted**, with the speed drop shown). Pin a `SPD` sample below 1150 at or after t=370, current-rise evidence at or after t=370 (a `CUR` sample above 140 or `EV-STS-015620-B1`) and `EV-SPD-015610`. Accuse `H3-jam` (expect **supported**) and open the coroner's report. Open the Network tab: `/models/line3.glb` answers 200 when the scene mounts, or the 2D layer shows without a message. Record console errors, if any.
     - Acceptance: every expected result above observed and written down; no certificate warning.
     - _Requirements: 10.2_
@@ -175,19 +175,19 @@ A task is done when its own acceptance commands pass and, for repository changes
     - Precondition: 7.2 passed and the user is happy to spend two live calls. Select The Belt at a cursor after 01:56:20. Ask a free-text question the cache cannot match, for example "Describe the last thing you felt before you stopped." In the Network tab open the `POST /api/narrate` response.
     - Acceptance: status 200, body has `"source":"live"` and at least one claim with evidence IDs. Make at most two such calls. If `source` is `cache` or `template`, try one different question; if it is still not `live`, stop and report (key, model name, limits or `NARRATE_LIVE` may be wrong; check only variable names, never values, in the journal's `outcome` field). Confirms F13.
     - _Requirements: 10.3_
-  - [ ] 7.4 Offline fallback with `/api/narrate` blocked
+  - [x] 7.4 Offline fallback with `/api/narrate` blocked
     - In the same browser, open the Network request-blocking panel, block `*/api/narrate`, reload, ask two questions, then accuse again.
     - Acceptance: testimony appears from cached or template text, no error dialog or blank panel, and the verdict flow still works.
     - _Requirements: 10.4_
-  - [ ] 7.5 **ADVISOR GATE: ask the user first.** Reboot test and renewal prerequisites
+  - [x] 7.5 **ADVISOR GATE: ask the user first.** Reboot test and renewal prerequisites
     - Remote commands: `systemctl is-enabled caddy ghost-shift`; `sudo reboot`. After the VM answers SSH again: `systemctl is-active caddy ghost-shift`; `sudo ss -ltn '( sport = :80 or sport = :443 )'`.
     - Then from the dev machine: `curl.exe -sSI https://<domain>/` and `curl.exe -s -o NUL -w "%{http_code}" https://<domain>/api/narrate` (expect 200 and 405).
     - Acceptance: both services `enabled` and `active` with no manual step; ports 80 and 443 listening; both curl results as expected.
     - _Requirements: 9.1, 9.2_
-  - [ ] 7.6 **ADVISOR GATE: ask the user first.** Fallback with the server down
+  - [x] 7.6 **ADVISOR GATE: ask the user first.** Fallback with the server down
     - Remote: `sudo systemctl stop ghost-shift`. In the signed-out browser ask one question (expect cached or template testimony, no error shown; the Network tab shows a 502 from Caddy). Remote: `sudo systemctl start ghost-shift`; `systemctl is-active ghost-shift` (expect `active`). Always run the start command even if the browser check fails.
     - _Requirements: 10.5_
-  - [ ] 7.7 **ADVISOR GATE: ask the user first.** Exposure and secrets audit
+  - [x] 7.7 **ADVISOR GATE: ask the user first.** Exposure and secrets audit
     - Remote: `ss -ltn` (expect `127.0.0.1:8787`, never `0.0.0.0:8787` or `*:8787`); `sudo stat -c '%U:%G %a' /etc/ghost-shift/env` and `sudo stat -c '%U:%G %a' /etc/ghost-shift` (expect `root:root 600`, `root:root 700`); `sudo grep -c '^GEMINI_API_KEY=.' /etc/ghost-shift/env` (expect `1`); `sudo journalctl -u ghost-shift --no-pager | grep -c 'AIza'` and `sudo journalctl -u caddy --no-pager | grep -c 'AIza'` (expect `0` each); `systemctl show ghost-shift -p Environment` (expect no `GEMINI`; prints only the `Environment=` lines, not the file). Never print the journal.
     - Local: `Test-NetConnection <host> -Port 8787` (expect `TcpTestSucceeded : False`); `Get-ChildItem dist, dist-server, .kiro, deploy, server -Recurse -File | Select-String -Pattern 'AIza' -List` finds nothing (the pattern is the prefix of Google API keys; print file names only, never matched lines). Confirms F10 (the service runs, so systemd read the root-only file).
     - _Requirements: 1.7, 5.1, 7.2, 8.4_

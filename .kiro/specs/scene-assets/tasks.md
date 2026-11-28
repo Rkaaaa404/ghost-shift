@@ -139,7 +139,7 @@ A task is done when its own acceptance commands pass and, for `src` changes, `np
   - [x] 4.4 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:scenario`, `npm run build` (including `check-bundle`) all pass. From the `vite build` output record the entry chunk gzip size (baseline 121.15 kB) and the scene chunk gzip size (baseline 252.92 kB). Append a `docs/kiro-log.md` row with both numbers.
     - _Requirements: 10.1 to 10.3_
 
-- [ ] 5. Art, group by group (edit Python, regenerate, test, look)
+- [x] 5. Art, group by group (edit Python, regenerate, test, look)
   Each task: replace the baseline `build_<group>()` functions named below with authored ones following the matching row of `design.md` (Layout_Envelope table) and the Art rules; then run `powershell -NoProfile -File art/build.ps1 -Preview -Closeups`; `npx vitest run src/scene` (includes the manifest, content, look and raster picking tests); run the Preview_Checklist on `investigation_427x240.png`, `investigation_x3.png` and the close-ups of the groups you touched; report triangles against budget for each group. A task is done only when every test passes and every checklist answer is yes. If a contract test fails, fix the art, not the test.
   - [x] 5.1 Room shell: `floor`, `walls`, `ceiling`, `tubes`
     - `floor`: slab with top on y = 0, 2 m panel seams as darker strips at least 8 cm wide, one drain (grate raised at most 3 cm), two plain walkway bands in a muted colour. No hazard stripes, no arrows.
@@ -188,15 +188,15 @@ A task is done when its own acceptance commands pass and, for `src` changes, `np
     - _Requirements: 11.1, 11.2_
   - [x] 6.2 Checkpoint: `npm run lint` and `npx vitest run src/scene scripts` pass. Append a `docs/kiro-log.md` row.
 
-- [ ] 7. Final gate and browser verification
-  - [ ] 7.1 Full gate
+- [x] 7. Final gate and browser verification
+  - [x] 7.1 Full gate
     - ```powershell
       foreach ($c in 'typecheck','lint','test','test:scenario','build') { npm run $c; if ($LASTEXITCODE -ne 0) { throw "npm run $c failed" } }
       ```
     - From the build output record the entry chunk gzip size (must be within 1 kB of 121.15 kB), the scene chunk gzip size (must be 300 kB or less), and `(Get-Item dist/models/line3.glb).Length`. Confirm `check-bundle` printed "dist/ is clean.".
     - Re-run `powershell -NoProfile -File art/build.ps1` and compare `Get-FileHash` of `public/models/line3.glb` and `art/blender/line3.manifest.json` before and after: equal (the committed files are what the script produces).
     - _Requirements: 10.1 to 10.3_
-  - [ ] 7.2 Browser verification at 1280×720 and 1024×768
+  - [x] 7.2 Browser verification at 1280×720 and 1024×768
     - Method: the same as the investigation-room browser check logged on 2026-11-23: build, serve with `npx vite preview --port 4173 --strictPort` (background), drive Chrome over the DevTools protocol with a throwaway script under `node_modules/.cache/` (not committed). Use a Chrome where the scene mounts (WebGL 2 without a major performance caveat; headed if headless cannot). If no browser can be driven, stop and hand these steps to the user; do not tick the task.
     - Run each step at both viewports, `deviceScaleFactor` 1. Save screenshots as `art/previews/browser-<width>x<height>-<step>.png` and view them.
       1. Open the page, dismiss the cold open, skip the guide. Network: `/models/line3.glb` is 200 and at most 1.5 MB; no failed request; console shows no error or warning other than the known `THREE.Clock` deprecation.
