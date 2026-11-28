@@ -117,7 +117,7 @@ A task is done when its own acceptance commands pass and, for repository changes
     - _Requirements: 9.3, 9.4_
   - [x] 4.3 Checkpoint: `npm run typecheck`, `npm run lint`, `npm test` pass. Append a `docs/kiro-log.md` row (plan output reviewed, `tar.exe` archive check result).
 
-- [ ] 5. VM setup (the user, then gated steps)
+- [x] 5. VM setup (the user, then gated steps)
   - [x] 5.0 **USER**: Oracle console, DNS and Google account (no agent; the VM already exists, so there is no create step)
     - In the Oracle console, check the existing instance: it is the `VM.Standard.A1.Flex` shape with at most 2 OCPU, 12 GB and a boot volume of at most 50 GB, and it is Always Free-eligible. Check that its public IP is reserved so it survives a stop. Check that no resource in the account is outside Always Free (Requirement 8.5). Do not create, resize or replace the VM.
     - VCN security list or NSG: ingress TCP 80 and 443 from anywhere; TCP 22 from the user's own address range; nothing else.
@@ -149,21 +149,21 @@ A task is done when its own acceptance commands pass and, for repository changes
     - **USER** step in their own interactive SSH session: `read -rs -p 'Key: ' K; echo; printf 'GEMINI_API_KEY=%s\n' "$K" | sudo tee -a /etc/ghost-shift/env >/dev/null; unset K`. The user pastes the key at the silent prompt. The executor never sees it.
     - Executor check afterwards, nothing else: `sudo stat -c '%U:%G %a' /etc/ghost-shift/env` (expect `root:root 600`) and `sudo grep -c '^GEMINI_API_KEY=.' /etc/ghost-shift/env` (expect `1`). Never `cat`, `less`, `head`, `tail` or `sed -n` the file.
     - _Requirements: 5.1, 5.3, 8.4_
-  - [ ] 5.5 Checkpoint: append a `docs/kiro-log.md` row for group 5 (what the user did, which gated steps ran, F6 to F8 answers). No key, address or path in the row.
+  - [x] 5.5 Checkpoint: append a `docs/kiro-log.md` row for group 5 (what the user did, which gated steps ran, F6 to F8 answers). No key, address or path in the row.
 
-- [ ] 6. First deploy
-  - [ ] 6.1 **ADVISOR GATE: ask the user first.** Run the Deploy_Script
+- [x] 6. First deploy
+  - [x] 6.1 **ADVISOR GATE: ask the user first.** Run the Deploy_Script
     - Precondition: 5.0 to 5.4 done; `powershell -NoProfile -File deploy/deploy.ps1 -Plan` output reviewed by the user.
     - Run `powershell -NoProfile -File deploy/deploy.ps1`. It connects to the VM, sends one tar archive, replaces the release directory and restarts services. If a step fails, stop and report the failing step and its message; do not rerun with different options.
     - On success, read the first 20 journal lines once (`sudo journalctl -u ghost-shift -n 20 --no-pager`). Expect `{"evt":"server-listen","port":8787}` and no error. This also confirms `DynamicUser` and `ProtectSystem` work (Risks) and F9 (`caddy validate` passed in the remote step). If the unit failed, show `systemctl status ghost-shift --no-pager` (it prints no env values) and stop.
     - Stale-file check (read-only, F16): `ls /var/www/ghost-shift` (expect only `dist`, no `dist.next` or `dist.old`) and `find /var/www/ghost-shift/dist -type f | wc -l`, compared with `(Get-ChildItem dist -Recurse -File).Count` on the dev machine (expect equal).
     - Acceptance: the script's smoke check printed 200 and 405; `systemctl is-active ghost-shift caddy` printed `active` twice; `curl.exe -sSI https://<domain>/` succeeds without `-k`; the stale-file check matches.
     - _Requirements: 6.3, 6.6, 9.1_
-  - [ ] 6.2 Checkpoint: append a `docs/kiro-log.md` row (deploy result, status codes, journal first line).
+  - [x] 6.2 Checkpoint: append a `docs/kiro-log.md` row (deploy result, status codes, journal first line).
 
 - [ ] 7. Verification from a signed-out browser
   The checks in 7.1 to 7.4 use only public requests to the site. If no agent can drive a browser, the user performs them and reports the observed results; an executor writes them down. Nothing here ticks on "should work".
-  - [ ] 7.1 Certificate
+  - [x] 7.1 Certificate
     - From the dev machine: `curl.exe -sSI https://<domain>/` (expect `HTTP/… 200`, no `-k`); `curl.exe -sSI http://<domain>/` (expect a redirect to `https://`); `curl.exe -vI https://<domain>/ 2>&1 | Select-String 'subject:','issuer:','expire date:','subjectAltName'` (or read the same fields from the browser's certificate view). Record issuer, the name matched, and `notAfter` (curl's "expire date").
     - Acceptance: 200 with no error; the host name matches; `notAfter` is after today (`Get-Date -Format yyyy-MM-dd`) and ideally after 2027-01-29 (if it is earlier, the renewal check in 7.5 matters more); HTTP redirects; the browser shows no warning.
     - _Requirements: 10.1_
@@ -171,7 +171,7 @@ A task is done when its own acceptance commands pass and, for repository changes
     - In a signed-out browser (private window, no extensions, not signed in to Google or Oracle) on a network other than the VM's: open `https://<domain>/`. Confirm the "Simulated incident" label. Play the cold open. Accuse `H1-motor-thermal` and record the verdict (expect **contradicted**, with the speed drop shown). Pin a `SPD` sample below 1150 at or after t=370, current-rise evidence at or after t=370 (a `CUR` sample above 140 or `EV-STS-015620-B1`) and `EV-SPD-015610`. Accuse `H3-jam` (expect **supported**) and open the coroner's report. Open the Network tab: `/models/line3.glb` answers 200 when the scene mounts, or the 2D layer shows without a message. Record console errors, if any.
     - Acceptance: every expected result above observed and written down; no certificate warning.
     - _Requirements: 10.2_
-  - [ ] 7.3 Live narrator answers
+  - [x] 7.3 Live narrator answers
     - Precondition: 7.2 passed and the user is happy to spend two live calls. Select The Belt at a cursor after 01:56:20. Ask a free-text question the cache cannot match, for example "Describe the last thing you felt before you stopped." In the Network tab open the `POST /api/narrate` response.
     - Acceptance: status 200, body has `"source":"live"` and at least one claim with evidence IDs. Make at most two such calls. If `source` is `cache` or `template`, try one different question; if it is still not `live`, stop and report (key, model name, limits or `NARRATE_LIVE` may be wrong; check only variable names, never values, in the journal's `outcome` field). Confirms F13.
     - _Requirements: 10.3_
