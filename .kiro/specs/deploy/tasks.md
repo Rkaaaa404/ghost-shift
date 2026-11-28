@@ -161,7 +161,7 @@ A task is done when its own acceptance commands pass and, for repository changes
     - _Requirements: 6.3, 6.6, 9.1_
   - [x] 6.2 Checkpoint: append a `docs/kiro-log.md` row (deploy result, status codes, journal first line).
 
-- [ ] 7. Verification from a signed-out browser
+- [x] 7. Verification from a signed-out browser
   The checks in 7.1 to 7.4 use only public requests to the site. If no agent can drive a browser, the user performs them and reports the observed results; an executor writes them down. Nothing here ticks on "should work".
   - [x] 7.1 Certificate
     - From the dev machine: `curl.exe -sSI https://<domain>/` (expect `HTTP/… 200`, no `-k`); `curl.exe -sSI http://<domain>/` (expect a redirect to `https://`); `curl.exe -vI https://<domain>/ 2>&1 | Select-String 'subject:','issuer:','expire date:','subjectAltName'` (or read the same fields from the browser's certificate view). Record issuer, the name matched, and `notAfter` (curl's "expire date").
@@ -198,7 +198,7 @@ A task is done when its own acceptance commands pass and, for repository changes
       Then `npx vite build -c server/vite.config.ts` and `Test-Path dist-server/server.mjs`. Update `deploy/README.md`: confirm the idle-reclaim policy is the one the advisor accepted (Q2) and note the date of the last verification.
     - Append one `docs/kiro-log.md` row with: the 7.1 `notAfter` date, the 7.2 verdicts, the 7.3 `source` value, the 7.4 result, the 7.5 to 7.7 results, and the date. No addresses, domain, paths or keys.
     - _Requirements: 10.6, 12.4_
-  - [ ] 7.9 **USER** (Should): uptime check and sign-in reminder
+  - [x] 7.9 **USER** (Should): uptime check and sign-in reminder
     - The user names the free external uptime service and owns the account and the alert address (Q8, still open). An executor does not choose a service, create an account or register a check. This task stays unchecked until the user names a service.
     - Once named: register one check on `https://<domain>/`; set a calendar reminder to sign in to the Oracle console at least every 30 days until 2027-01-29.
     - _Requirements: 9.5_

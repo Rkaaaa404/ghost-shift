@@ -128,3 +128,7 @@ Read over SSH, read-only, after the advisor gate. Address omitted.
 ### Last verification (2026-11-28)
 
 Certificate valid to 2027-02-26. Live narrator answers with `source: live`; with `/api/narrate` blocked or the server stopped, cached testimony appears and no error is shown. Reboot: both units return on their own in about 22 s. Exposure audit: 8787 on loopback only, env file `root:root 600`, no key prefix in the journals or any build file. Idle-reclaim policy as accepted (Q2): an external uptime check plus a console sign-in every 30 days, both the user's (task 7.9).
+
+### Uptime check (task 7.9, 2026-11-28)
+
+An UptimeRobot HTTP(s) monitor on the user's account checks the site every 5 minutes and emails the account owner when it goes down. First check: Up. The 30-day Oracle console sign-in stays a reminder for the user.
