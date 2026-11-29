@@ -3,8 +3,13 @@ export type GamePhase =
   | "mundane"
   | "visitor"
   | "blackout"
+  | "chase"
   | "survived"
   | "caught";
+
+export const CHASE_CORRIDOR_CENTER_X = -30;
+export const CHASE_CORRIDOR_HALF_W = 2.2;
+export const CHASE_CORRIDOR_LENGTH = 68;
 
 export type EndingId =
   | "survived_911"
@@ -68,7 +73,11 @@ export interface GameState {
   noiseLevel: number; // 0..100
   stalkerAlert: number; // 0..100
   stalkerDistance: number; // meters from player
-  blackoutSurvivalRemaining: number; // seconds until police arrive once 911 called
+  blackoutSurvivalRemaining: number; // seconds until chase climax opens before True Ending
+  stamina: number; // 0..100 for [Shift] sprint
+  exhausted: boolean;
+  chaseProgress: number; // 0..1 down the collapsing corridor
+  chaseChaserGap: number; // meters between chaser & player
   strangerSuspicion: number;
   dialogueNodeId: string | null;
   phoneOpen: boolean;
@@ -289,6 +298,10 @@ export function createInitialState(): GameState {
     stalkerAlert: 0,
     stalkerDistance: 25,
     blackoutSurvivalRemaining: 25,
+    stamina: 100,
+    exhausted: false,
+    chaseProgress: 0,
+    chaseChaserGap: 14.5,
     strangerSuspicion: 0,
     dialogueNodeId: null,
     phoneOpen: false,
@@ -346,6 +359,10 @@ export function getActiveObjective(state: GameState): string {
       }
       return "Choose survival path: Call 911 [Tab] | Restore Breaker in Hallway [E] | Escape Back Door w/ Spare Key [E]";
     }
+    case "chase":
+      return state.exhausted
+        ? `EXHAUSTED — KEEP WEAVING UNTIL STAMINA RECOVERS! (${Math.round(state.chaseProgress * 100)}%)`
+        : `HOLD [SHIFT] & SPRINT THROUGH THE COLLAPSING HALLWAY! (${Math.round(state.chaseProgress * 100)}%)`;
     case "survived":
       return "Shift Survived — Tape Recovered.";
     case "caught":
@@ -423,16 +440,24 @@ export function stepBlackoutSurvival(
   if (state.tasks.called911) {
     remaining = Math.max(0, remaining - dt);
     if (remaining <= 0) {
-      return triggerEnding(
-        {
-          ...state,
-          noiseLevel,
-          stalkerAlert: nextAlert,
-          blackoutSurvivalRemaining: 0,
-        },
-        "survived_911",
-        "survived_911"
-      );
+      // Launch Long Way Corridor Chase right before the True Ending!
+      return {
+        ...state,
+        phase: "chase",
+        flashlightOn: true,
+        crouching: false,
+        dialogueNodeId: null,
+        phoneOpen: false,
+        noiseLevel,
+        stalkerAlert: nextAlert,
+        blackoutSurvivalRemaining: 0,
+        stamina: 100,
+        exhausted: false,
+        chaseProgress: 0,
+        chaseChaserGap: 14.5,
+        subtitle:
+          "02:18 AM — SERVICE CORRIDOR UNLOCKED! HOLD [SHIFT] & RUN FROM THE ENTITY!",
+      };
     }
   }
 
@@ -442,5 +467,101 @@ export function stepBlackoutSurvival(
     stalkerAlert: Math.min(100, nextAlert),
     blackoutSurvivalRemaining: remaining,
     clockSeconds: state.clockSeconds + dt,
+  };
+}
+
+export interface StaminaStepResult {
+  stamina: number;
+  exhausted: boolean;
+  sprinting: boolean;
+}
+
+/** Updates Shift sprint stamina [0..100] with fatigue lockout recovery >= 25. */
+export function stepStamina(params: {
+  stamina: number;
+  exhausted: boolean;
+  wantsSprint: boolean;
+  isMoving: boolean;
+  dt: number;
+}): StaminaStepResult {
+  const safeDt = Math.max(0, params.dt);
+  const sprinting =
+    params.wantsSprint &&
+    params.isMoving &&
+    !params.exhausted &&
+    params.stamina > 0;
+
+  if (sprinting) {
+    const next = Math.max(0, params.stamina - 24 * safeDt);
+    return {
+      stamina: next,
+      exhausted: next <= 0,
+      sprinting: true,
+    };
+  }
+
+  const regenRate = params.isMoving ? 12 : 19;
+  const next = Math.min(100, params.stamina + regenRate * safeDt);
+  const exhausted = params.exhausted ? next < 25 : false;
+  return {
+    stamina: next,
+    exhausted,
+    sprinting: false,
+  };
+}
+
+export type ChaseFurnitureKind = "cabinet" | "locker" | "table" | "crates";
+
+export interface ChaseObstacleSpec {
+  offsetX: number; // local X offset relative to corridor center
+  halfW: number;
+  halfD: number;
+  kind: ChaseFurnitureKind;
+}
+
+const OBSTACLE_PATTERNS: ChaseObstacleSpec[] = [
+  { offsetX: -0.95, halfW: 0.72, halfD: 0.55, kind: "cabinet" },
+  { offsetX: 0.92, halfW: 0.72, halfD: 0.55, kind: "locker" },
+  { offsetX: 0.0, halfW: 0.78, halfD: 0.52, kind: "table" },
+  { offsetX: -0.78, halfW: 0.82, halfD: 0.58, kind: "crates" },
+  { offsetX: 0.78, halfW: 0.82, halfD: 0.58, kind: "cabinet" },
+];
+
+/** Plans a weaveable falling furniture obstacle inside the Long Way corridor. */
+export function planFallingFurniture(index: number): ChaseObstacleSpec {
+  const safeIdx = ((Math.floor(index) % OBSTACLE_PATTERNS.length) + OBSTACLE_PATTERNS.length) % OBSTACLE_PATTERNS.length;
+  return OBSTACLE_PATTERNS[safeIdx];
+}
+
+/** Updates progress down the collapsing corridor before unlocking True Ending (survived_911). */
+export function stepChaseSequence(
+  state: GameState,
+  params: { playerZ: number; chaserZ: number; dt: number }
+): GameState {
+  if (state.phase !== "chase") return state;
+  const exitDist = CHASE_CORRIDOR_LENGTH - 3;
+  const progress = Math.min(1, Math.max(0, -params.playerZ / exitDist));
+  const gap = Math.max(0, params.chaserZ - params.playerZ);
+
+  if (progress >= 1) {
+    return triggerEnding(
+      { ...state, chaseProgress: 1, chaseChaserGap: gap },
+      "survived_911",
+      "survived_911"
+    );
+  }
+  if (gap <= 0.85) {
+    return triggerEnding(
+      { ...state, chaseProgress: progress, chaseChaserGap: 0 },
+      "caught_stalker",
+      "caught_exposed"
+    );
+  }
+
+  return {
+    ...state,
+    chaseProgress: progress,
+    chaseChaserGap: gap,
+    clockSeconds: state.clockSeconds + Math.max(0, params.dt),
   };
 }

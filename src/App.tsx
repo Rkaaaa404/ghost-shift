@@ -10,6 +10,8 @@ import {
   formatClock,
   getActiveObjective,
   stepBlackoutSurvival,
+  stepChaseSequence,
+  stepStamina,
   triggerEnding,
   type DialogueOption,
   type EndingId,
@@ -93,6 +95,29 @@ export function App() {
         subtitle: "POWER CUT! Lock the Front Glass Door [E]!",
       };
     }
+    if (mode === "chase") {
+      return {
+        ...base,
+        phase: "chase",
+        clockSeconds: 2 * 3600 + 18 * 60,
+        flashlightOn: true,
+        stamina: 100,
+        exhausted: false,
+        chaseProgress: 0,
+        chaseChaserGap: 14.5,
+        tasks: {
+          ...base.tasks,
+          talkedToMaya: true,
+          fridgeRestocked: true,
+          registerChecked: true,
+          backDoorLocked: true,
+          frontDoorLocked: true,
+          called911: true,
+        },
+        subtitle:
+          "02:18 AM — POLICE AT THE SERVICE EXIT! HOLD [SHIFT] TO SPRINT DOWN THE COLLAPSING HALLWAY!",
+      };
+    }
     if (
       typeof window !== "undefined" &&
       new URLSearchParams(window.location.search).get("phone") === "1"
@@ -114,7 +139,9 @@ export function App() {
       const jsParam = new URLSearchParams(window.location.search).get("jumpscare");
       if (jsParam) {
         const scenario =
-          jsParam === "void"
+          jsParam === "jumpsuit"
+            ? JUMPSCARE_SCENARIOS.hallway_jumpsuit
+            : jsParam === "void"
             ? JUMPSCARE_SCENARIOS.window_tap
             : jsParam === "stalker"
             ? JUMPSCARE_SCENARIOS.fridge_reflection
@@ -136,8 +163,10 @@ export function App() {
   const motionRef = useRef({
     isMoving: false,
     isSprinting: false,
+    wantsSprint: false,
     isHidden: false,
   });
+  const chaseRef = useRef({ playerZ: -0.5, chaserZ: 14.0 });
 
   const triggerJumpscareEvent = useCallback((ev: JumpscareTriggerEvent) => {
     const nowMs = Date.now();
@@ -196,8 +225,20 @@ export function App() {
   );
 
   const handleMotionSample = useCallback(
-    (sample: { isMoving: boolean; isSprinting: boolean; isHidden: boolean }) => {
+    (sample: {
+      isMoving: boolean;
+      isSprinting: boolean;
+      wantsSprint: boolean;
+      isHidden: boolean;
+    }) => {
       motionRef.current = sample;
+    },
+    []
+  );
+
+  const handleChaseSample = useCallback(
+    (sample: { playerZ: number; chaserZ: number; dt: number }) => {
+      chaseRef.current = { playerZ: sample.playerZ, chaserZ: sample.chaserZ };
     },
     []
   );
@@ -505,16 +546,47 @@ export function App() {
           micEnabled: prev.micEnabled,
         });
 
-        if (prev.phase === "blackout") {
+        const stam = stepStamina({
+          stamina: prev.stamina,
+          exhausted: prev.exhausted,
+          wantsSprint: motionRef.current.wantsSprint,
+          isMoving: motionRef.current.isMoving,
+          dt: 0.1,
+        });
+
+        const baseWithStamina: GameState = {
+          ...prev,
+          stamina: stam.stamina,
+          exhausted: stam.exhausted,
+        };
+
+        if (baseWithStamina.phase === "blackout") {
           soundEngine.startChaseBgm();
           if (Math.random() < 0.025) {
             triggerJumpscareEvent("blackout_sweep");
           }
           const next = stepBlackoutSurvival(
-            { ...prev, isHidden: motionRef.current.isHidden },
+            { ...baseWithStamina, isHidden: motionRef.current.isHidden },
             0.1,
             noise
           );
+          if (next.phase === "chase") {
+            soundEngine.playJumpscare("shriek");
+          } else if (next.phase === "survived") {
+            soundEngine.playSiren();
+          } else if (next.phase === "caught") {
+            soundEngine.playJumpscare("shriek");
+          }
+          return next;
+        }
+
+        if (baseWithStamina.phase === "chase") {
+          soundEngine.startChaseBgm();
+          const next = stepChaseSequence(baseWithStamina, {
+            playerZ: chaseRef.current.playerZ,
+            chaserZ: chaseRef.current.chaserZ,
+            dt: 0.1,
+          });
           if (next.phase === "survived") {
             soundEngine.playSiren();
           } else if (next.phase === "caught") {
@@ -524,7 +596,7 @@ export function App() {
         }
 
         return {
-          ...prev,
+          ...baseWithStamina,
           noiseLevel: noise,
           isHidden: motionRef.current.isHidden,
           clockSeconds: prev.clockSeconds + 0.1,
@@ -639,12 +711,31 @@ export function App() {
         called911={state.tasks.called911}
         blackoutRemaining={state.blackoutSurvivalRemaining}
         activeJumpscare={director.activeJumpscare}
+        staminaExhausted={state.exhausted}
         paused={isPaused}
         onTargetChange={handleTargetChange}
         onInteract={handleInteract}
         onZoneEvent={triggerJumpscareEvent}
+        onChaseSample={handleChaseSample}
         onMotionSample={handleMotionSample}
       />
+
+      {(state.phase === "chase" ||
+        director.activeJumpscare?.id === "hallway_jumpsuit") && (
+        <>
+          <div className="chase-flashlight-tunnel" />
+          <img
+            src="/assets/pov_hand_left.png"
+            alt=""
+            className="pov-hand pov-hand-left"
+          />
+          <img
+            src="/assets/pov_hand_right.png"
+            alt=""
+            className="pov-hand pov-hand-right"
+          />
+        </>
+      )}
 
       <div className="vhs-scanlines" />
       <div className="vhs-vignette" />
@@ -704,7 +795,7 @@ export function App() {
               {getActiveObjective(state)}
             </div>
             <div style={{ marginTop: 4, fontSize: 11, color: "#94a3b8" }}>
-              SCARE ENCOUNTERS: {director.triggeredIds.length} / 6
+              SCARE ENCOUNTERS: {director.triggeredIds.length} / 7
             </div>
           </div>
 
@@ -791,6 +882,49 @@ export function App() {
                   }}
                 />
               </div>
+
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  marginTop: 8,
+                  marginBottom: 4,
+                }}
+              >
+                <span>STAMINA [SHIFT]</span>
+                <span
+                  style={{
+                    color: state.exhausted
+                      ? "#f87171"
+                      : state.stamina < 30
+                      ? "#fbbf24"
+                      : "#93c5fd",
+                  }}
+                >
+                  {state.exhausted ? "EXHAUSTED" : `${Math.round(state.stamina)}%`}
+                </span>
+              </div>
+              <div style={{ height: 6, background: "#27272a", borderRadius: 3, overflow: "hidden" }}>
+                <div
+                  style={{
+                    width: `${state.stamina}%`,
+                    height: "100%",
+                    background: state.exhausted
+                      ? "#ef4444"
+                      : state.stamina < 30
+                      ? "#f59e0b"
+                      : "#38bdf8",
+                    transition: "width 80ms linear",
+                  }}
+                />
+              </div>
+
+              {state.phase === "chase" && (
+                <div style={{ marginTop: 6, color: "#f87171", fontWeight: 700 }}>
+                  ENTITY DISTANCE: {state.chaseChaserGap.toFixed(1)}m
+                </div>
+              )}
+
               {state.phase === "blackout" && (
                 <div
                   style={{

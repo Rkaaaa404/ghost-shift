@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   allMundaneTasksDone,
+  CHASE_CORRIDOR_LENGTH,
   computeNoiseLevel,
   createInitialState,
   DIALOGUE_TREE,
   formatClock,
   getActiveObjective,
   stepBlackoutSurvival,
+  stepChaseSequence,
+  stepStamina,
   triggerEnding,
 } from "./gameState";
 
@@ -99,5 +102,45 @@ describe("Dead Hour: Mile 47 deterministic state & 4 endings", () => {
     expect(state.phase).toBe("caught");
     expect(state.endingId).toBe("caught_stalker");
     expect(state.endingReason).toBe("caught_noise");
+  });
+
+  it("launches Long Way chase climax right before True Ending and resolves stamina/exit", () => {
+    let state = createInitialState();
+    state.phase = "blackout";
+    state.tasks.frontDoorLocked = true;
+    state.tasks.called911 = true;
+    state.blackoutSurvivalRemaining = 0.2;
+    state.isHidden = true;
+    state.crouching = true;
+
+    state = stepBlackoutSurvival(state, 0.5, 5);
+    expect(state.phase).toBe("chase");
+
+    // Exhaust stamina via Shift sprint
+    let stam = { stamina: 10, exhausted: false, sprinting: false };
+    stam = stepStamina({ ...stam, wantsSprint: true, isMoving: true, dt: 0.5 });
+    expect(stam.stamina).toBe(0);
+    expect(stam.exhausted).toBe(true);
+    // Exhausted cannot sprint until recovery >= 25
+    const blocked = stepStamina({ ...stam, wantsSprint: true, isMoving: true, dt: 0.5 });
+    expect(blocked.sprinting).toBe(false);
+
+    // Reaching corridor exit unlocks True Ending
+    const survived = stepChaseSequence(state, {
+      playerZ: -(CHASE_CORRIDOR_LENGTH - 3),
+      chaserZ: -45,
+      dt: 0.1,
+    });
+    expect(survived.phase).toBe("survived");
+    expect(survived.endingId).toBe("survived_911");
+
+    // Getting caught in hallway triggers caught ending
+    const caught = stepChaseSequence(state, {
+      playerZ: -20,
+      chaserZ: -19.5,
+      dt: 0.1,
+    });
+    expect(caught.phase).toBe("caught");
+    expect(caught.endingId).toBe("caught_stalker");
   });
 });

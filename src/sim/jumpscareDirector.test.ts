@@ -8,14 +8,14 @@ import {
 } from "./jumpscareDirector";
 
 describe("Jumpscare Director scenarios & probabilities", () => {
-  it("defines 6 distinct scenarios with valid probability bounds", () => {
+  it("defines 7 distinct scenarios with valid probability bounds", () => {
     const scenarios = Object.values(JUMPSCARE_SCENARIOS);
-    expect(scenarios.length).toBe(6);
+    expect(scenarios.length).toBe(7);
     for (const s of scenarios) {
       expect(s.probability).toBeGreaterThan(0);
       expect(s.probability).toBeLessThanOrEqual(1);
       expect(s.durationMs).toBeGreaterThanOrEqual(900);
-      expect(s.ghostImage).toMatch(/^\/assets\/ghost_(cracked|void|stalker)\.png$/);
+      expect(s.ghostImage).toMatch(/^\/assets\/ghost_(cracked|void|stalker|jumpsuit_face|jumpsuit)\.png$/);
     }
   });
 
@@ -42,6 +42,7 @@ describe("Jumpscare Director scenarios & probabilities", () => {
       "near_booth",
       "pickup_key",
       "blackout_sweep",
+      "chase_lunge",
     ];
     fc.assert(
       fc.property(

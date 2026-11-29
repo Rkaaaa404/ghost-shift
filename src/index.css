@@ -196,12 +196,59 @@ canvas {
   position: fixed;
   top: 50%;
   left: 50%;
-  width: min(68vh, 520px);
-  height: auto;
+  width: auto;
+  max-width: 90vw;
+  max-height: 86vh;
   pointer-events: none;
-  z-index: 24;
+  z-index: 27;
   animation: jumpscare-lunge 0.36s steps(4, end) infinite alternate;
   filter: drop-shadow(0 0 36px rgba(220, 38, 38, 0.72));
+}
+
+@keyframes hand-tremble {
+  0% {
+    transform: translate(0, 0) rotate(-1deg);
+  }
+  50% {
+    transform: translate(3px, 6px) rotate(1.2deg);
+  }
+  100% {
+    transform: translate(-2px, 2px) rotate(-0.5deg);
+  }
+}
+
+.chase-flashlight-tunnel {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  background: radial-gradient(
+    circle at 50% 45%,
+    rgba(255, 255, 255, 0.04) 0%,
+    rgba(0, 0, 0, 0.25) 26%,
+    rgba(0, 0, 0, 0.92) 64%
+  );
+  backdrop-filter: saturate(0.28) contrast(1.18);
+}
+
+.pov-hand {
+  pointer-events: none;
+  position: fixed;
+  bottom: -14px;
+  width: clamp(200px, 25vw, 350px);
+  height: auto;
+  z-index: 22;
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.85));
+  animation: hand-tremble 0.42s ease-in-out infinite alternate;
+}
+
+.pov-hand-left {
+  left: -18px;
+}
+
+.pov-hand-right {
+  right: -18px;
+  animation-delay: -0.21s;
 }
 
 button {

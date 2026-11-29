@@ -4,7 +4,8 @@ export type JumpscareId =
   | "restroom_peek"
   | "trucker_turn"
   | "hallway_shadow"
-  | "blackout_ambush";
+  | "blackout_ambush"
+  | "hallway_jumpsuit";
 
 export type JumpscareTriggerEvent =
   | "fridge_close"
@@ -12,7 +13,8 @@ export type JumpscareTriggerEvent =
   | "enter_hallway"
   | "near_booth"
   | "pickup_key"
-  | "blackout_sweep";
+  | "blackout_sweep"
+  | "chase_lunge";
 
 export interface JumpscareScenario {
   id: JumpscareId;
@@ -23,7 +25,12 @@ export interface JumpscareScenario {
   caption: string;
   soundKind: "stinger" | "knock" | "creak" | "shriek";
   apparitionPos: "front_face" | "window" | "hallway_door" | "booth" | "back_door";
-  ghostImage: "/assets/ghost_cracked.png" | "/assets/ghost_void.png" | "/assets/ghost_stalker.png";
+  ghostImage:
+    | "/assets/ghost_cracked.png"
+    | "/assets/ghost_void.png"
+    | "/assets/ghost_stalker.png"
+    | "/assets/ghost_jumpsuit.png"
+    | "/assets/ghost_jumpsuit_face.png";
 }
 
 export const JUMPSCARE_SCENARIOS: Record<JumpscareId, JumpscareScenario> = {
@@ -92,6 +99,17 @@ export const JUMPSCARE_SCENARIOS: Record<JumpscareId, JumpscareScenario> = {
     soundKind: "shriek",
     apparitionPos: "front_face",
     ghostImage: "/assets/ghost_cracked.png",
+  },
+  hallway_jumpsuit: {
+    id: "hallway_jumpsuit",
+    trigger: "chase_lunge",
+    probability: 0.85,
+    durationMs: 1150,
+    cooldownSec: 8,
+    caption: "SHE'S RIGHT BEHIND YOU — HOLD [SHIFT] AND DON'T LOOK BACK!",
+    soundKind: "shriek",
+    apparitionPos: "front_face",
+    ghostImage: "/assets/ghost_jumpsuit.png",
   },
 };
 

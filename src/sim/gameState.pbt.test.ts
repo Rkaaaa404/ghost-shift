@@ -1,10 +1,13 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
+  CHASE_CORRIDOR_HALF_W,
   computeNoiseLevel,
   createInitialState,
   formatClock,
+  planFallingFurniture,
   stepBlackoutSurvival,
+  stepStamina,
 } from "./gameState";
 
 describe("Dead Hour: Mile 47 Property-Based Tests (fast-check)", () => {
@@ -93,6 +96,37 @@ describe("Dead Hour: Mile 47 Property-Based Tests (fast-check)", () => {
       fc.property(fc.integer({ min: 0, max: 86399 }), (sec) => {
         const formatted = formatClock(sec);
         expect(formatted).toMatch(/^\d{2}:\d{2}:\d{2} AM$/);
+      })
+    );
+  });
+
+  it("P6: stepStamina always keeps stamina in [0, 100] and blocks exhausted sprint", () => {
+    fc.assert(
+      fc.property(
+        fc.float({ min: Math.fround(0), max: Math.fround(100), noNaN: true }),
+        fc.boolean(),
+        fc.boolean(),
+        fc.boolean(),
+        fc.float({ min: Math.fround(0), max: Math.fround(2.5), noNaN: true }),
+        (stamina, exhausted, wantsSprint, isMoving, dt) => {
+          const res = stepStamina({ stamina, exhausted, wantsSprint, isMoving, dt });
+          expect(res.stamina).toBeGreaterThanOrEqual(0);
+          expect(res.stamina).toBeLessThanOrEqual(100);
+          if (exhausted) {
+            expect(res.sprinting).toBe(false);
+          }
+        }
+      )
+    );
+  });
+
+  it("P7: planFallingFurniture always leaves >= 1.2m passable gap inside the corridor", () => {
+    fc.assert(
+      fc.property(fc.integer({ min: -500, max: 500 }), (idx) => {
+        const spec = planFallingFurniture(idx);
+        const leftSpace = (spec.offsetX - spec.halfW) - -CHASE_CORRIDOR_HALF_W;
+        const rightSpace = CHASE_CORRIDOR_HALF_W - (spec.offsetX + spec.halfW);
+        expect(Math.max(leftSpace, rightSpace)).toBeGreaterThanOrEqual(1.2);
       })
     );
   });

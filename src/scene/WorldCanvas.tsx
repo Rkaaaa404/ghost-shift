@@ -1,7 +1,19 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { soundEngine } from "../audio/soundEngine";
-import type { GamePhase } from "../sim/gameState";
+import {
+  CHASE_CORRIDOR_CENTER_X,
+  type GamePhase,
+} from "../sim/gameState";
+import {
+  buildChaseCorridor,
+  createChaseFurnitureMesh,
+  isChaseBlocked,
+  type ActiveChaseObstacle,
+} from "./chaseCorridorBuilder";
+import {
+  planFallingFurniture,
+} from "../sim/gameState";
 import type {
   JumpscareScenario,
   JumpscareTriggerEvent,
@@ -45,13 +57,20 @@ interface WorldCanvasProps {
   called911: boolean;
   blackoutRemaining: number;
   activeJumpscare: JumpscareScenario | null;
+  staminaExhausted: boolean;
   paused: boolean;
   onTargetChange: (target: InteractTarget, label: string | null) => void;
   onInteract: (target: InteractTarget) => void;
   onZoneEvent: (ev: JumpscareTriggerEvent) => void;
+  onChaseSample: (sample: {
+    playerZ: number;
+    chaserZ: number;
+    dt: number;
+  }) => void;
   onMotionSample: (sample: {
     isMoving: boolean;
     isSprinting: boolean;
+    wantsSprint: boolean;
     isHidden: boolean;
   }) => void;
 }
@@ -483,6 +502,34 @@ export function WorldCanvas(props: WorldCanvasProps) {
     carGroup.rotation.y = 0.25;
     scene.add(carGroup);
 
+    const chaseRig = buildChaseCorridor(scene, loader, floorMat, ceilingMat, wallMat);
+    chaseRig.group.visible = false;
+    const chaseObstacles: ActiveChaseObstacle[] = [];
+    let chaseSpawnTimer = 0.3;
+    let chaseObsSeq = 0;
+    let crashShakeTimer = 0;
+    let prevPhase: GamePhase | null = null;
+
+    const spawnChaseObstacle = (atZ: number) => {
+      const spec = planFallingFurniture(chaseObsSeq++);
+      const mesh = createChaseFurnitureMesh(spec);
+      const x = CHASE_CORRIDOR_CENTER_X + spec.offsetX;
+      mesh.position.set(x, 3.6, atZ);
+      chaseRig.group.add(mesh);
+      chaseObstacles.push({
+        mesh,
+        x,
+        z: atZ,
+        y: 3.6,
+        vy: -1.5,
+        halfW: spec.halfW,
+        halfD: spec.halfD,
+        landed: false,
+        targetRotX: ((chaseObsSeq % 3) - 1) * 0.14,
+        targetRotZ: ((chaseObsSeq % 2 === 0 ? 1 : -1) * 0.18),
+      });
+    };
+
     const pineMat = new THREE.MeshStandardMaterial({ color: 0x052e16, roughness: 0.95 });
     for (let i = 0; i < 20; i++) {
       const angle = (i / 20) * Math.PI + 0.08;
@@ -632,10 +679,29 @@ export function WorldCanvas(props: WorldCanvasProps) {
 
     const animate = (now: number) => {
       animId = requestAnimationFrame(animate);
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      const dt = Math.max(0, Math.min(0.05, (now - lastTime) / 1000));
       lastTime = now;
       const tSec = now * 0.001;
       const p = propsRef.current;
+
+      // Detect entry into Long Way Hallway Chase Climax
+      if (p.phase === "chase" && prevPhase !== "chase") {
+        yaw = 0;
+        pitch = 0;
+        camera.position.set(CHASE_CORRIDOR_CENTER_X, 1.65, -0.5);
+        chaseRig.chaser.position.set(CHASE_CORRIDOR_CENTER_X, 0, 14.0);
+        for (const oldObs of chaseObstacles) {
+          chaseRig.group.remove(oldObs.mesh);
+        }
+        chaseObstacles.length = 0;
+        chaseSpawnTimer = 0.25;
+        chaseObsSeq = 0;
+        spawnChaseObstacle(-7.5);
+        spawnChaseObstacle(-14.5);
+        spawnChaseObstacle(-22.0);
+      }
+      prevPhase = p.phase;
+      chaseRig.group.visible = p.phase === "chase" || (p.phase === "caught" && camera.position.x < -20);
 
       // Update all GLB skeletal animations (including async-retargeted Xbot mocap)
       for (const s of npcSlots) {
@@ -651,7 +717,7 @@ export function WorldCanvas(props: WorldCanvasProps) {
       breakroomLight.intensity = isBlackout ? 0 : 9;
       canopyLight.intensity = isBlackout ? 0.4 : 11;
       emergencyLight.intensity = isBlackout ? 2.8 : 0.4;
-      flashlight.intensity = p.flashlightOn ? 26 : 0;
+      flashlight.intensity = p.flashlightOn || p.phase === "chase" ? 28 : 0;
       (breakerLed.material as THREE.MeshBasicMaterial).color.setHex(
         p.breakerRestored ? 0x22c55e : 0xef4444
       );
@@ -821,7 +887,7 @@ export function WorldCanvas(props: WorldCanvasProps) {
       }
 
       // Jumpscare Apparition with 3D Ghost Face Sprite
-      if (p.activeJumpscare) {
+      if (p.activeJumpscare && p.activeJumpscare.id !== "hallway_jumpsuit") {
         apparitionSlot.root.visible = true;
         if (apparitionFace.userData.lastImg !== p.activeJumpscare.ghostImage) {
           apparitionFaceMat.map = getGhostTex(p.activeJumpscare.ghostImage);
@@ -870,9 +936,11 @@ export function WorldCanvas(props: WorldCanvasProps) {
         policeLight.intensity = 0;
       }
 
-      // Movement
+      // Movement & Collapsing Corridor Chase Mechanics
       let isMoving = false;
       let isSprinting = false;
+      const wantsSprint = keys.has("ShiftLeft") || keys.has("ShiftRight");
+
       if (
         !p.paused &&
         p.phase !== "title" &&
@@ -890,31 +958,111 @@ export function WorldCanvas(props: WorldCanvasProps) {
 
         if (move.lengthSq() > 0) {
           isMoving = true;
-          isSprinting =
-            (keys.has("ShiftLeft") || keys.has("ShiftRight")) && !p.crouching;
-          const speed = p.crouching ? 1.85 : isSprinting ? 4.8 : 3.0;
+          isSprinting = wantsSprint && !p.crouching && !p.staminaExhausted;
+          const speed =
+            p.phase === "chase"
+              ? isSprinting
+                ? 7.1
+                : 3.55
+              : p.crouching
+              ? 1.85
+              : isSprinting
+              ? 4.8
+              : 3.0;
           move.normalize().multiplyScalar(speed * dt);
 
           const nextX = camera.position.x + move.x;
-          if (!isBlocked(nextX, camera.position.z)) camera.position.x = nextX;
           const nextZ = camera.position.z + move.z;
-          if (!isBlocked(camera.position.x, nextZ)) camera.position.z = nextZ;
+          if (p.phase === "chase") {
+            if (!isChaseBlocked(nextX, camera.position.z, chaseObstacles)) {
+              camera.position.x = nextX;
+            }
+            if (!isChaseBlocked(camera.position.x, nextZ, chaseObstacles)) {
+              camera.position.z = nextZ;
+            }
+          } else {
+            if (!isBlocked(nextX, camera.position.z)) camera.position.x = nextX;
+            if (!isBlocked(camera.position.x, nextZ)) camera.position.z = nextZ;
+          }
 
-          stepTimer += dt * (isSprinting ? 2.6 : p.crouching ? 1.0 : 1.7);
-          if (stepTimer > 0.65) {
+          stepTimer += dt * (isSprinting ? 2.8 : p.crouching ? 1.0 : 1.7);
+          if (stepTimer > 0.62) {
             stepTimer = 0;
             soundEngine.playFootstep(p.crouching);
           }
         }
       }
 
+      // Dynamic Falling Furniture & Jumpsuit Entity Chase Update
+      if (crashShakeTimer > 0) crashShakeTimer = Math.max(0, crashShakeTimer - dt);
+      if (p.phase === "chase") {
+        chaseSpawnTimer -= dt;
+        if (chaseSpawnTimer <= 0 && camera.position.z > -52) {
+          chaseSpawnTimer = 0.95;
+          const aheadZ = camera.position.z - 12.5;
+          const tooClose = chaseObstacles.some((o) => Math.abs(o.z - aheadZ) < 3.6);
+          if (!tooClose && aheadZ > -62) {
+            spawnChaseObstacle(aheadZ);
+          }
+        }
+
+        for (const obs of chaseObstacles) {
+          if (!obs.landed) {
+            obs.vy -= 21 * dt;
+            obs.y += obs.vy * dt;
+            if (obs.y <= 0) {
+              obs.y = 0;
+              obs.landed = true;
+              crashShakeTimer = 0.28;
+              soundEngine.playCrashThud();
+              obs.mesh.rotation.x = obs.targetRotX;
+              obs.mesh.rotation.z = obs.targetRotZ;
+            }
+            obs.mesh.position.y = obs.y;
+          }
+        }
+
+        // Jumpsuit killer chases relentlessly down -Z at 4.45 m/s
+        chaseRig.chaser.position.z -= 4.45 * dt;
+        chaseRig.chaser.position.x +=
+          (camera.position.x - chaseRig.chaser.position.x) * Math.min(1, dt * 2.2);
+        chaseRig.chaser.position.y = Math.abs(Math.sin(now * 0.015)) * 0.08;
+        chaseRig.chaser.rotation.z = Math.sin(now * 0.015) * 0.09;
+        chaseRig.chaser.lookAt(camera.position.x, 0, camera.position.z);
+
+        // Flicker corridor lights & police exit siren
+        const exitFlash = Math.floor(now / 160) % 2 === 0;
+        chaseRig.exitPoliceLight.color.setHex(exitFlash ? 0x3b82f6 : 0xef4444);
+        for (let i = 0; i < chaseRig.lights.length; i++) {
+          chaseRig.lights[i].intensity =
+            Math.sin(now * 0.03 + i * 2.1) > 0.78 ? 1.8 : 7.2;
+        }
+
+        if (chaseRig.chaser.position.z - camera.position.z < 4.5) {
+          p.onZoneEvent("chase_lunge");
+        }
+
+        heartbeatTimer += dt;
+        if (heartbeatTimer > 0.75) {
+          heartbeatTimer = 0;
+          soundEngine.playHeartbeat();
+        }
+
+        p.onChaseSample({
+          playerZ: camera.position.z,
+          chaserZ: chaseRig.chaser.position.z,
+          dt,
+        });
+      }
+
       const baseHeight = p.crouching ? 0.92 : 1.65;
-      const bob = isMoving ? Math.sin(now * (isSprinting ? 0.015 : 0.01)) * 0.035 : 0;
+      const bob = isMoving ? Math.sin(now * (isSprinting ? 0.017 : 0.01)) * (p.phase === "chase" ? 0.048 : 0.035) : 0;
       camera.position.y += (baseHeight + bob - camera.position.y) * 0.18;
 
-      const shakeX = p.activeJumpscare ? Math.sin(now * 0.11) * 0.045 : 0;
-      const shakeY = p.activeJumpscare ? Math.cos(now * 0.13) * 0.045 : 0;
-      const targetFov = p.activeJumpscare ? 52 : 70;
+      const tremor = crashShakeTimer > 0 ? Math.sin(now * 0.16) * 0.035 : 0;
+      const shakeX = (p.activeJumpscare ? Math.sin(now * 0.11) * 0.045 : 0) + tremor;
+      const shakeY = (p.activeJumpscare ? Math.cos(now * 0.13) * 0.045 : 0) + tremor;
+      const targetFov = p.activeJumpscare ? 52 : p.phase === "chase" && isSprinting ? 78 : 70;
       if (Math.abs(camera.fov - targetFov) > 0.2) {
         camera.fov += (targetFov - camera.fov) * 0.25;
         camera.updateProjectionMatrix();
@@ -924,7 +1072,12 @@ export function WorldCanvas(props: WorldCanvasProps) {
       camera.rotation.x = pitch + shakeY;
       playerShadowBody.position.set(camera.position.x, 0.85, camera.position.z);
 
-      if (p.phase !== "title" && p.phase !== "survived" && p.phase !== "caught") {
+      if (
+        p.phase !== "title" &&
+        p.phase !== "chase" &&
+        p.phase !== "survived" &&
+        p.phase !== "caught"
+      ) {
         if (camera.position.x < -6.2) p.onZoneEvent("enter_hallway");
         if (camera.position.distanceTo(new THREE.Vector3(-4.4, 1.5, 1.4)) < 2.2) {
           p.onZoneEvent("near_booth");
@@ -1013,6 +1166,7 @@ export function WorldCanvas(props: WorldCanvasProps) {
       p.onMotionSample({
         isMoving,
         isSprinting,
+        wantsSprint,
         isHidden: checkIsHidden(pos.x, pos.z),
       });
 
