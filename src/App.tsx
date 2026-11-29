@@ -15,6 +15,12 @@ import {
   type EndingId,
   type GameState,
 } from "./sim/gameState";
+import {
+  createDirectorState,
+  rollJumpscareForEvent,
+  type DirectorState,
+  type JumpscareTriggerEvent,
+} from "./sim/jumpscareDirector";
 
 const ENDING_COPY: Record<
   EndingId,
@@ -88,17 +94,38 @@ export function App() {
 
   const [interactTarget, setInteractTarget] = useState<InteractTarget>(null);
   const [interactLabel, setInteractLabel] = useState<string | null>(null);
+  const [director, setDirector] = useState<DirectorState>(() =>
+    createDirectorState()
+  );
 
   const micRef = useRef<MicStealthSensor | null>(null);
+  const clockRef = useRef(state.clockSeconds);
+  clockRef.current = state.clockSeconds;
   const motionRef = useRef({
     isMoving: false,
     isSprinting: false,
     isHidden: false,
   });
 
+  const triggerJumpscareEvent = useCallback((ev: JumpscareTriggerEvent) => {
+    const nowMs = Date.now();
+    setDirector((prev) => {
+      const next = rollJumpscareForEvent(prev, ev, clockRef.current, nowMs);
+      if (next.activeJumpscare && next !== prev) {
+        soundEngine.playJumpscare(next.activeJumpscare.soundKind);
+        setState((s) => ({
+          ...s,
+          subtitle: next.activeJumpscare?.caption ?? s.subtitle,
+        }));
+      }
+      return next;
+    });
+  }, []);
+
   const startShift = useCallback(() => {
     soundEngine.startAmbientHum();
     soundEngine.playClick(320);
+    setDirector(createDirectorState());
     setState(() => ({
       ...createInitialState(),
       phase: "mundane",
@@ -176,6 +203,7 @@ export function App() {
 
       if (target === "spare_key" && !prev.tasks.hasSpareKey) {
         soundEngine.playClick(760);
+        setTimeout(() => triggerJumpscareEvent("pickup_key"), 250);
         return {
           ...prev,
           tasks: { ...prev.tasks, hasSpareKey: true },
@@ -205,6 +233,9 @@ export function App() {
       if (target === "fridge") {
         const nextOpen = !prev.fridgeOpen;
         soundEngine.playClick(nextOpen ? 520 : 340);
+        if (!nextOpen) {
+          setTimeout(() => triggerJumpscareEvent("fridge_close"), 180);
+        }
         return {
           ...prev,
           fridgeOpen: nextOpen,
@@ -217,6 +248,7 @@ export function App() {
 
       if (target === "register") {
         soundEngine.playClick(620);
+        setTimeout(() => triggerJumpscareEvent("register_checked"), 450);
         return {
           ...prev,
           tasks: { ...prev.tasks, registerChecked: true },
@@ -349,6 +381,12 @@ export function App() {
 
   useEffect(() => {
     const interval = setInterval(() => {
+      const nowMs = Date.now();
+      setDirector((d) =>
+        d.activeJumpscare && nowMs >= d.activeUntilMs
+          ? { ...d, activeJumpscare: null }
+          : d
+      );
       setState((prev) => {
         if (
           prev.phase === "title" ||
@@ -410,6 +448,9 @@ export function App() {
         });
 
         if (prev.phase === "blackout") {
+          if (Math.random() < 0.025) {
+            triggerJumpscareEvent("blackout_sweep");
+          }
           const next = stepBlackoutSurvival(
             { ...prev, isHidden: motionRef.current.isHidden },
             0.1,
@@ -495,14 +536,29 @@ export function App() {
         backDoorLocked={state.tasks.backDoorLocked}
         called911={state.tasks.called911}
         blackoutRemaining={state.blackoutSurvivalRemaining}
+        activeJumpscare={director.activeJumpscare}
         paused={isPaused}
         onTargetChange={handleTargetChange}
         onInteract={handleInteract}
+        onZoneEvent={triggerJumpscareEvent}
         onMotionSample={handleMotionSample}
       />
 
       <div className="vhs-scanlines" />
       <div className="vhs-vignette" />
+      {director.activeJumpscare && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 23,
+            pointerEvents: "none",
+            background:
+              "radial-gradient(circle, rgba(239,68,68,0.18) 20%, rgba(153,27,27,0.55) 100%)",
+            mixBlendMode: "screen",
+          }}
+        />
+      )}
 
       {state.phase !== "title" && (
         <div
@@ -543,6 +599,9 @@ export function App() {
                 KEY: Back Exit Spare Key in inventory
               </div>
             )}
+            <div style={{ marginTop: 4, fontSize: 11, color: "#94a3b8" }}>
+              SCARE ENCOUNTERS: {director.triggeredIds.length} / 6
+            </div>
           </div>
 
           <div

@@ -2,6 +2,10 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { soundEngine } from "../audio/soundEngine";
 import type { GamePhase } from "../sim/gameState";
+import type {
+  JumpscareScenario,
+  JumpscareTriggerEvent,
+} from "../sim/jumpscareDirector";
 import { animateHumanoidNPC, createHumanoidNPC } from "./npcBuilder";
 import {
   addBreakroomFurniture,
@@ -15,6 +19,8 @@ import {
   addTrashBin,
   addWetFloorSign,
   createCheckeredFloorTexture,
+  createPosScreenTexture,
+  createRoundedBoxGeometry,
 } from "./propsBuilder";
 
 export type InteractTarget =
@@ -42,9 +48,11 @@ interface WorldCanvasProps {
   backDoorLocked: boolean;
   called911: boolean;
   blackoutRemaining: number;
+  activeJumpscare: JumpscareScenario | null;
   paused: boolean;
   onTargetChange: (target: InteractTarget, label: string | null) => void;
   onInteract: (target: InteractTarget) => void;
+  onZoneEvent: (ev: JumpscareTriggerEvent) => void;
   onMotionSample: (sample: {
     isMoving: boolean;
     isSprinting: boolean;
@@ -271,35 +279,61 @@ export function WorldCanvas(props: WorldCanvasProps) {
     scene.add(frontGlassLeft, frontGlassRight, frontDoor, frontDoorFrame);
 
     // Counter, POS Register, & CCTV Monitor
-    const counter = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.05, 1.2), woodMat);
+    // Counter, POS Register, & CCTV Monitor (smooth rounded geometry + canvas POS UI)
+    const counter = new THREE.Mesh(
+      createRoundedBoxGeometry(3.6, 1.05, 1.2, 0.03),
+      woodMat
+    );
     counter.position.set(-2.4, 0.525, -3.1);
     counter.castShadow = true;
+    counter.receiveShadow = true;
     scene.add(counter);
 
     const register = new THREE.Mesh(
-      new THREE.BoxGeometry(0.42, 0.16, 0.36),
-      new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.5 })
+      createRoundedBoxGeometry(0.42, 0.16, 0.36, 0.02),
+      new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.45 })
     );
     register.position.set(-2.15, 1.13, -3.0);
+    register.castShadow = true;
+
     const crtCasing = new THREE.Mesh(
-      new THREE.BoxGeometry(0.36, 0.3, 0.32),
-      new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.65 })
+      createRoundedBoxGeometry(0.36, 0.3, 0.3, 0.025),
+      new THREE.MeshStandardMaterial({ color: 0xa8a29e, roughness: 0.55 })
     );
     crtCasing.position.set(-2.15, 1.36, -3.05);
+    crtCasing.castShadow = true;
+
     const regScreen = new THREE.Mesh(
       new THREE.PlaneGeometry(0.28, 0.2),
-      new THREE.MeshBasicMaterial({ color: 0x10b981 })
+      new THREE.MeshBasicMaterial({ map: createPosScreenTexture() })
     );
-    regScreen.position.set(-2.15, 1.36, -3.215);
+    regScreen.position.set(-2.15, 1.36, -3.205);
     regScreen.rotation.y = Math.PI;
     scene.add(register, crtCasing, regScreen);
 
     const cctvMonitor = new THREE.Mesh(
-      new THREE.BoxGeometry(0.42, 0.32, 0.32),
-      new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.6 })
+      createRoundedBoxGeometry(0.4, 0.32, 0.3, 0.025),
+      new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.5 })
     );
     cctvMonitor.position.set(-3.4, 1.21, -3.1);
+    cctvMonitor.castShadow = true;
     scene.add(cctvMonitor);
+
+    // Bar stools in front of counter
+    for (const sx of [-3.1, -1.7]) {
+      const stoolPost = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.04, 0.12, 0.62, 10),
+        metalMat
+      );
+      stoolPost.position.set(sx, 0.31, -2.1);
+      const stoolCushion = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.2, 0.18, 0.09, 14),
+        new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.45 })
+      );
+      stoolCushion.position.set(sx, 0.65, -2.1);
+      stoolCushion.castShadow = true;
+      scene.add(stoolPost, stoolCushion);
+    }
 
     addCounterClutter(scene);
     addStockedDrinkFridgeContent(scene);
@@ -311,6 +345,7 @@ export function WorldCanvas(props: WorldCanvasProps) {
     addExitSign(scene, -8.8, 2.75, -5.58);
     addBreakroomFurniture(scene, woodMat);
     addDinerBooth(scene, -4.4, 1.4, woodMat);
+    addDinerBooth(scene, -4.4, 3.7, woodMat);
     addKitchenGrillAndHood(scene);
 
     // Invisible player shadow caster so player movement casts real shadows
@@ -474,7 +509,7 @@ export function WorldCanvas(props: WorldCanvasProps) {
       scene.add(tree);
     }
 
-    // --- 6 ARTICULATED HUMANOID NPCs WITH UV-MAPPED FACES ---
+    // --- 8 ARTICULATED HUMANOID NPCs + JUMPSCARE APPARITION RIG ---
     // NPC 1: Maya (Yellow Shirt + Red Diner Vest)
     const mayaNPC = createHumanoidNPC({
       shirtColor: 0xfacc15,
@@ -484,7 +519,7 @@ export function WorldCanvas(props: WorldCanvasProps) {
       hairColor: 0x291d18,
       shoeColor: 0x18181b,
       collarColor: 0xfef3c7,
-      faceCrop: { url: "/assets/npc_crew_tex.jpg", sx: 0.52, sy: 0.02, sw: 0.42, sh: 0.34 },
+      hairStyle: "sidepart",
     });
     mayaNPC.group.position.set(-1.1, 0, -1.75);
     scene.add(mayaNPC.group);
@@ -494,15 +529,16 @@ export function WorldCanvas(props: WorldCanvasProps) {
       shirtColor: 0x93c5fd,
       pantsColor: 0x18181b,
       skinColor: 0xdfb195,
-      hairColor: 0x9ca3af,
+      hairColor: 0xcbd5e1,
       shoeColor: 0x78350f,
       collarColor: 0x60a5fa,
-      faceCrop: { url: "/assets/npc_crew_tex.jpg", sx: 0.04, sy: 0.02, sw: 0.42, sh: 0.34 },
+      hairStyle: "cropped",
+      stubble: true,
     });
     oldManNPC.group.position.set(-6.8, 0, -2.4);
     scene.add(oldManNPC.group);
 
-    // NPC 3: The Stranger (Green Striped Sweater + Uncanny Face)
+    // NPC 3: The Stranger (Green Striped Sweater + Gaunt Uncanny Face)
     const strangerNPC = createHumanoidNPC({
       shirtColor: 0x14532d,
       pantsColor: 0x1c1917,
@@ -510,7 +546,8 @@ export function WorldCanvas(props: WorldCanvasProps) {
       hairColor: 0x111827,
       shoeColor: 0x09090b,
       shirtTexture: strangerTex,
-      faceCrop: { url: "/assets/stranger_tex.jpg", sx: 0.15, sy: 0.05, sw: 0.7, sh: 0.45 },
+      faceTone: "gaunt",
+      stubble: true,
       scale: 1.06,
     });
     const strangerFlashlight = new THREE.SpotLight(0xfef08a, 0, 15, Math.PI / 6, 0.5);
@@ -530,22 +567,23 @@ export function WorldCanvas(props: WorldCanvasProps) {
       skinColor: 0xd6a688,
       hairColor: 0x18181b,
       shoeColor: 0x09090b,
-      faceCrop: { url: "/assets/npc_crew_tex.jpg", sx: 0.04, sy: 0.02, sw: 0.42, sh: 0.34 },
+      collarColor: 0xd4d4d8,
+      hairStyle: "cropped",
     });
     cookNPC.group.position.set(-3.4, 0, -4.5);
     cookNPC.group.rotation.y = Math.PI;
     scene.add(cookNPC.group);
 
-    // NPC 5: Trucker seated in the red diner booth
+    // NPC 5: Trucker seated in red diner booth 1
     const truckerNPC = createHumanoidNPC({
       shirtColor: 0x166534,
       pantsColor: 0x1e293b,
-      skinColor: 0xc99679,
+      skinColor: 0xd9a88b,
       hairColor: 0x451a03,
       shoeColor: 0x451a03,
       collarColor: 0x15803d,
+      stubble: true,
       seated: true,
-      faceCrop: { url: "/assets/npc_crew_tex.jpg", sx: 0.04, sy: 0.02, sw: 0.42, sh: 0.34 },
     });
     truckerNPC.group.position.set(-4.35, -0.18, 2.08);
     truckerNPC.group.rotation.y = Math.PI;
@@ -553,16 +591,63 @@ export function WorldCanvas(props: WorldCanvasProps) {
 
     // NPC 6: Night Shopper browsing snack aisle
     const shopperNPC = createHumanoidNPC({
-      shirtColor: 0x1e293b,
+      shirtColor: 0x334155,
       pantsColor: 0x365314,
       skinColor: 0xe2b293,
       hairColor: 0x1c1917,
       shoeColor: 0x18181b,
-      faceCrop: { url: "/assets/npc_crew_tex.jpg", sx: 0.52, sy: 0.02, sw: 0.42, sh: 0.34 },
+      collarColor: 0x475569,
     });
     shopperNPC.group.position.set(1.0, 0, -1.2);
     shopperNPC.group.rotation.y = Math.PI / 2;
     scene.add(shopperNPC.group);
+
+    // NPC 7: Older Woman Patron seated in diner booth 2
+    const patronNPC = createHumanoidNPC({
+      shirtColor: 0x312e81,
+      vestColor: 0x1e293b,
+      pantsColor: 0x18181b,
+      skinColor: 0xe5c1a8,
+      hairColor: 0xe2e8f0,
+      shoeColor: 0x18181b,
+      collarColor: 0x9d174d,
+      hairStyle: "cropped",
+      seated: true,
+    });
+    patronNPC.group.position.set(-4.35, -0.18, 4.38);
+    patronNPC.group.rotation.y = Math.PI;
+    scene.add(patronNPC.group);
+
+    // NPC 8: Gas Station Attendant / Customer by front pumps
+    const pumpNPC = createHumanoidNPC({
+      shirtColor: 0x991b1b,
+      pantsColor: 0x1e293b,
+      skinColor: 0xd9a88b,
+      hairColor: 0x291d18,
+      shoeColor: 0x09090b,
+      collarColor: 0x7f1d1d,
+    });
+    pumpNPC.group.position.set(2.2, 0, 7.4);
+    pumpNPC.group.rotation.y = Math.PI;
+    scene.add(pumpNPC.group);
+
+    // Dedicated Jumpscare Apparition NPC + Red Strobe Light
+    const apparitionNPC = createHumanoidNPC({
+      shirtColor: 0x14532d,
+      pantsColor: 0x09090b,
+      skinColor: 0xcbd5e1,
+      hairColor: 0x09090b,
+      shoeColor: 0x09090b,
+      shirtTexture: strangerTex,
+      faceTone: "gaunt",
+      stubble: true,
+      scale: 1.1,
+    });
+    apparitionNPC.group.visible = false;
+    scene.add(apparitionNPC.group);
+
+    const jumpscareLight = new THREE.PointLight(0xef4444, 0, 8, 1.5);
+    scene.add(jumpscareLight);
 
     // --- INPUT & POINTER LOCK ---
     const keys = new Set<string>();
@@ -640,11 +725,47 @@ export function WorldCanvas(props: WorldCanvasProps) {
       const showCrew = p.phase === "mundane" || p.phase === "visitor";
       cookNPC.group.visible = showCrew;
       truckerNPC.group.visible = showCrew;
+      patronNPC.group.visible = showCrew;
       shopperNPC.group.visible = p.phase === "mundane";
+      pumpNPC.group.visible = p.phase === "mundane";
       if (showCrew) {
         animateHumanoidNPC(cookNPC, tSec, "work");
         animateHumanoidNPC(truckerNPC, tSec, "sit");
+        animateHumanoidNPC(patronNPC, tSec, "sit");
         animateHumanoidNPC(shopperNPC, tSec, "idle");
+        animateHumanoidNPC(pumpNPC, tSec, "idle");
+      }
+
+      // Active Jumpscare Apparition & Strobe + Camera Shake
+      if (p.activeJumpscare) {
+        apparitionNPC.group.visible = true;
+        const jsPos = p.activeJumpscare.apparitionPos;
+        if (jsPos === "front_face") {
+          const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+          apparitionNPC.group.position
+            .copy(camera.position)
+            .addScaledVector(fwd, 0.95);
+          apparitionNPC.group.position.y = 0;
+        } else if (jsPos === "window") {
+          apparitionNPC.group.position.set(0.3, 0, 5.75);
+        } else if (jsPos === "hallway_door") {
+          apparitionNPC.group.position.set(-10.8, 0, 0.8);
+        } else if (jsPos === "back_door") {
+          apparitionNPC.group.position.set(-8.8, 0, -4.6);
+        } else {
+          apparitionNPC.group.position.set(-4.35, 0, 1.8);
+        }
+        apparitionNPC.group.lookAt(camera.position.x, 0, camera.position.z);
+        truckerNPC.headGroup.lookAt(camera.position.x, 1.7, camera.position.z);
+        jumpscareLight.position.set(
+          camera.position.x,
+          2.0,
+          camera.position.z
+        );
+        jumpscareLight.intensity = Math.floor(now / 65) % 2 === 0 ? 32 : 4;
+      } else {
+        apparitionNPC.group.visible = false;
+        jumpscareLight.intensity = 0;
       }
       canopyLight.intensity = isBlackout ? 0.6 : 18;
       emergencyLight.intensity = isBlackout ? 2.4 : 0.4;
@@ -753,10 +874,22 @@ export function WorldCanvas(props: WorldCanvasProps) {
       const bob = isMoving ? Math.sin(now * (isSprinting ? 0.015 : 0.01)) * 0.035 : 0;
       camera.position.y += (baseHeight + bob - camera.position.y) * 0.18;
 
+      const shakeX = p.activeJumpscare ? (Math.sin(now * 0.09) * 0.035) : 0;
+      const shakeY = p.activeJumpscare ? (Math.cos(now * 0.11) * 0.035) : 0;
       camera.rotation.order = "YXZ";
-      camera.rotation.y = yaw;
-      camera.rotation.x = pitch;
+      camera.rotation.y = yaw + shakeX;
+      camera.rotation.x = pitch + shakeY;
       playerShadowBody.position.set(camera.position.x, 0.85, camera.position.z);
+
+      // Zone-based Jumpscare triggers
+      if (p.phase !== "title" && p.phase !== "survived" && p.phase !== "caught") {
+        if (camera.position.x < -6.2) {
+          p.onZoneEvent("enter_hallway");
+        }
+        if (camera.position.distanceTo(new THREE.Vector3(-4.4, 1.5, 1.4)) < 2.2) {
+          p.onZoneEvent("near_booth");
+        }
+      }
 
       if (p.phase === "blackout" && p.called911) {
         heartbeatTimer += dt;

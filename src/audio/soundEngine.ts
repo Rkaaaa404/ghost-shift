@@ -177,6 +177,62 @@ class SoundEngine {
     osc.start(now);
     osc.stop(now + 1.0);
   }
+
+  playJumpscare(kind: "stinger" | "knock" | "creak" | "shriek"): void {
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    if (kind === "knock") {
+      // Three loud rapid glass knocks
+      [0, 0.14, 0.28].forEach((offset) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(190, now + offset);
+        osc.frequency.exponentialRampToValueAtTime(48, now + offset + 0.08);
+        gain.gain.setValueAtTime(0.32, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.1);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.11);
+      });
+      return;
+    }
+
+    if (kind === "creak") {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(240, now);
+      osc.frequency.linearRampToValueAtTime(380, now + 0.28);
+      osc.frequency.linearRampToValueAtTime(160, now + 0.55);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.62);
+      return;
+    }
+
+    // Dramatic dissonant horror stinger / shriek
+    const freqs = kind === "shriek" ? [110, 466, 622, 932] : [65, 92, 311, 440];
+    freqs.forEach((f) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(f, now);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.72, now + 0.75);
+      gain.gain.setValueAtTime(0.16, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.82);
+    });
+  }
 }
 
 export const soundEngine = new SoundEngine();
