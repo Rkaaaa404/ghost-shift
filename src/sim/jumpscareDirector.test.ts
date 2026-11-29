@@ -15,6 +15,7 @@ describe("Jumpscare Director scenarios & probabilities", () => {
       expect(s.probability).toBeGreaterThan(0);
       expect(s.probability).toBeLessThanOrEqual(1);
       expect(s.durationMs).toBeGreaterThanOrEqual(900);
+      expect(s.ghostImage).toMatch(/^\/assets\/ghost_(cracked|void|stalker)\.png$/);
     }
   });
 

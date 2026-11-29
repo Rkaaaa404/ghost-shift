@@ -17,6 +17,7 @@ import {
 } from "./sim/gameState";
 import {
   createDirectorState,
+  JUMPSCARE_SCENARIOS,
   rollJumpscareForEvent,
   type DirectorState,
   type JumpscareTriggerEvent,
@@ -107,9 +108,27 @@ export function App() {
   });
   const [interactTarget, setInteractTarget] = useState<InteractTarget>(null);
   const [interactLabel, setInteractLabel] = useState<string | null>(null);
-  const [director, setDirector] = useState<DirectorState>(() =>
-    createDirectorState()
-  );
+  const [director, setDirector] = useState<DirectorState>(() => {
+    const base = createDirectorState();
+    if (typeof window !== "undefined") {
+      const jsParam = new URLSearchParams(window.location.search).get("jumpscare");
+      if (jsParam) {
+        const scenario =
+          jsParam === "void"
+            ? JUMPSCARE_SCENARIOS.window_tap
+            : jsParam === "stalker"
+            ? JUMPSCARE_SCENARIOS.fridge_reflection
+            : JUMPSCARE_SCENARIOS.blackout_ambush;
+        return {
+          lastJumpscareAtSec: 0,
+          triggeredIds: [scenario.id],
+          activeJumpscare: scenario,
+          activeUntilMs: Date.now() + 3_600_000,
+        };
+      }
+    }
+    return base;
+  });
 
   const micRef = useRef<MicStealthSensor | null>(null);
   const clockRef = useRef(state.clockSeconds);
@@ -630,17 +649,24 @@ export function App() {
       <div className="vhs-scanlines" />
       <div className="vhs-vignette" />
       {director.activeJumpscare && (
-        <div
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 23,
-            pointerEvents: "none",
-            background:
-              "radial-gradient(circle, rgba(239,68,68,0.18) 20%, rgba(153,27,27,0.55) 100%)",
-            mixBlendMode: "screen",
-          }}
-        />
+        <>
+          <div
+            style={{
+              position: "fixed",
+              inset: 0,
+              zIndex: 23,
+              pointerEvents: "none",
+              background:
+                "radial-gradient(circle, rgba(239,68,68,0.2) 15%, rgba(127,29,29,0.68) 100%)",
+              mixBlendMode: "screen",
+            }}
+          />
+          <img
+            src={director.activeJumpscare.ghostImage}
+            alt="Jumpscare Apparition"
+            className="jumpscare-ghost-img"
+          />
+        </>
       )}
 
       {state.phase !== "title" && (

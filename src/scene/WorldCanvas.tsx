@@ -114,6 +114,21 @@ function makeRepeatedTex(
 interface NPCSlot {
   root: THREE.Group;
   loaded: LoadedGLB | null;
+  wpIdx?: number;
+  pauseTimer?: number;
+}
+
+function lerpAngle(current: number, target: number, alpha: number): number {
+  const diff = Math.atan2(Math.sin(target - current), Math.cos(target - current));
+  return current + diff * Math.min(1, alpha);
+}
+
+function faceToward(obj: THREE.Object3D, tx: number, tz: number, alpha: number): void {
+  const dx = tx - obj.position.x;
+  const dz = tz - obj.position.z;
+  if (dx * dx + dz * dz < 1e-6) return;
+  const targetYaw = Math.atan2(dx, dz);
+  obj.rotation.y = lerpAngle(obj.rotation.y, targetYaw, alpha);
 }
 
 export function WorldCanvas(props: WorldCanvasProps) {
@@ -490,9 +505,10 @@ export function WorldCanvas(props: WorldCanvasProps) {
       y: number,
       z: number,
       rotY = 0,
-      seated = false
+      seated = false,
+      faceTextureUrl?: string
     ): NPCSlot => {
-      const slot: NPCSlot = { root: new THREE.Group(), loaded: null };
+      const slot: NPCSlot = { root: new THREE.Group(), loaded: null, wpIdx: 0, pauseTimer: 0 };
       slot.root.position.set(x, y, z);
       slot.root.rotation.y = rotY;
       scene.add(slot.root);
@@ -504,14 +520,14 @@ export function WorldCanvas(props: WorldCanvasProps) {
           slot.loaded = loaded;
           slot.root.add(loaded.group);
         },
-        { isCharacter: true, seated }
+        { isCharacter: true, seated, faceTextureUrl }
       );
       return slot;
     };
 
-    const mayaSlot = spawnRiggedNPC("/models/woman_casual.glb", 1.68, -1.1, 0, -1.75);
-    const oldManSlot = spawnRiggedNPC("/models/man_casual2.glb", 1.72, -6.8, 0, -2.4);
-    const strangerSlot = spawnRiggedNPC("/models/man_suit.glb", 1.82, 0, 0, 14);
+    const mayaSlot = spawnRiggedNPC("/models/woman_casual.glb", 1.68, -1.1, 0, -1.75, 0, false, "/assets/face_woman.png");
+    const oldManSlot = spawnRiggedNPC("/models/man_casual2.glb", 1.72, -6.8, 0, -2.4, 0, false, "/assets/face_man.png");
+    const strangerSlot = spawnRiggedNPC("/models/man_suit.glb", 1.82, 0, 0, 14, 0, false, "/assets/face_stranger.png");
     strangerSlot.root.visible = false;
     const strangerFlashlight = new THREE.SpotLight(0xfef08a, 0, 15, Math.PI / 6, 0.5);
     strangerFlashlight.position.set(0.28, 1.35, 0.25);
@@ -520,14 +536,37 @@ export function WorldCanvas(props: WorldCanvasProps) {
     strangerSlot.root.add(strangerFlashlight, sfTarget);
     strangerFlashlight.target = sfTarget;
 
-    const cookSlot = spawnRiggedNPC("/models/man_worker.glb", 1.74, -3.4, 0, -4.4, Math.PI);
+    const cookSlot = spawnRiggedNPC("/models/man_worker.glb", 1.74, -3.4, 0, -4.4, Math.PI, false, "/assets/face_man.png");
     // Seated neatly forward on red booth cushions (zero backrest clipping)
-    const truckerSlot = spawnRiggedNPC("/models/man_casual.glb", 1.24, -4.35, 0.42, 1.94, Math.PI, true);
+    const truckerSlot = spawnRiggedNPC("/models/man_casual.glb", 1.24, -4.35, 0.42, 1.94, Math.PI, true, "/assets/face_man.png");
     const shopperSlot = spawnRiggedNPC("/models/readyplayer.glb", 1.72, 0.9, 0, -1.2, Math.PI / 2);
-    const patronSlot = spawnRiggedNPC("/models/woman_casual.glb", 1.22, -4.35, 0.42, 4.24, Math.PI, true);
-    const pumpSlot = spawnRiggedNPC("/models/woman_worker.glb", 1.72, 2.2, 0, 7.4, Math.PI);
+    const patronSlot = spawnRiggedNPC("/models/woman_casual.glb", 1.22, -4.35, 0.42, 4.24, Math.PI, true, "/assets/face_woman.png");
+    const pumpSlot = spawnRiggedNPC("/models/woman_worker.glb", 1.72, 2.2, 0, 7.4, Math.PI, false, "/assets/face_woman.png");
 
-    const apparitionSlot = spawnRiggedNPC("/models/man_suit.glb", 1.84, 0, 0, 0);
+    const ghostTexCache = new Map<string, THREE.Texture>();
+    const getGhostTex = (url: string): THREE.Texture => {
+      const existing = ghostTexCache.get(url);
+      if (existing) return existing;
+      const tex = loader.load(url);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.magFilter = THREE.NearestFilter;
+      ghostTexCache.set(url, tex);
+      return tex;
+    };
+
+    const apparitionSlot = spawnRiggedNPC("/models/man_suit.glb", 1.84, 0, 0, 0, 0, false, "/assets/face_stranger.png");
+    const apparitionFaceMat = new THREE.MeshBasicMaterial({
+      transparent: true,
+      alphaTest: 0.08,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const apparitionFace = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.66, 0.66),
+      apparitionFaceMat
+    );
+    apparitionFace.position.set(0, 1.62, 0.14);
+    apparitionSlot.root.add(apparitionFace);
     apparitionSlot.root.visible = false;
     const jumpscareLight = new THREE.PointLight(0xef4444, 0, 8, 1.5);
     scene.add(jumpscareLight);
@@ -598,9 +637,9 @@ export function WorldCanvas(props: WorldCanvasProps) {
       const tSec = now * 0.001;
       const p = propsRef.current;
 
-      // Update all GLB skeletal animations
+      // Update all GLB skeletal animations (including async-retargeted Xbot mocap)
       for (const s of npcSlots) {
-        s.loaded?.mixer?.update(dt);
+        s.loaded?.getMixer()?.update(dt);
       }
 
       const isBlackout =
@@ -628,33 +667,48 @@ export function WorldCanvas(props: WorldCanvasProps) {
       fridgeLight.intensity = p.fridgeOpen ? (isBlackout ? 10 : 14) : 0;
       carGroup.visible = p.phase !== "mundane";
 
-      // Natural Waypoint Patrol helper for roaming NPCs
-      const patrolAlong = (
+      // Smooth stateful steering patrol for roaming NPCs (zero snapping or leg freezing)
+      const stepWaypointPatrol = (
         slot: NPCSlot,
         waypoints: Array<[number, number]>,
-        speed: number,
-        offsetSec: number
+        speed: number
       ) => {
-        const segDur = 5.4 / speed;
-        const total = waypoints.length * segDur;
-        const cycle = (tSec + offsetSec) % total;
-        const idx = Math.floor(cycle / segDur);
-        const nextIdx = (idx + 1) % waypoints.length;
-        const frac = (cycle % segDur) / segDur;
-        const [x0, z0] = waypoints[idx];
-        const [x1, z1] = waypoints[nextIdx];
-        const pausing = frac > 0.78;
-        const moveFrac = Math.min(1, frac / 0.78);
-        const tx = x0 + (x1 - x0) * moveFrac;
-        const tz = z0 + (z1 - z0) * moveFrac;
-        slot.root.position.set(tx, 0, tz);
-        if (!pausing && Math.hypot(x1 - x0, z1 - z0) > 0.05) {
-          const targetYaw = Math.atan2(x1 - x0, z1 - z0);
-          slot.root.rotation.y = targetYaw;
-          slot.loaded?.updatePose(tSec, "walk");
-        } else {
-          slot.loaded?.updatePose(tSec, "idle");
+        const idx = slot.wpIdx ?? 0;
+        const [tx, tz] = waypoints[idx];
+        const dx = tx - slot.root.position.x;
+        const dz = tz - slot.root.position.z;
+        const dist = Math.hypot(dx, dz);
+
+        if ((slot.pauseTimer ?? 0) > 0) {
+          slot.pauseTimer = Math.max(0, (slot.pauseTimer ?? 0) - dt);
+          slot.loaded?.playClip(/idle|stand|breath/i);
+          slot.loaded?.updatePose(tSec, "idle", dt);
+          return;
         }
+
+        if (dist < 0.16) {
+          slot.wpIdx = (idx + 1) % waypoints.length;
+          slot.pauseTimer = 1.4 + (idx % 2) * 0.8;
+          slot.loaded?.playClip(/idle|stand|breath/i);
+          slot.loaded?.updatePose(tSec, "idle", dt);
+          return;
+        }
+
+        const targetYaw = Math.atan2(dx, dz);
+        const yawDiff = Math.atan2(
+          Math.sin(targetYaw - slot.root.rotation.y),
+          Math.cos(targetYaw - slot.root.rotation.y)
+        );
+        slot.root.rotation.y = lerpAngle(slot.root.rotation.y, targetYaw, dt * 4.2);
+
+        const turnFactor = Math.max(0.25, Math.cos(Math.min(Math.PI / 2, Math.abs(yawDiff)) * 0.75));
+        const arriveFactor = Math.min(1, dist / 0.55);
+        const step = speed * turnFactor * arriveFactor * dt;
+        slot.root.position.x += (dx / dist) * step;
+        slot.root.position.z += (dz / dist) * step;
+
+        slot.loaded?.playClip(/walk|run/i);
+        slot.loaded?.updatePose(tSec, "walk", dt);
       };
 
       // Ambient & Roaming NPCs
@@ -665,11 +719,11 @@ export function WorldCanvas(props: WorldCanvasProps) {
       shopperSlot.root.visible = p.phase === "mundane";
       pumpSlot.root.visible = p.phase === "mundane";
       if (showCrew) {
-        cookSlot.loaded?.updatePose(tSec, "work");
-        truckerSlot.loaded?.updatePose(tSec, "sit");
-        patronSlot.loaded?.updatePose(tSec, "sit");
+        cookSlot.loaded?.updatePose(tSec, "work", dt);
+        truckerSlot.loaded?.updatePose(tSec, "sit", dt);
+        patronSlot.loaded?.updatePose(tSec, "sit", dt);
         if (p.phase === "mundane") {
-          patrolAlong(
+          stepWaypointPatrol(
             shopperSlot,
             [
               [0.8, -1.3],
@@ -678,10 +732,9 @@ export function WorldCanvas(props: WorldCanvasProps) {
               [0.4, 2.2],
               [-0.4, -1.6],
             ],
-            1.2,
-            0
+            1.15
           );
-          patrolAlong(
+          stepWaypointPatrol(
             pumpSlot,
             [
               [2.2, 7.2],
@@ -689,8 +742,7 @@ export function WorldCanvas(props: WorldCanvasProps) {
               [-1.5, 9.5],
               [2.4, 9.2],
             ],
-            1.0,
-            2.1
+            0.95
           );
         }
       }
@@ -698,18 +750,18 @@ export function WorldCanvas(props: WorldCanvasProps) {
       // Maya
       if (p.phase === "mundane" && !p.talkedToMaya) {
         mayaSlot.root.visible = true;
-        mayaSlot.root.lookAt(camera.position.x, 0, camera.position.z);
+        faceToward(mayaSlot.root, camera.position.x, camera.position.z, dt * 5.0);
         mayaSlot.loaded?.playClip(/idle|stand|breath/i);
-        mayaSlot.loaded?.updatePose(tSec, "idle");
+        mayaSlot.loaded?.updatePose(tSec, "idle", dt);
       } else if (
         p.phase === "mundane" &&
         p.talkedToMaya &&
         mayaSlot.root.position.z < 10
       ) {
-        mayaSlot.root.position.z += 1.6 * dt;
-        mayaSlot.root.lookAt(mayaSlot.root.position.x, 0, 12);
+        mayaSlot.root.position.z += 1.45 * dt;
+        faceToward(mayaSlot.root, mayaSlot.root.position.x, 12, dt * 5.0);
         mayaSlot.loaded?.playClip(/walk|run/i);
-        mayaSlot.loaded?.updatePose(tSec, "walk");
+        mayaSlot.loaded?.updatePose(tSec, "walk", dt);
       } else {
         mayaSlot.root.visible = false;
       }
@@ -717,19 +769,19 @@ export function WorldCanvas(props: WorldCanvasProps) {
       // Old Man (Arthur)
       if ((p.phase === "mundane" || p.phase === "visitor") && !p.talkedToOldMan) {
         oldManSlot.root.visible = true;
-        oldManSlot.root.lookAt(camera.position.x, 0, camera.position.z);
+        faceToward(oldManSlot.root, camera.position.x, camera.position.z, dt * 4.5);
         oldManSlot.loaded?.playClip(/idle|stand/i);
-        oldManSlot.loaded?.updatePose(tSec, "idle");
+        oldManSlot.loaded?.updatePose(tSec, "idle", dt);
       } else if (
         p.talkedToOldMan &&
         p.phase === "mundane" &&
         oldManSlot.root.position.z < 10
       ) {
-        oldManSlot.root.position.x += (0 - oldManSlot.root.position.x) * 0.02;
-        oldManSlot.root.position.z += 1.4 * dt;
-        oldManSlot.root.lookAt(0, 0, 12);
+        oldManSlot.root.position.x += (0 - oldManSlot.root.position.x) * Math.min(1, dt * 1.4);
+        oldManSlot.root.position.z += 1.35 * dt;
+        faceToward(oldManSlot.root, 0, 12, dt * 4.5);
         oldManSlot.loaded?.playClip(/walk|run/i);
-        oldManSlot.loaded?.updatePose(tSec, "walk");
+        oldManSlot.loaded?.updatePose(tSec, "walk", dt);
       } else {
         oldManSlot.root.visible = false;
       }
@@ -737,31 +789,47 @@ export function WorldCanvas(props: WorldCanvasProps) {
       // The Stranger
       if (p.phase === "visitor") {
         strangerSlot.root.visible = true;
-        const dist = strangerSlot.root.position.distanceTo(
-          new THREE.Vector3(-1.8, 0, -1.7)
-        );
-        strangerSlot.root.position.lerp(new THREE.Vector3(-1.8, 0, -1.7), 0.05);
-        strangerSlot.root.lookAt(camera.position.x, 0, camera.position.z);
+        if (strangerSlot.root.position.z > 8.5) {
+          strangerSlot.root.position.set(0.15, 0, 5.2);
+        }
+        const target = new THREE.Vector3(-1.8, 0, -1.7);
+        const dist = strangerSlot.root.position.distanceTo(target);
+        if (dist > 0.12) {
+          const dir = target.clone().sub(strangerSlot.root.position).normalize();
+          strangerSlot.root.position.addScaledVector(dir, Math.min(dist, 1.55 * dt));
+        }
+        faceToward(strangerSlot.root, camera.position.x, camera.position.z, dt * 4.5);
         strangerFlashlight.intensity = 0;
-        strangerSlot.loaded?.playClip(dist > 0.25 ? /walk|run/i : /idle|stand/i);
-        strangerSlot.loaded?.updatePose(tSec, dist > 0.25 ? "walk" : "idle");
+        strangerSlot.loaded?.playClip(dist > 0.2 ? /walk|run/i : /idle|stand/i);
+        strangerSlot.loaded?.updatePose(tSec, dist > 0.2 ? "walk" : "idle", dt);
       } else if (p.phase === "blackout") {
         strangerSlot.root.visible = true;
-        const sweepX = Math.sin(tSec * 0.75) * 3.2;
+        const sweepX = Math.sin(tSec * 0.65) * 3.2;
         const sweepZ = p.called911 ? 3.0 : 6.0;
-        strangerSlot.root.position.lerp(new THREE.Vector3(sweepX, 0, sweepZ), 0.04);
-        strangerSlot.root.lookAt(0, 0, -2);
+        const target = new THREE.Vector3(sweepX, 0, sweepZ);
+        const dist = strangerSlot.root.position.distanceTo(target);
+        if (dist > 0.05) {
+          const dir = target.clone().sub(strangerSlot.root.position).normalize();
+          strangerSlot.root.position.addScaledVector(dir, Math.min(dist, 1.9 * dt));
+        }
+        faceToward(strangerSlot.root, 0, -2, dt * 3.5);
         strangerFlashlight.intensity = 18;
         strangerSlot.loaded?.playClip(/walk|run/i);
-        strangerSlot.loaded?.updatePose(tSec, "walk");
+        strangerSlot.loaded?.updatePose(tSec, "walk", dt);
       } else {
         strangerSlot.root.visible = false;
       }
 
-      // Jumpscare Apparition
+      // Jumpscare Apparition with 3D Ghost Face Sprite
       if (p.activeJumpscare) {
         apparitionSlot.root.visible = true;
+        if (apparitionFace.userData.lastImg !== p.activeJumpscare.ghostImage) {
+          apparitionFaceMat.map = getGhostTex(p.activeJumpscare.ghostImage);
+          apparitionFaceMat.needsUpdate = true;
+          apparitionFace.userData.lastImg = p.activeJumpscare.ghostImage;
+        }
         const jsPos = p.activeJumpscare.apparitionPos;
+        apparitionFace.visible = jsPos !== "front_face";
         if (jsPos === "front_face") {
           const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
           apparitionSlot.root.position
@@ -778,9 +846,13 @@ export function WorldCanvas(props: WorldCanvasProps) {
           apparitionSlot.root.position.set(-4.35, 0, 1.8);
         }
         apparitionSlot.root.lookAt(camera.position.x, 0, camera.position.z);
+        apparitionFace.rotation.z = Math.sin(now * 0.05) * 0.14;
+        const jitterScale = 1.0 + Math.sin(now * 0.07) * 0.1;
+        apparitionFace.scale.set(jitterScale, jitterScale, 1);
         apparitionSlot.loaded?.playClip(/run|walk|idle/i);
+        apparitionSlot.loaded?.updatePose(tSec, "idle", dt);
         jumpscareLight.position.set(camera.position.x, 2.0, camera.position.z);
-        jumpscareLight.intensity = Math.floor(now / 65) % 2 === 0 ? 32 : 4;
+        jumpscareLight.intensity = Math.floor(now / 65) % 2 === 0 ? 34 : 4;
       } else {
         apparitionSlot.root.visible = false;
         jumpscareLight.intensity = 0;

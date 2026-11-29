@@ -23,6 +23,7 @@ export interface JumpscareScenario {
   caption: string;
   soundKind: "stinger" | "knock" | "creak" | "shriek";
   apparitionPos: "front_face" | "window" | "hallway_door" | "booth" | "back_door";
+  ghostImage: "/assets/ghost_cracked.png" | "/assets/ghost_void.png" | "/assets/ghost_stalker.png";
 }
 
 export const JUMPSCARE_SCENARIOS: Record<JumpscareId, JumpscareScenario> = {
@@ -35,6 +36,7 @@ export const JUMPSCARE_SCENARIOS: Record<JumpscareId, JumpscareScenario> = {
     caption: "...Did someone just stand behind the fridge glass?",
     soundKind: "stinger",
     apparitionPos: "front_face",
+    ghostImage: "/assets/ghost_stalker.png",
   },
   window_tap: {
     id: "window_tap",
@@ -45,6 +47,7 @@ export const JUMPSCARE_SCENARIOS: Record<JumpscareId, JumpscareScenario> = {
     caption: "*THUD THUD THUD* — Something tapped the front window!",
     soundKind: "knock",
     apparitionPos: "window",
+    ghostImage: "/assets/ghost_void.png",
   },
   restroom_peek: {
     id: "restroom_peek",
@@ -55,6 +58,7 @@ export const JUMPSCARE_SCENARIOS: Record<JumpscareId, JumpscareScenario> = {
     caption: "A pale figure peeks out of the restroom doorway and slams it shut!",
     soundKind: "creak",
     apparitionPos: "hallway_door",
+    ghostImage: "/assets/ghost_cracked.png",
   },
   trucker_turn: {
     id: "trucker_turn",
@@ -65,6 +69,7 @@ export const JUMPSCARE_SCENARIOS: Record<JumpscareId, JumpscareScenario> = {
     caption: "The diner light flickers — his eyes locked right onto yours!",
     soundKind: "stinger",
     apparitionPos: "booth",
+    ghostImage: "/assets/ghost_cracked.png",
   },
   hallway_shadow: {
     id: "hallway_shadow",
@@ -75,6 +80,7 @@ export const JUMPSCARE_SCENARIOS: Record<JumpscareId, JumpscareScenario> = {
     caption: "A shadow bolts past the breakroom back door!",
     soundKind: "creak",
     apparitionPos: "back_door",
+    ghostImage: "/assets/ghost_void.png",
   },
   blackout_ambush: {
     id: "blackout_ambush",
@@ -85,6 +91,7 @@ export const JUMPSCARE_SCENARIOS: Record<JumpscareId, JumpscareScenario> = {
     caption: "HE LUNGE-CHECKED YOUR AISLE! STAY STILL!",
     soundKind: "shriek",
     apparitionPos: "front_face",
+    ghostImage: "/assets/ghost_cracked.png",
   },
 };
 
