@@ -126,8 +126,8 @@ export function WorldCanvas(props: WorldCanvasProps) {
     if (!container) return;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x04070d);
-    scene.fog = new THREE.FogExp2(0x050911, 0.058);
+    scene.background = new THREE.Color(0x020306);
+    scene.fog = new THREE.FogExp2(0x020408, 0.088);
 
     const camera = new THREE.PerspectiveCamera(
       70,
@@ -141,7 +141,8 @@ export function WorldCanvas(props: WorldCanvasProps) {
       antialias: false,
       powerPreference: "high-performance",
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
+    // Authentic low-res Fears to Fathom PSX pixel crispness
+    renderer.setPixelRatio(0.65);
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -157,20 +158,20 @@ export function WorldCanvas(props: WorldCanvasProps) {
     const decalTex = loader.load("/assets/prop_decals_tex.jpg");
     decalTex.magFilter = THREE.NearestFilter;
 
-    // --- LIGHTING ---
-    const ambient = new THREE.AmbientLight(0x27272a, 0.65);
+    // --- DARK MOODY INDIE HORROR LIGHTING ---
+    const ambient = new THREE.AmbientLight(0x18181b, 0.24);
     scene.add(ambient);
 
-    const ceilingLight1 = new THREE.PointLight(0xffeedd, 20, 16, 1.6);
+    const ceilingLight1 = new THREE.PointLight(0xffdca8, 11, 13, 1.8);
     ceilingLight1.position.set(-1.5, 3.3, -2.0);
     ceilingLight1.castShadow = true;
     scene.add(ceilingLight1);
 
-    const ceilingLight2 = new THREE.PointLight(0xdbeafe, 16, 16, 1.6);
+    const ceilingLight2 = new THREE.PointLight(0xbfd9ff, 8, 12, 1.8);
     ceilingLight2.position.set(2.5, 3.3, 1.5);
     scene.add(ceilingLight2);
 
-    const breakroomLight = new THREE.PointLight(0xfef3c7, 18, 15, 1.5);
+    const breakroomLight = new THREE.PointLight(0xfde68a, 9, 12, 1.8);
     breakroomLight.position.set(-8.8, 3.2, -1.2);
     breakroomLight.castShadow = true;
     scene.add(breakroomLight);
@@ -520,9 +521,10 @@ export function WorldCanvas(props: WorldCanvasProps) {
     strangerFlashlight.target = sfTarget;
 
     const cookSlot = spawnRiggedNPC("/models/man_worker.glb", 1.74, -3.4, 0, -4.4, Math.PI);
-    const truckerSlot = spawnRiggedNPC("/models/man_casual.glb", 1.25, -4.35, 0.34, 2.08, Math.PI, true);
-    const shopperSlot = spawnRiggedNPC("/models/readyplayer.glb", 1.72, 1.0, 0, -1.2, Math.PI / 2);
-    const patronSlot = spawnRiggedNPC("/models/woman_casual.glb", 1.22, -4.35, 0.34, 4.38, Math.PI, true);
+    // Seated neatly forward on red booth cushions (zero backrest clipping)
+    const truckerSlot = spawnRiggedNPC("/models/man_casual.glb", 1.24, -4.35, 0.42, 1.94, Math.PI, true);
+    const shopperSlot = spawnRiggedNPC("/models/readyplayer.glb", 1.72, 0.9, 0, -1.2, Math.PI / 2);
+    const patronSlot = spawnRiggedNPC("/models/woman_casual.glb", 1.22, -4.35, 0.42, 4.24, Math.PI, true);
     const pumpSlot = spawnRiggedNPC("/models/woman_worker.glb", 1.72, 2.2, 0, 7.4, Math.PI);
 
     const apparitionSlot = spawnRiggedNPC("/models/man_suit.glb", 1.84, 0, 0, 0);
@@ -603,12 +605,14 @@ export function WorldCanvas(props: WorldCanvasProps) {
 
       const isBlackout =
         (p.phase === "blackout" || p.phase === "caught") && !p.breakerRestored;
-      ceilingLight1.intensity = isBlackout ? 0 : 20;
-      ceilingLight2.intensity = isBlackout ? 0 : 16;
-      breakroomLight.intensity = isBlackout ? 0 : 18;
-      canopyLight.intensity = isBlackout ? 0.6 : 18;
-      emergencyLight.intensity = isBlackout ? 2.4 : 0.4;
-      flashlight.intensity = p.flashlightOn ? 24 : 0;
+      // Subtle atmospheric fluorescent flicker in dark indie style
+      const flicker = Math.sin(now * 0.043) > 0.94 ? 0.45 : 1.0;
+      ceilingLight1.intensity = isBlackout ? 0 : 11 * flicker;
+      ceilingLight2.intensity = isBlackout ? 0 : 8 * flicker;
+      breakroomLight.intensity = isBlackout ? 0 : 9;
+      canopyLight.intensity = isBlackout ? 0.4 : 11;
+      emergencyLight.intensity = isBlackout ? 2.8 : 0.4;
+      flashlight.intensity = p.flashlightOn ? 26 : 0;
       (breakerLed.material as THREE.MeshBasicMaterial).color.setHex(
         p.breakerRestored ? 0x22c55e : 0xef4444
       );
@@ -624,7 +628,36 @@ export function WorldCanvas(props: WorldCanvasProps) {
       fridgeLight.intensity = p.fridgeOpen ? (isBlackout ? 10 : 14) : 0;
       carGroup.visible = p.phase !== "mundane";
 
-      // Ambient NPCs
+      // Natural Waypoint Patrol helper for roaming NPCs
+      const patrolAlong = (
+        slot: NPCSlot,
+        waypoints: Array<[number, number]>,
+        speed: number,
+        offsetSec: number
+      ) => {
+        const segDur = 5.4 / speed;
+        const total = waypoints.length * segDur;
+        const cycle = (tSec + offsetSec) % total;
+        const idx = Math.floor(cycle / segDur);
+        const nextIdx = (idx + 1) % waypoints.length;
+        const frac = (cycle % segDur) / segDur;
+        const [x0, z0] = waypoints[idx];
+        const [x1, z1] = waypoints[nextIdx];
+        const pausing = frac > 0.78;
+        const moveFrac = Math.min(1, frac / 0.78);
+        const tx = x0 + (x1 - x0) * moveFrac;
+        const tz = z0 + (z1 - z0) * moveFrac;
+        slot.root.position.set(tx, 0, tz);
+        if (!pausing && Math.hypot(x1 - x0, z1 - z0) > 0.05) {
+          const targetYaw = Math.atan2(x1 - x0, z1 - z0);
+          slot.root.rotation.y = targetYaw;
+          slot.loaded?.updatePose(tSec, "walk");
+        } else {
+          slot.loaded?.updatePose(tSec, "idle");
+        }
+      };
+
+      // Ambient & Roaming NPCs
       const showCrew = p.phase === "mundane" || p.phase === "visitor";
       cookSlot.root.visible = showCrew;
       truckerSlot.root.visible = showCrew;
@@ -635,8 +668,31 @@ export function WorldCanvas(props: WorldCanvasProps) {
         cookSlot.loaded?.updatePose(tSec, "work");
         truckerSlot.loaded?.updatePose(tSec, "sit");
         patronSlot.loaded?.updatePose(tSec, "sit");
-        shopperSlot.loaded?.updatePose(tSec, "idle");
-        pumpSlot.loaded?.updatePose(tSec, "idle");
+        if (p.phase === "mundane") {
+          patrolAlong(
+            shopperSlot,
+            [
+              [0.8, -1.3],
+              [3.9, -2.5],
+              [3.9, 1.2],
+              [0.4, 2.2],
+              [-0.4, -1.6],
+            ],
+            1.2,
+            0
+          );
+          patrolAlong(
+            pumpSlot,
+            [
+              [2.2, 7.2],
+              [-2.2, 7.6],
+              [-1.5, 9.5],
+              [2.4, 9.2],
+            ],
+            1.0,
+            2.1
+          );
+        }
       }
 
       // Maya
@@ -784,8 +840,13 @@ export function WorldCanvas(props: WorldCanvasProps) {
       const bob = isMoving ? Math.sin(now * (isSprinting ? 0.015 : 0.01)) * 0.035 : 0;
       camera.position.y += (baseHeight + bob - camera.position.y) * 0.18;
 
-      const shakeX = p.activeJumpscare ? Math.sin(now * 0.09) * 0.035 : 0;
-      const shakeY = p.activeJumpscare ? Math.cos(now * 0.11) * 0.035 : 0;
+      const shakeX = p.activeJumpscare ? Math.sin(now * 0.11) * 0.045 : 0;
+      const shakeY = p.activeJumpscare ? Math.cos(now * 0.13) * 0.045 : 0;
+      const targetFov = p.activeJumpscare ? 52 : 70;
+      if (Math.abs(camera.fov - targetFov) > 0.2) {
+        camera.fov += (targetFov - camera.fov) * 0.25;
+        camera.updateProjectionMatrix();
+      }
       camera.rotation.order = "YXZ";
       camera.rotation.y = yaw + shakeX;
       camera.rotation.x = pitch + shakeY;

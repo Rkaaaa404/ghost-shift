@@ -12,22 +12,28 @@ body,
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #030407;
+  background: #020305;
   color: #f4f4f5;
   font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 
 .vhs-scanlines {
   pointer-events: none;
   position: fixed;
   inset: 0;
-  background: repeating-linear-gradient(
-    to bottom,
-    rgba(0, 0, 0, 0) 0px,
-    rgba(0, 0, 0, 0) 2px,
-    rgba(0, 0, 0, 0.22) 3px,
-    rgba(0, 0, 0, 0.22) 4px
-  );
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0) 0px,
+      rgba(0, 0, 0, 0) 2px,
+      rgba(0, 0, 0, 0.34) 3px,
+      rgba(0, 0, 0, 0.34) 4px
+    );
   z-index: 20;
 }
 
@@ -37,8 +43,8 @@ body,
   inset: 0;
   background: radial-gradient(
     circle at center,
-    transparent 52%,
-    rgba(0, 0, 0, 0.72) 100%
+    transparent 38%,
+    rgba(0, 0, 0, 0.86) 100%
   );
   z-index: 21;
 }
@@ -106,6 +112,61 @@ body,
 
 .handwritten {
   font-family: "Caveat", cursive, serif;
+}
+
+/* Indie Handheld Smartphone Chassis on [P] */
+.indie-phone-chassis {
+  position: relative;
+  width: 318px;
+  background: linear-gradient(160deg, #27272a 0%, #09090b 65%, #18181b 100%);
+  border: 3px solid #3f3f46;
+  border-radius: 32px;
+  padding: 16px 12px 22px;
+  box-shadow:
+    0 28px 70px rgba(0, 0, 0, 0.92),
+    inset 0 0 0 2px rgba(255, 255, 255, 0.06);
+  transform: rotate(1.5deg);
+}
+
+.indie-phone-speaker {
+  width: 56px;
+  height: 5px;
+  background: #18181b;
+  border: 1px solid #52525b;
+  border-radius: 4px;
+  margin: 0 auto 12px;
+}
+
+.indie-phone-screen {
+  position: relative;
+  background: linear-gradient(180deg, #0b1220 0%, #060911 100%);
+  border: 1.5px solid #27272a;
+  border-radius: 14px;
+  overflow: hidden;
+  padding: 10px 12px 14px;
+}
+
+.indie-phone-screen::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    125deg,
+    rgba(255, 255, 255, 0.07) 0%,
+    transparent 38%,
+    rgba(255, 255, 255, 0.02) 70%
+  );
+}
+
+.indie-phone-homebtn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1.5px solid #52525b;
+  background: #09090b;
+  margin: 12px auto 0;
+  display: block;
 }
 
 button {

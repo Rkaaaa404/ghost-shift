@@ -86,8 +86,17 @@ export function App() {
           registerChecked: true,
           backDoorLocked: true,
         },
+        phoneOpen:
+          typeof window !== "undefined" &&
+          new URLSearchParams(window.location.search).get("phone") === "1",
         subtitle: "POWER CUT! Lock the Front Glass Door [E]!",
       };
+    }
+    if (
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("phone") === "1"
+    ) {
+      return { ...base, phase: "mundane", phoneOpen: true };
     }
     return base;
   });
@@ -1023,110 +1032,142 @@ export function App() {
         </div>
       )}
 
-      {/* Smartphone Overlay [P] */}
+      {/* Realistic Indie Handheld Smartphone Overlay [P] */}
       {state.phoneOpen && (
         <div
+          onClick={() => setState((prev) => ({ ...prev, phoneOpen: false }))}
           style={{
             position: "fixed",
             inset: 0,
-            background: "rgba(0,0,0,0.55)",
+            background: "rgba(0,0,0,0.62)",
             zIndex: 45,
             display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
+            alignItems: "flex-end",
+            justifyContent: "flex-end",
+            padding: "28px 42px",
           }}
         >
           <div
-            style={{
-              width: 340,
-              background: "#09090b",
-              border: "2px solid #3f3f46",
-              borderRadius: 22,
-              padding: 18,
-              boxShadow: "0 20px 60px rgba(0,0,0,0.8)",
-            }}
+            className="indie-phone-chassis"
+            onClick={(e) => e.stopPropagation()}
           >
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                borderBottom: "1px solid #27272a",
-                paddingBottom: 10,
-                marginBottom: 12,
-                fontSize: 12,
-              }}
-            >
-              <span>MESSAGES • {formatClock(state.clockSeconds)}</span>
-              <button
-                onClick={() => setState((prev) => ({ ...prev, phoneOpen: false }))}
+            <div className="indie-phone-speaker" />
+            <div className="indie-phone-screen">
+              {/* Status Bar */}
+              <div
                 style={{
-                  background: "#27272a",
-                  color: "#fff",
-                  border: "none",
-                  padding: "4px 8px",
-                  borderRadius: 4,
-                  fontSize: 11,
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  fontSize: 10,
+                  color: state.phase === "blackout" ? "#ef4444" : "#94a3b8",
+                  borderBottom: "1px solid #1e293b",
+                  paddingBottom: 6,
+                  marginBottom: 8,
                 }}
               >
-                Close [P]
-              </button>
-            </div>
+                <span>
+                  {state.phase === "blackout" ? "▲ NO SERVICE" : "▂▄▆ HWY-NET"}
+                </span>
+                <span style={{ color: "#e2e8f0" }}>
+                  {formatClock(state.clockSeconds)}
+                </span>
+                <span style={{ color: "#f87171" }}>14% ▮</span>
+              </div>
 
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: 10,
-                maxHeight: 280,
-                overflowY: "auto",
-                marginBottom: 14,
-              }}
-            >
-              {state.phoneMessages.map((msg) => (
-                <div
-                  key={msg.id}
-                  style={{
-                    background: "#18181b",
-                    border: "1px solid #27272a",
-                    borderRadius: 8,
-                    padding: 10,
-                    fontSize: 12,
-                  }}
-                >
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  marginBottom: 10,
+                }}
+              >
+                <span style={{ fontSize: 12, fontWeight: 700, color: "#f8fafc" }}>
+                  Messages
+                </span>
+                <span style={{ fontSize: 10, color: "#64748b" }}>[P] Close</span>
+              </div>
+
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 8,
+                  maxHeight: 260,
+                  overflowY: "auto",
+                  marginBottom: 12,
+                }}
+              >
+                {state.phoneMessages.map((msg) => (
                   <div
+                    key={msg.id}
                     style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      color: "#38bdf8",
-                      marginBottom: 4,
+                      background:
+                        msg.sender === "911 Dispatch" ? "#450a0a" : "#1e293b",
+                      border: "1px solid rgba(255,255,255,0.08)",
+                      borderRadius: "10px 10px 10px 2px",
+                      padding: "8px 10px",
+                      fontSize: 11,
                     }}
                   >
-                    <strong>{msg.sender}</strong>
-                    <span style={{ color: "#71717a" }}>{msg.time}</span>
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        color:
+                          msg.sender === "911 Dispatch" ? "#fca5a5" : "#38bdf8",
+                        marginBottom: 3,
+                      }}
+                    >
+                      <strong>{msg.sender}</strong>
+                      <span style={{ color: "#94a3b8", fontSize: 10 }}>
+                        {msg.time}
+                      </span>
+                    </div>
+                    <div style={{ color: "#e2e8f0", lineHeight: 1.38 }}>
+                      {msg.text}
+                    </div>
                   </div>
-                  <div style={{ color: "#e4e4e7", lineHeight: 1.4 }}>{msg.text}</div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
 
-            {state.phase === "blackout" && !state.tasks.called911 && (
-              <button
-                onClick={handleCall911}
-                style={{
-                  width: "100%",
-                  background: "#dc2626",
-                  color: "#fff",
-                  border: "none",
-                  padding: "12px",
-                  borderRadius: 8,
-                  fontWeight: 700,
-                  fontSize: 14,
-                }}
-              >
-                CALL 911 EMERGENCY
-              </button>
-            )}
+              {state.phase === "blackout" && !state.tasks.called911 ? (
+                <button
+                  onClick={handleCall911}
+                  style={{
+                    width: "100%",
+                    background: "linear-gradient(180deg, #ef4444, #991b1b)",
+                    color: "#fff",
+                    border: "1px solid #fca5a5",
+                    padding: "11px",
+                    borderRadius: 10,
+                    fontWeight: 700,
+                    fontSize: 13,
+                    letterSpacing: 1,
+                  }}
+                >
+                  ☎ DIAL 911 EMERGENCY
+                </button>
+              ) : (
+                <div
+                  style={{
+                    fontSize: 10,
+                    color: "#64748b",
+                    textAlign: "center",
+                    padding: "6px 0 2px",
+                    borderTop: "1px solid #1e293b",
+                  }}
+                >
+                  Emergency Dialer Locked Until Breaker Cut
+                </div>
+              )}
+            </div>
+            <button
+              aria-label="Close Phone"
+              className="indie-phone-homebtn"
+              onClick={() => setState((prev) => ({ ...prev, phoneOpen: false }))}
+            />
           </div>
         </div>
       )}
