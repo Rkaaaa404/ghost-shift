@@ -443,6 +443,27 @@ export function App() {
   const currentDialogue = state.dialogueNodeId
     ? DIALOGUE_TREE[state.dialogueNodeId]
     : null;
+
+  const [typedChars, setTypedChars] = useState(0);
+  useEffect(() => {
+    if (!currentDialogue) {
+      setTypedChars(0);
+      return;
+    }
+    setTypedChars(0);
+    const fullLen = currentDialogue.text.length;
+    const timer = setInterval(() => {
+      setTypedChars((prev) => {
+        if (prev >= fullLen) {
+          clearInterval(timer);
+          return prev;
+        }
+        if (prev % 3 === 0) soundEngine.playClick(680);
+        return prev + 1;
+      });
+    }, 22);
+    return () => clearInterval(timer);
+  }, [currentDialogue?.id]);
   const isPaused =
     state.phase === "title" ||
     state.phase === "survived" ||
@@ -682,52 +703,79 @@ export function App() {
 
       {currentDialogue && (
         <div
+          onClick={() => {
+            if (typedChars < currentDialogue.text.length) {
+              setTypedChars(currentDialogue.text.length);
+            }
+          }}
           style={{
             position: "fixed",
             inset: 0,
-            background: "rgba(0,0,0,0.55)",
             zIndex: 40,
             display: "flex",
-            alignItems: "flex-end",
-            justifyContent: "center",
-            padding: 32,
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "flex-end",
+            paddingBottom: 68,
+            paddingLeft: 24,
+            paddingRight: 24,
+            background:
+              "linear-gradient(to top, rgba(0,0,0,0.68) 0%, rgba(0,0,0,0.18) 38%, rgba(0,0,0,0) 65%)",
           }}
         >
-          <div
-            style={{
-              background: "#09090b",
-              border: "1px solid #3f3f46",
-              borderRadius: 8,
-              padding: 20,
-              width: "100%",
-              maxWidth: 640,
-            }}
-          >
-            <div style={{ fontSize: 12, color: "#34d399", marginBottom: 6 }}>
+          <div style={{ width: "100%", maxWidth: 720, textAlign: "left" }}>
+            <div
+              style={{
+                fontSize: 12,
+                letterSpacing: 1.5,
+                color: "#d4d4d8",
+                textShadow: "2px 2px 0 #000, -1px -1px 0 #000",
+                marginBottom: 4,
+                textTransform: "uppercase",
+              }}
+            >
               {currentDialogue.speaker}
             </div>
-            <div style={{ fontSize: 15, lineHeight: 1.5, marginBottom: 16 }}>
-              {currentDialogue.text}
+            <div
+              style={{
+                fontSize: 20,
+                fontWeight: 700,
+                lineHeight: 1.4,
+                color: "#ffffff",
+                textShadow: "2px 2px 0 #000, -1px -1px 0 #000, 0 0 8px rgba(0,0,0,0.9)",
+                marginBottom: 14,
+                minHeight: 56,
+              }}
+            >
+              {currentDialogue.text.slice(0, typedChars)}
             </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {currentDialogue.options.map((opt) => (
-                <button
-                  key={opt.id}
-                  onClick={() => handleDialogueOption(opt)}
-                  style={{
-                    textAlign: "left",
-                    background: "#18181b",
-                    color: "#f4f4f5",
-                    border: "1px solid #3f3f46",
-                    padding: "10px 12px",
-                    borderRadius: 6,
-                    fontSize: 13,
-                  }}
-                >
-                  &gt; {opt.label}
-                </button>
-              ))}
-            </div>
+            {typedChars >= currentDialogue.text.length && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start" }}>
+                {currentDialogue.options.map((opt) => (
+                  <button
+                    key={opt.id}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDialogueOption(opt);
+                    }}
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      padding: "3px 0",
+                      color: "#fbbf24",
+                      fontSize: 15,
+                      fontWeight: 600,
+                      letterSpacing: 0.4,
+                      textTransform: "uppercase",
+                      textShadow: "2px 2px 0 #000, -1px -1px 0 #000",
+                      textAlign: "left",
+                    }}
+                  >
+                    ■ {opt.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

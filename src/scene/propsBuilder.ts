@@ -253,3 +253,115 @@ export function addBreakroomFurniture(
     lampShade
   );
 }
+
+export function createCheckeredFloorTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    ctx.fillStyle = "#cfc6b4";
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillStyle = "#1c1917";
+    ctx.fillRect(0, 0, 64, 64);
+    ctx.fillRect(64, 64, 64, 64);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(9, 6);
+  tex.magFilter = THREE.NearestFilter;
+  return tex;
+}
+
+export function addPendantLamp(
+  scene: THREE.Scene,
+  x: number,
+  z: number
+): THREE.PointLight {
+  const cord = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.015, 0.015, 0.9, 6),
+    new THREE.MeshBasicMaterial({ color: 0x18181b })
+  );
+  cord.position.set(x, 3.15, z);
+
+  const shade = new THREE.Mesh(
+    new THREE.ConeGeometry(0.28, 0.18, 12, 1, true),
+    new THREE.MeshStandardMaterial({
+      color: 0x3f3f46,
+      side: THREE.DoubleSide,
+      roughness: 0.4,
+    })
+  );
+  shade.position.set(x, 2.7, z);
+
+  const bulb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.07, 8, 8),
+    new THREE.MeshBasicMaterial({ color: 0xfef08a })
+  );
+  bulb.position.set(x, 2.64, z);
+
+  const light = new THREE.PointLight(0xfde68a, 14, 11, 1.7);
+  light.position.set(x, 2.55, z);
+  light.castShadow = true;
+  light.shadow.mapSize.set(512, 512);
+
+  scene.add(cord, shade, bulb, light);
+  return light;
+}
+
+export function addDinerBooth(
+  scene: THREE.Scene,
+  x: number,
+  z: number,
+  woodMat: THREE.Material
+): void {
+  const vinylMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.55 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.35 });
+
+  // Two opposing red vinyl benches
+  for (const dz of [-0.72, 0.72]) {
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.42, 0.52), vinylMat);
+    seat.position.set(x, 0.21, z + dz);
+    seat.castShadow = true;
+    seat.receiveShadow = true;
+
+    const back = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.65, 0.14), vinylMat);
+    back.position.set(x, 0.7, z + (dz < 0 ? -0.92 : 0.92));
+    back.castShadow = true;
+    scene.add(seat, back);
+  }
+
+  // Table + chrome edge + mug
+  const tableTop = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.06, 0.78), woodMat);
+  tableTop.position.set(x, 0.76, z);
+  tableTop.castShadow = true;
+  tableTop.receiveShadow = true;
+  const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.74, 8), trimMat);
+  leg.position.set(x, 0.37, z);
+  const mug = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.045, 0.04, 0.1, 8),
+    new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.3 })
+  );
+  mug.position.set(x + 0.3, 0.84, z + 0.15);
+  scene.add(tableTop, leg, mug);
+}
+
+export function addKitchenGrillAndHood(scene: THREE.Scene): void {
+  const steelMat = new THREE.MeshStandardMaterial({
+    color: 0x71717a,
+    metalness: 0.6,
+    roughness: 0.35,
+  });
+  const grill = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 0.75), steelMat);
+  grill.position.set(-3.4, 0.45, -5.2);
+  grill.castShadow = true;
+
+  const hood = new THREE.Mesh(new THREE.ConeGeometry(1.15, 0.55, 4), steelMat);
+  hood.rotation.y = Math.PI / 4;
+  hood.position.set(-3.4, 2.55, -5.15);
+
+  const flue = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.9, 8), steelMat);
+  flue.position.set(-3.4, 3.15, -5.15);
+  scene.add(grill, hood, flue);
+}

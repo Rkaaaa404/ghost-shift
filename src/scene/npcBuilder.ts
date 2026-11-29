@@ -6,8 +6,6 @@ export interface ArticulatedNPC {
   headGroup: THREE.Group;
   leftArm: THREE.Group;
   rightArm: THREE.Group;
-  leftForearm: THREE.Group;
-  rightForearm: THREE.Group;
   leftLeg: THREE.Group;
   rightLeg: THREE.Group;
 }
@@ -19,21 +17,64 @@ export interface NPCOptions {
   hairColor: number;
   shoeColor: number;
   collarColor?: number;
+  vestColor?: number;
   shirtTexture?: THREE.Texture;
+  faceCrop?: {
+    url: string;
+    sx: number;
+    sy: number;
+    sw: number;
+    sh: number;
+  };
+  seated?: boolean;
   scale?: number;
 }
 
 /**
- * Builds an organic PS2/Fears-to-Fathom low-poly humanoid NPC:
- * rounded sculpted head with nose/ears/brow/hair, sloped shoulders,
- * bent elbows, tapered limbs, belt, collar, and natural stance.
+ * Crops a real painted PS2 face from a sprite/texture sheet onto a canvas
+ * and maps it cleanly onto the front of a smooth SphereGeometry head.
  */
+function createCroppedFaceTexture(crop: NonNullable<NPCOptions["faceCrop"]>): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.magFilter = THREE.LinearFilter;
+
+  if (ctx) {
+    ctx.fillStyle = "#cfa488";
+    ctx.fillRect(0, 0, 256, 256);
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      const iw = img.width;
+      const ih = img.height;
+      // Draw skin backdrop, then place the cropped face centered on the front UV (+Z)
+      ctx.drawImage(
+        img,
+        crop.sx * iw,
+        crop.sy * ih,
+        crop.sw * iw,
+        crop.sh * ih,
+        56,
+        38,
+        144,
+        180
+      );
+      tex.needsUpdate = true;
+    };
+    img.src = crop.url;
+  }
+  return tex;
+}
+
 export function createHumanoidNPC(opts: NPCOptions): ArticulatedNPC {
   const group = new THREE.Group();
 
   const skinMat = new THREE.MeshStandardMaterial({
     color: opts.skinColor,
-    roughness: 0.68,
+    roughness: 0.65,
   });
   const shirtMat = new THREE.MeshStandardMaterial({
     color: opts.shirtTexture ? 0xffffff : opts.shirtColor,
@@ -42,11 +83,11 @@ export function createHumanoidNPC(opts: NPCOptions): ArticulatedNPC {
   });
   const pantsMat = new THREE.MeshStandardMaterial({
     color: opts.pantsColor,
-    roughness: 0.9,
+    roughness: 0.88,
   });
   const hairMat = new THREE.MeshStandardMaterial({
     color: opts.hairColor,
-    roughness: 0.92,
+    roughness: 0.9,
   });
   const shoeMat = new THREE.MeshStandardMaterial({
     color: opts.shoeColor,
@@ -55,163 +96,138 @@ export function createHumanoidNPC(opts: NPCOptions): ArticulatedNPC {
 
   // Pelvis / Belt
   const pelvis = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.175, 0.165, 0.16, 10),
+    new THREE.CylinderGeometry(0.175, 0.165, 0.16, 12),
     pantsMat
   );
   pelvis.position.y = 0.88;
+  pelvis.castShadow = true;
   group.add(pelvis);
-
-  const belt = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.18, 0.18, 0.045, 10),
-    new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.5 })
-  );
-  belt.position.y = 0.94;
-  group.add(belt);
 
   // Torso (organic tapered chest)
   const torso = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.22, 0.17, 0.52, 10),
+    new THREE.CylinderGeometry(0.22, 0.17, 0.54, 12),
     shirtMat
   );
-  torso.position.y = 1.21;
-  torso.scale.set(1.12, 1, 0.72);
+  torso.position.y = 1.22;
+  torso.scale.set(1.14, 1, 0.72);
   torso.castShadow = true;
+  torso.receiveShadow = true;
   group.add(torso);
 
-  // Collar / Shoulders cap
+  // Optional vest / apron
+  if (opts.vestColor !== undefined) {
+    const vest = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.226, 0.176, 0.5, 12),
+      new THREE.MeshStandardMaterial({ color: opts.vestColor, roughness: 0.85 })
+    );
+    vest.position.y = 1.21;
+    vest.scale.set(1.14, 1, 0.74);
+    vest.castShadow = true;
+    group.add(vest);
+  }
+
+  // Shoulders
   const shoulders = new THREE.Mesh(
-    new THREE.SphereGeometry(0.22, 10, 8),
+    new THREE.SphereGeometry(0.22, 12, 10),
     shirtMat
   );
-  shoulders.position.y = 1.43;
+  shoulders.position.y = 1.44;
   shoulders.scale.set(1.18, 0.36, 0.72);
+  shoulders.castShadow = true;
   group.add(shoulders);
 
   if (opts.collarColor !== undefined) {
     const collar = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.09, 0.11, 0.06, 8),
+      new THREE.CylinderGeometry(0.085, 0.11, 0.07, 10),
       new THREE.MeshStandardMaterial({ color: opts.collarColor, roughness: 0.8 })
     );
-    collar.position.y = 1.49;
+    collar.position.y = 1.5;
     group.add(collar);
   }
 
   // Neck
   const neck = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.058, 0.068, 0.12, 8),
+    new THREE.CylinderGeometry(0.058, 0.07, 0.12, 10),
     skinMat
   );
-  neck.position.y = 1.53;
+  neck.position.y = 1.54;
   group.add(neck);
 
-  // Organic Head Group
+  // Head Group with UV-mapped real face texture
   const headGroup = new THREE.Group();
-  headGroup.position.y = 1.71;
+  headGroup.position.y = 1.72;
 
-  const cranium = new THREE.Mesh(
-    new THREE.SphereGeometry(0.135, 12, 10),
-    skinMat
-  );
-  cranium.scale.set(0.92, 1.15, 0.98);
+  const headMat = opts.faceCrop
+    ? new THREE.MeshStandardMaterial({
+        map: createCroppedFaceTexture(opts.faceCrop),
+        roughness: 0.62,
+      })
+    : skinMat;
+
+  // Rotate sphere -90deg Y so UV center (u=0.5) faces +Z (front)
+  const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.14, 18, 14), headMat);
+  cranium.scale.set(0.92, 1.14, 0.98);
+  cranium.rotation.y = -Math.PI / 2;
   cranium.castShadow = true;
   headGroup.add(cranium);
 
-  // Jaw / Chin
-  const jaw = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.095, 0.068, 0.11, 8),
-    skinMat
-  );
-  jaw.position.set(0, -0.075, 0.02);
-  headGroup.add(jaw);
-
-  // Nose
-  const nose = new THREE.Mesh(
-    new THREE.ConeGeometry(0.024, 0.06, 5),
-    skinMat
-  );
-  nose.rotation.x = Math.PI / 2.2;
-  nose.position.set(0, -0.01, 0.135);
-  headGroup.add(nose);
-
-  // Ears
-  for (const side of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.028, 6, 6), skinMat);
-    ear.scale.set(0.45, 1.1, 0.7);
-    ear.position.set(side * 0.122, -0.01, 0);
-    headGroup.add(ear);
-  }
-
-  // Hair cap (rounded back + top)
+  // Hair cap
   const hairTop = new THREE.Mesh(
-    new THREE.SphereGeometry(0.142, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.56),
+    new THREE.SphereGeometry(0.146, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56),
     hairMat
   );
-  hairTop.scale.set(0.94, 1.12, 1.02);
-  hairTop.position.set(0, 0.015, -0.015);
+  hairTop.scale.set(0.94, 1.12, 1.03);
+  hairTop.position.set(0, 0.015, -0.02);
+  hairTop.castShadow = true;
   headGroup.add(hairTop);
-
-  // Eyes + Eyebrows + Mouth
-  const scleraMat = new THREE.MeshBasicMaterial({ color: 0xe5e7eb });
-  const pupilMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
-  for (const side of [-1, 1]) {
-    const eyeBg = new THREE.Mesh(new THREE.SphereGeometry(0.02, 6, 6), scleraMat);
-    eyeBg.scale.set(1.2, 0.75, 0.45);
-    eyeBg.position.set(side * 0.048, 0.022, 0.118);
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.011, 6, 6), pupilMat);
-    pupil.position.set(side * 0.048, 0.022, 0.125);
-    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.012, 0.015), hairMat);
-    brow.position.set(side * 0.048, 0.048, 0.122);
-    headGroup.add(eyeBg, pupil, brow);
-  }
-  const mouth = new THREE.Mesh(
-    new THREE.BoxGeometry(0.055, 0.012, 0.015),
-    new THREE.MeshBasicMaterial({ color: 0x7c2d12 })
-  );
-  mouth.position.set(0, -0.068, 0.112);
-  headGroup.add(mouth);
 
   group.add(headGroup);
 
-  // Articulated Arms (upper arm + elbow + forearm + hand)
+  // Articulated Arms
   const makeArm = (side: -1 | 1) => {
     const armGroup = new THREE.Group();
-    armGroup.position.set(side * 0.255, 1.43, 0);
-    armGroup.rotation.z = side * 0.14; // Natural relaxed outward hang
+    armGroup.position.set(side * 0.255, 1.44, 0);
+    armGroup.rotation.z = side * 0.13;
 
     const sleeve = new THREE.Mesh(
       new THREE.CylinderGeometry(0.062, 0.054, 0.22, 8),
       shirtMat
     );
     sleeve.position.y = -0.1;
+    sleeve.castShadow = true;
     armGroup.add(sleeve);
 
     const forearmGroup = new THREE.Group();
     forearmGroup.position.y = -0.22;
-    forearmGroup.rotation.x = -0.18; // Natural slight elbow bend
+    forearmGroup.rotation.x = opts.seated ? -0.75 : -0.2;
 
     const forearm = new THREE.Mesh(
       new THREE.CylinderGeometry(0.048, 0.038, 0.28, 8),
       skinMat
     );
     forearm.position.y = -0.14;
+    forearm.castShadow = true;
     forearmGroup.add(forearm);
 
-    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.095, 0.035), skinMat);
+    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.09, 0.035), skinMat);
     hand.position.y = -0.31;
     forearmGroup.add(hand);
 
     armGroup.add(forearmGroup);
-    return { armGroup, forearmGroup };
+    return armGroup;
   };
 
-  const lArm = makeArm(-1);
-  const rArm = makeArm(1);
-  group.add(lArm.armGroup, rArm.armGroup);
+  const leftArm = makeArm(-1);
+  const rightArm = makeArm(1);
+  group.add(leftArm, rightArm);
 
-  // Articulated Legs (thigh + calf + shoe)
+  // Articulated Legs
   const makeLeg = (side: -1 | 1) => {
     const legGroup = new THREE.Group();
     legGroup.position.set(side * 0.105, 0.84, 0);
+    if (opts.seated) {
+      legGroup.rotation.x = -Math.PI / 2.2;
+    }
 
     const thigh = new THREE.Mesh(
       new THREE.CylinderGeometry(0.086, 0.072, 0.4, 8),
@@ -226,11 +242,15 @@ export function createHumanoidNPC(opts: NPCOptions): ArticulatedNPC {
       pantsMat
     );
     calf.position.y = -0.58;
+    if (opts.seated) {
+      calf.rotation.x = Math.PI / 2.2;
+      calf.position.set(0, -0.45, 0.18);
+    }
     calf.castShadow = true;
     legGroup.add(calf);
 
     const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.085, 0.22), shoeMat);
-    shoe.position.set(0, -0.79, 0.045);
+    shoe.position.set(0, opts.seated ? -0.66 : -0.79, opts.seated ? 0.24 : 0.045);
     legGroup.add(shoe);
 
     return legGroup;
@@ -244,38 +264,36 @@ export function createHumanoidNPC(opts: NPCOptions): ArticulatedNPC {
     group.scale.setScalar(opts.scale);
   }
 
-  return {
-    group,
-    torso,
-    headGroup,
-    leftArm: lArm.armGroup,
-    rightArm: rArm.armGroup,
-    leftForearm: lArm.forearmGroup,
-    rightForearm: rArm.forearmGroup,
-    leftLeg,
-    rightLeg,
-  };
+  return { group, torso, headGroup, leftArm, rightArm, leftLeg, rightLeg };
 }
 
 export function animateHumanoidNPC(
   npc: ArticulatedNPC,
   timeSec: number,
-  isWalking: boolean
+  mode: "idle" | "walk" | "sit" | "work"
 ): void {
-  // Subtle breathing
   npc.torso.scale.set(
-    1.12 + Math.sin(timeSec * 2.2) * 0.015,
+    1.14 + Math.sin(timeSec * 2.1) * 0.015,
     1,
-    0.72 + Math.sin(timeSec * 2.2) * 0.015
+    0.72 + Math.sin(timeSec * 2.1) * 0.015
   );
 
-  if (isWalking) {
+  if (mode === "walk") {
     const swing = Math.sin(timeSec * 6.5) * 0.42;
     npc.leftLeg.rotation.x = swing;
     npc.rightLeg.rotation.x = -swing;
     npc.leftArm.rotation.x = -swing * 0.65;
     npc.rightArm.rotation.x = swing * 0.65;
     npc.headGroup.rotation.y = Math.sin(timeSec * 1.2) * 0.06;
+  } else if (mode === "work") {
+    npc.leftArm.rotation.x = -0.55 + Math.sin(timeSec * 3.5) * 0.15;
+    npc.rightArm.rotation.x = -0.55 - Math.sin(timeSec * 3.5) * 0.15;
+    npc.headGroup.rotation.x = 0.18;
+    npc.headGroup.rotation.y = Math.sin(timeSec * 1.1) * 0.2;
+  } else if (mode === "sit") {
+    npc.headGroup.rotation.y = Math.sin(timeSec * 0.7) * 0.14;
+    npc.leftArm.rotation.x = Math.sin(timeSec * 1.2) * 0.03;
+    npc.rightArm.rotation.x = -Math.sin(timeSec * 1.2) * 0.03;
   } else {
     npc.leftLeg.rotation.x *= 0.85;
     npc.rightLeg.rotation.x *= 0.85;

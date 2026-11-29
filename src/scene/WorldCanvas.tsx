@@ -7,10 +7,14 @@ import {
   addBreakroomFurniture,
   addCeilingFixture,
   addCounterClutter,
+  addDinerBooth,
   addExitSign,
+  addKitchenGrillAndHood,
+  addPendantLamp,
   addStockedDrinkFridgeContent,
   addTrashBin,
   addWetFloorSign,
+  createCheckeredFloorTexture,
 } from "./propsBuilder";
 
 export type InteractTarget =
@@ -137,11 +141,11 @@ export function WorldCanvas(props: WorldCanvasProps) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.BasicShadowMap;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
 
     const loader = new THREE.TextureLoader();
-    const floorTex = makeRepeatedTex(loader, "/assets/tiles_tex.jpg", 6, 4);
+    const floorTex = createCheckeredFloorTexture();
     const ceilingTex = makeRepeatedTex(loader, "/assets/ceiling_tiles_tex.jpg", 6, 4);
     const wallTex = makeRepeatedTex(loader, "/assets/concrete_wall_tex.jpg", 4, 2);
     const woodTex = makeRepeatedTex(loader, "/assets/wood_counter_tex.jpg", 2, 1);
@@ -174,6 +178,11 @@ export function WorldCanvas(props: WorldCanvasProps) {
       addCeilingFixture(scene, 2.5, 1.5),
       addCeilingFixture(scene, -8.8, -1.2),
       addCeilingFixture(scene, -8.8, 2.2),
+    ];
+    const pendantLights = [
+      addPendantLamp(scene, -2.0, -2.4),
+      addPendantLamp(scene, -4.4, 1.2),
+      addPendantLamp(scene, 1.2, 2.6),
     ];
 
     const fridgeLight = new THREE.PointLight(0xfbbf24, 0, 7, 1.8);
@@ -301,6 +310,16 @@ export function WorldCanvas(props: WorldCanvasProps) {
     addExitSign(scene, 0, 3.1, 4.95);
     addExitSign(scene, -8.8, 2.75, -5.58);
     addBreakroomFurniture(scene, woodMat);
+    addDinerBooth(scene, -4.4, 1.4, woodMat);
+    addKitchenGrillAndHood(scene);
+
+    // Invisible player shadow caster so player movement casts real shadows
+    const playerShadowBody = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.22, 0.22, 1.6, 8),
+      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0 })
+    );
+    playerShadowBody.castShadow = true;
+    scene.add(playerShadowBody);
 
     // Snack Aisles
     const shelfMat = new THREE.MeshStandardMaterial({ map: shelfTex, roughness: 0.85 });
@@ -455,15 +474,17 @@ export function WorldCanvas(props: WorldCanvasProps) {
       scene.add(tree);
     }
 
-    // --- 3 ARTICULATED HUMANOID NPCs ---
-    // NPC 1: Maya (Yellow Shirt, Olive Pants)
+    // --- 6 ARTICULATED HUMANOID NPCs WITH UV-MAPPED FACES ---
+    // NPC 1: Maya (Yellow Shirt + Red Diner Vest)
     const mayaNPC = createHumanoidNPC({
       shirtColor: 0xfacc15,
+      vestColor: 0x7f1d1d,
       pantsColor: 0x3f4a3c,
       skinColor: 0xe2b293,
       hairColor: 0x291d18,
       shoeColor: 0x18181b,
-      collarColor: 0xeab308,
+      collarColor: 0xfef3c7,
+      faceCrop: { url: "/assets/npc_crew_tex.jpg", sx: 0.52, sy: 0.02, sw: 0.42, sh: 0.34 },
     });
     mayaNPC.group.position.set(-1.1, 0, -1.75);
     scene.add(mayaNPC.group);
@@ -476,11 +497,12 @@ export function WorldCanvas(props: WorldCanvasProps) {
       hairColor: 0x9ca3af,
       shoeColor: 0x78350f,
       collarColor: 0x60a5fa,
+      faceCrop: { url: "/assets/npc_crew_tex.jpg", sx: 0.04, sy: 0.02, sw: 0.42, sh: 0.34 },
     });
     oldManNPC.group.position.set(-6.8, 0, -2.4);
     scene.add(oldManNPC.group);
 
-    // NPC 3: The Stranger (Green Striped Sweater texture)
+    // NPC 3: The Stranger (Green Striped Sweater + Uncanny Face)
     const strangerNPC = createHumanoidNPC({
       shirtColor: 0x14532d,
       pantsColor: 0x1c1917,
@@ -488,6 +510,7 @@ export function WorldCanvas(props: WorldCanvasProps) {
       hairColor: 0x111827,
       shoeColor: 0x09090b,
       shirtTexture: strangerTex,
+      faceCrop: { url: "/assets/stranger_tex.jpg", sx: 0.15, sy: 0.05, sw: 0.7, sh: 0.45 },
       scale: 1.06,
     });
     const strangerFlashlight = new THREE.SpotLight(0xfef08a, 0, 15, Math.PI / 6, 0.5);
@@ -499,6 +522,47 @@ export function WorldCanvas(props: WorldCanvasProps) {
     strangerNPC.group.position.set(0, 0, 14);
     strangerNPC.group.visible = false;
     scene.add(strangerNPC.group);
+
+    // NPC 4: Diner Cook working at the back grill
+    const cookNPC = createHumanoidNPC({
+      shirtColor: 0xe5e7eb,
+      pantsColor: 0x27272a,
+      skinColor: 0xd6a688,
+      hairColor: 0x18181b,
+      shoeColor: 0x09090b,
+      faceCrop: { url: "/assets/npc_crew_tex.jpg", sx: 0.04, sy: 0.02, sw: 0.42, sh: 0.34 },
+    });
+    cookNPC.group.position.set(-3.4, 0, -4.5);
+    cookNPC.group.rotation.y = Math.PI;
+    scene.add(cookNPC.group);
+
+    // NPC 5: Trucker seated in the red diner booth
+    const truckerNPC = createHumanoidNPC({
+      shirtColor: 0x166534,
+      pantsColor: 0x1e293b,
+      skinColor: 0xc99679,
+      hairColor: 0x451a03,
+      shoeColor: 0x451a03,
+      collarColor: 0x15803d,
+      seated: true,
+      faceCrop: { url: "/assets/npc_crew_tex.jpg", sx: 0.04, sy: 0.02, sw: 0.42, sh: 0.34 },
+    });
+    truckerNPC.group.position.set(-4.35, -0.18, 2.08);
+    truckerNPC.group.rotation.y = Math.PI;
+    scene.add(truckerNPC.group);
+
+    // NPC 6: Night Shopper browsing snack aisle
+    const shopperNPC = createHumanoidNPC({
+      shirtColor: 0x1e293b,
+      pantsColor: 0x365314,
+      skinColor: 0xe2b293,
+      hairColor: 0x1c1917,
+      shoeColor: 0x18181b,
+      faceCrop: { url: "/assets/npc_crew_tex.jpg", sx: 0.52, sy: 0.02, sw: 0.42, sh: 0.34 },
+    });
+    shopperNPC.group.position.set(1.0, 0, -1.2);
+    shopperNPC.group.rotation.y = Math.PI / 2;
+    scene.add(shopperNPC.group);
 
     // --- INPUT & POINTER LOCK ---
     const keys = new Set<string>();
@@ -568,6 +632,20 @@ export function WorldCanvas(props: WorldCanvasProps) {
           isBlackout ? 0x18181b : 0xfef3c7
         );
       }
+      for (const pLight of pendantLights) {
+        pLight.intensity = isBlackout ? 0 : 14;
+      }
+
+      // Background ambient NPCs (visible during mundane & visitor)
+      const showCrew = p.phase === "mundane" || p.phase === "visitor";
+      cookNPC.group.visible = showCrew;
+      truckerNPC.group.visible = showCrew;
+      shopperNPC.group.visible = p.phase === "mundane";
+      if (showCrew) {
+        animateHumanoidNPC(cookNPC, tSec, "work");
+        animateHumanoidNPC(truckerNPC, tSec, "sit");
+        animateHumanoidNPC(shopperNPC, tSec, "idle");
+      }
       canopyLight.intensity = isBlackout ? 0.6 : 18;
       emergencyLight.intensity = isBlackout ? 2.4 : 0.4;
       flashlight.intensity = p.flashlightOn ? 24 : 0;
@@ -587,11 +665,11 @@ export function WorldCanvas(props: WorldCanvasProps) {
       if (p.phase === "mundane" && !p.talkedToMaya) {
         mayaNPC.group.visible = true;
         mayaNPC.group.lookAt(camera.position.x, 0, camera.position.z);
-        animateHumanoidNPC(mayaNPC, tSec, false);
+        animateHumanoidNPC(mayaNPC, tSec, "idle");
       } else if (p.phase === "mundane" && p.talkedToMaya && mayaNPC.group.position.z < 10) {
         mayaNPC.group.position.z += 1.6 * dt;
         mayaNPC.group.lookAt(mayaNPC.group.position.x, 0, 12);
-        animateHumanoidNPC(mayaNPC, tSec, true);
+        animateHumanoidNPC(mayaNPC, tSec, "walk");
       } else {
         mayaNPC.group.visible = false;
       }
@@ -600,12 +678,12 @@ export function WorldCanvas(props: WorldCanvasProps) {
       if ((p.phase === "mundane" || p.phase === "visitor") && !p.talkedToOldMan) {
         oldManNPC.group.visible = true;
         oldManNPC.group.lookAt(camera.position.x, 0, camera.position.z);
-        animateHumanoidNPC(oldManNPC, tSec, false);
+        animateHumanoidNPC(oldManNPC, tSec, "idle");
       } else if (p.talkedToOldMan && p.phase === "mundane" && oldManNPC.group.position.z < 10) {
         oldManNPC.group.position.x += (0 - oldManNPC.group.position.x) * 0.02;
         oldManNPC.group.position.z += 1.4 * dt;
         oldManNPC.group.lookAt(0, 0, 12);
-        animateHumanoidNPC(oldManNPC, tSec, true);
+        animateHumanoidNPC(oldManNPC, tSec, "walk");
       } else {
         oldManNPC.group.visible = false;
       }
@@ -617,7 +695,7 @@ export function WorldCanvas(props: WorldCanvasProps) {
         strangerNPC.group.position.lerp(new THREE.Vector3(-1.8, 0, -1.7), 0.05);
         strangerNPC.group.lookAt(camera.position.x, 0, camera.position.z);
         strangerFlashlight.intensity = 0;
-        animateHumanoidNPC(strangerNPC, tSec, moving);
+        animateHumanoidNPC(strangerNPC, tSec, moving ? "walk" : "idle");
       } else if (p.phase === "blackout") {
         strangerNPC.group.visible = true;
         const sweepX = Math.sin(tSec * 0.75) * 3.2;
@@ -625,7 +703,7 @@ export function WorldCanvas(props: WorldCanvasProps) {
         strangerNPC.group.position.lerp(new THREE.Vector3(sweepX, 0, sweepZ), 0.04);
         strangerNPC.group.lookAt(0, 0, -2);
         strangerFlashlight.intensity = 18;
-        animateHumanoidNPC(strangerNPC, tSec, true);
+        animateHumanoidNPC(strangerNPC, tSec, "walk");
       } else {
         strangerNPC.group.visible = false;
       }
@@ -678,6 +756,7 @@ export function WorldCanvas(props: WorldCanvasProps) {
       camera.rotation.order = "YXZ";
       camera.rotation.y = yaw;
       camera.rotation.x = pitch;
+      playerShadowBody.position.set(camera.position.x, 0.85, camera.position.z);
 
       if (p.phase === "blackout" && p.called911) {
         heartbeatTimer += dt;
