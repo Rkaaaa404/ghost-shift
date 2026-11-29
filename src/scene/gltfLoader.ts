@@ -13,6 +13,16 @@ export interface LoadedGLB {
   updatePose: (timeSec: number, mode: NPCPoseMode) => void;
 }
 
+function findBone(root: THREE.Object3D, pattern: RegExp): THREE.Object3D | undefined {
+  let found: THREE.Object3D | undefined;
+  root.traverse((obj) => {
+    if (!found && obj.name && pattern.test(obj.name)) {
+      found = obj;
+    }
+  });
+  return found;
+}
+
 /**
  * Rotates a bone cleanly so the limb vector (from bone -> childBone) aligns
  * with desiredDir (in root character space), regardless of bind-pose bone axes.
@@ -87,15 +97,15 @@ export function loadNormalizedGLB(
       let rLegBase: THREE.Quaternion | null = null;
       let headBase: THREE.Quaternion | null = null;
 
-      const uArmL = root.getObjectByName("UpperArm.L") ?? root.getObjectByName("LeftArm");
-      const lArmL = root.getObjectByName("LowerArm.L") ?? root.getObjectByName("LeftForeArm");
-      const uArmR = root.getObjectByName("UpperArm.R") ?? root.getObjectByName("RightArm");
-      const lArmR = root.getObjectByName("LowerArm.R") ?? root.getObjectByName("RightForeArm");
-      const uLegL = root.getObjectByName("UpperLeg.L") ?? root.getObjectByName("LeftUpLeg");
-      const lLegL = root.getObjectByName("LowerLeg.L") ?? root.getObjectByName("LeftLeg");
-      const uLegR = root.getObjectByName("UpperLeg.R") ?? root.getObjectByName("RightUpLeg");
-      const lLegR = root.getObjectByName("LowerLeg.R") ?? root.getObjectByName("RightLeg");
-      const headBone = root.getObjectByName("Head");
+      const uArmL = findBone(root, /^(upper.?arm.?l|left.?arm|mixamorig:?left.?arm)$/i);
+      const lArmL = findBone(root, /^(lower.?arm.?l|left.?fore.?arm|mixamorig:?left.?fore.?arm)$/i);
+      const uArmR = findBone(root, /^(upper.?arm.?r|right.?arm|mixamorig:?right.?arm)$/i);
+      const lArmR = findBone(root, /^(lower.?arm.?r|right.?fore.?arm|mixamorig:?right.?fore.?arm)$/i);
+      const uLegL = findBone(root, /^(upper.?leg.?l|left.?up.?leg|mixamorig:?left.?up.?leg)$/i);
+      const lLegL = findBone(root, /^(lower.?leg.?l|left.?leg|mixamorig:?left.?leg)$/i);
+      const uLegR = findBone(root, /^(upper.?leg.?r|right.?up.?leg|mixamorig:?right.?up.?leg)$/i);
+      const lLegR = findBone(root, /^(lower.?leg.?r|right.?leg|mixamorig:?right.?leg)$/i);
+      const headBone = findBone(root, /^(head|mixamorig:?head)$/i);
 
       if (options?.isCharacter && !hasUsableAnim) {
         // Relax arms down naturally from T-pose (facing +Z)
@@ -107,8 +117,8 @@ export function loadNormalizedGLB(
           // Bend thighs forward (+Z) and calves straight down (-Y) for diner booth seating
           lLegBase = aimBoneToward(root, uLegL, lLegL, new THREE.Vector3(0.06, -0.1, 0.99));
           rLegBase = aimBoneToward(root, uLegR, lLegR, new THREE.Vector3(-0.06, -0.1, 0.99));
-          const footL = root.getObjectByName("Foot.L") ?? root.getObjectByName("LeftFoot");
-          const footR = root.getObjectByName("Foot.R") ?? root.getObjectByName("RightFoot");
+          const footL = findBone(root, /^(foot.?l|left.?foot|mixamorig:?left.?foot)$/i);
+          const footR = findBone(root, /^(foot.?r|right.?foot|mixamorig:?right.?foot)$/i);
           aimBoneToward(root, lLegL, footL, new THREE.Vector3(0, -0.99, 0.08));
           aimBoneToward(root, lLegR, footR, new THREE.Vector3(0, -0.99, 0.08));
         } else {

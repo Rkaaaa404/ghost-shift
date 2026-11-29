@@ -508,7 +508,7 @@ export function WorldCanvas(props: WorldCanvasProps) {
       return slot;
     };
 
-    const mayaSlot = spawnRiggedNPC("/models/woman_worker.glb", 1.66, -1.1, 0, -1.75);
+    const mayaSlot = spawnRiggedNPC("/models/woman_casual.glb", 1.68, -1.1, 0, -1.75);
     const oldManSlot = spawnRiggedNPC("/models/man_casual2.glb", 1.72, -6.8, 0, -2.4);
     const strangerSlot = spawnRiggedNPC("/models/man_suit.glb", 1.82, 0, 0, 14);
     strangerSlot.root.visible = false;
@@ -523,7 +523,7 @@ export function WorldCanvas(props: WorldCanvasProps) {
     const truckerSlot = spawnRiggedNPC("/models/man_casual.glb", 1.25, -4.35, 0.34, 2.08, Math.PI, true);
     const shopperSlot = spawnRiggedNPC("/models/readyplayer.glb", 1.72, 1.0, 0, -1.2, Math.PI / 2);
     const patronSlot = spawnRiggedNPC("/models/woman_casual.glb", 1.22, -4.35, 0.34, 4.38, Math.PI, true);
-    const pumpSlot = spawnRiggedNPC("/models/Soldier.glb", 1.76, 2.2, 0, 7.4, Math.PI);
+    const pumpSlot = spawnRiggedNPC("/models/woman_worker.glb", 1.72, 2.2, 0, 7.4, Math.PI);
 
     const apparitionSlot = spawnRiggedNPC("/models/man_suit.glb", 1.84, 0, 0, 0);
     apparitionSlot.root.visible = false;
