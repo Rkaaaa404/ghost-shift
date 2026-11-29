@@ -3,6 +3,15 @@ import * as THREE from "three";
 import { soundEngine } from "../audio/soundEngine";
 import type { GamePhase } from "../sim/gameState";
 import { animateHumanoidNPC, createHumanoidNPC } from "./npcBuilder";
+import {
+  addBreakroomFurniture,
+  addCeilingFixture,
+  addCounterClutter,
+  addExitSign,
+  addStockedDrinkFridgeContent,
+  addTrashBin,
+  addWetFloorSign,
+} from "./propsBuilder";
 
 export type InteractTarget =
   | "maya"
@@ -160,6 +169,13 @@ export function WorldCanvas(props: WorldCanvasProps) {
     breakroomLight.position.set(-8.8, 3.2, -1.2);
     scene.add(breakroomLight);
 
+    const fixturePanels = [
+      addCeilingFixture(scene, -1.5, -1.5),
+      addCeilingFixture(scene, 2.5, 1.5),
+      addCeilingFixture(scene, -8.8, -1.2),
+      addCeilingFixture(scene, -8.8, 2.2),
+    ];
+
     const fridgeLight = new THREE.PointLight(0xfbbf24, 0, 7, 1.8);
     fridgeLight.position.set(4.7, 1.4, -3.0);
     scene.add(fridgeLight);
@@ -252,27 +268,39 @@ export function WorldCanvas(props: WorldCanvasProps) {
     scene.add(counter);
 
     const register = new THREE.Mesh(
-      new THREE.BoxGeometry(0.55, 0.35, 0.45),
+      new THREE.BoxGeometry(0.42, 0.16, 0.36),
       new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.5 })
     );
-    register.position.set(-2.0, 1.22, -3.0);
-    const regScreen = new THREE.Mesh(
-      new THREE.BoxGeometry(0.42, 0.28, 0.08),
-      new THREE.MeshStandardMaterial({
-        color: 0x064e3b,
-        emissive: 0x10b981,
-        emissiveIntensity: 0.55,
-      })
+    register.position.set(-2.15, 1.13, -3.0);
+    const crtCasing = new THREE.Mesh(
+      new THREE.BoxGeometry(0.36, 0.3, 0.32),
+      new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.65 })
     );
-    regScreen.position.set(-2.0, 1.45, -3.15);
-    scene.add(register, regScreen);
+    crtCasing.position.set(-2.15, 1.36, -3.05);
+    const regScreen = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.28, 0.2),
+      new THREE.MeshBasicMaterial({ color: 0x10b981 })
+    );
+    regScreen.position.set(-2.15, 1.36, -3.215);
+    regScreen.rotation.y = Math.PI;
+    scene.add(register, crtCasing, regScreen);
 
     const cctvMonitor = new THREE.Mesh(
-      new THREE.BoxGeometry(0.55, 0.42, 0.4),
+      new THREE.BoxGeometry(0.42, 0.32, 0.32),
       new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.6 })
     );
-    cctvMonitor.position.set(-3.4, 1.26, -3.1);
+    cctvMonitor.position.set(-3.4, 1.21, -3.1);
     scene.add(cctvMonitor);
+
+    addCounterClutter(scene);
+    addStockedDrinkFridgeContent(scene);
+    addTrashBin(scene, 4.1, 3.8);
+    addTrashBin(scene, -6.4, -4.8);
+    addWetFloorSign(scene, 0.6, 2.8, 0.25);
+    addWetFloorSign(scene, -7.2, 1.4, -0.4);
+    addExitSign(scene, 0, 3.1, 4.95);
+    addExitSign(scene, -8.8, 2.75, -5.58);
+    addBreakroomFurniture(scene, woodMat);
 
     // Snack Aisles
     const shelfMat = new THREE.MeshStandardMaterial({ map: shelfTex, roughness: 0.85 });
@@ -435,8 +463,9 @@ export function WorldCanvas(props: WorldCanvasProps) {
       skinColor: 0xe2b293,
       hairColor: 0x291d18,
       shoeColor: 0x18181b,
+      collarColor: 0xeab308,
     });
-    mayaNPC.group.position.set(-1.3, 0, -1.8);
+    mayaNPC.group.position.set(-1.1, 0, -1.75);
     scene.add(mayaNPC.group);
 
     // NPC 2: Arthur / Old Man (Light Blue Shirt, Black Slacks)
@@ -446,6 +475,7 @@ export function WorldCanvas(props: WorldCanvasProps) {
       skinColor: 0xdfb195,
       hairColor: 0x9ca3af,
       shoeColor: 0x78350f,
+      collarColor: 0x60a5fa,
     });
     oldManNPC.group.position.set(-6.8, 0, -2.4);
     scene.add(oldManNPC.group);
@@ -533,6 +563,11 @@ export function WorldCanvas(props: WorldCanvasProps) {
       ceilingLight1.intensity = isBlackout ? 0 : 22;
       ceilingLight2.intensity = isBlackout ? 0 : 18;
       breakroomLight.intensity = isBlackout ? 0 : 16;
+      for (const panel of fixturePanels) {
+        (panel.material as THREE.MeshBasicMaterial).color.setHex(
+          isBlackout ? 0x18181b : 0xfef3c7
+        );
+      }
       canopyLight.intensity = isBlackout ? 0.6 : 18;
       emergencyLight.intensity = isBlackout ? 2.4 : 0.4;
       flashlight.intensity = p.flashlightOn ? 24 : 0;
