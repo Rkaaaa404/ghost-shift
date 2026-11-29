@@ -330,24 +330,26 @@ export function createHumanoidNPC(opts: NPCOptions): ArticulatedNPC {
     headGroup.add(ear);
   }
 
-  // Smooth Hair Cap + Back
+  // Smooth Hair Crown tilted back so forehead, eyebrows, eyes & nose stay 100% visible
   const hairCrown = new THREE.Mesh(
-    new THREE.SphereGeometry(0.144, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
+    new THREE.SphereGeometry(0.143, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.38),
     hairMat
   );
-  hairCrown.scale.set(0.92, 1.12, 1.02);
-  hairCrown.position.set(0, 0.018, -0.015);
+  hairCrown.scale.set(0.93, 1.12, 1.03);
+  hairCrown.rotation.x = -0.36;
+  hairCrown.position.set(0, 0.022, -0.022);
   hairCrown.castShadow = true;
   headGroup.add(hairCrown);
 
   if (opts.hairStyle !== "cropped") {
+    // Back-of-skull hair strictly behind the ears (-Z)
     const hairBack = new THREE.Mesh(
-      new THREE.SphereGeometry(0.14, 14, 10, Math.PI * 0.65, Math.PI * 0.7, 0.2, Math.PI * 0.68),
+      new THREE.SphereGeometry(0.141, 14, 10, Math.PI * 0.5, Math.PI, Math.PI * 0.22, Math.PI * 0.52),
       hairMat
     );
-    hairBack.scale.set(0.91, 1.1, 1.01);
-    hairBack.rotation.y = -Math.PI / 2;
-    hairBack.position.set(0, 0.0, -0.015);
+    hairBack.scale.set(0.91, 1.12, 1.01);
+    hairBack.rotation.y = Math.PI / 2;
+    hairBack.position.set(0, 0.0, -0.02);
     headGroup.add(hairBack);
   }
 

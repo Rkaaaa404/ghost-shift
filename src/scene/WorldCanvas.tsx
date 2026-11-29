@@ -307,7 +307,7 @@ export function WorldCanvas(props: WorldCanvasProps) {
       new THREE.PlaneGeometry(0.28, 0.2),
       new THREE.MeshBasicMaterial({ map: createPosScreenTexture() })
     );
-    regScreen.position.set(-2.15, 1.36, -3.205);
+    regScreen.position.set(-2.15, 1.36, -3.21);
     regScreen.rotation.y = Math.PI;
     scene.add(register, crtCasing, regScreen);
 
@@ -317,7 +317,13 @@ export function WorldCanvas(props: WorldCanvasProps) {
     );
     cctvMonitor.position.set(-3.4, 1.21, -3.1);
     cctvMonitor.castShadow = true;
-    scene.add(cctvMonitor);
+    const cctvScreen = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.32, 0.22),
+      new THREE.MeshBasicMaterial({ color: 0x1e293b })
+    );
+    cctvScreen.position.set(-3.4, 1.21, -3.26);
+    cctvScreen.rotation.y = Math.PI;
+    scene.add(cctvMonitor, cctvScreen);
 
     // Bar stools in front of counter
     for (const sx of [-3.1, -1.7]) {
