@@ -10,9 +10,37 @@ import {
   formatClock,
   getActiveObjective,
   stepBlackoutSurvival,
+  triggerEnding,
   type DialogueOption,
+  type EndingId,
   type GameState,
 } from "./sim/gameState";
+
+const ENDING_COPY: Record<
+  EndingId,
+  { badge: string; title: string; desc: string }
+> = {
+  survived_911: {
+    badge: "ENDING 1 / 4 • POLICE RESCUE",
+    title: "YOU SURVIVED MILE 47",
+    desc: "State troopers arrived at 02:18 AM. The sedan sped off down Highway 47, leaving only muddy boot prints outside the breakroom.",
+  },
+  escaped_backdoor: {
+    badge: "ENDING 2 / 4 • INTO THE PINES",
+    title: "ESCAPED THROUGH THE BACK EXIT",
+    desc: "Using Maya's spare key from the breakroom table, you slipped out the rear exit into the pines and flagged down a passing semi-truck.",
+  },
+  hero_breaker: {
+    badge: "ENDING 3 / 4 • FLOODLIGHTS ON",
+    title: "BREAKER RESTORED & ALARM TRIGGERED",
+    desc: "With the front glass locked, you flipped the breakroom breaker. Blinding canopy floodlights and the store siren drove the stalker back into the night.",
+  },
+  caught_stalker: {
+    badge: "ENDING 4 / 4 • SIGNAL LOST",
+    title: "HE FOUND YOU IN THE DARK",
+    desc: "The VHS camcorder cuts to static. Footsteps stopped right beside your hiding spot.",
+  },
+};
 
 export function App() {
   const [state, setState] = useState<GameState>(() => {
@@ -29,8 +57,14 @@ export function App() {
         ...base,
         phase: "visitor",
         clockSeconds: 2 * 3600,
-        tasks: { ...base.tasks, fridgeRestocked: true, registerChecked: true, backDoorLocked: true },
-        subtitle: "Stranger: \"Quiet out here at Mile 47...\"",
+        tasks: {
+          ...base.tasks,
+          talkedToMaya: true,
+          fridgeRestocked: true,
+          registerChecked: true,
+          backDoorLocked: true,
+        },
+        subtitle: 'Stranger: "Quiet out here at Mile 47..."',
       };
     }
     if (mode === "blackout") {
@@ -39,12 +73,19 @@ export function App() {
         phase: "blackout",
         clockSeconds: 2 * 3600 + 15 * 60,
         flashlightOn: true,
-        tasks: { ...base.tasks, fridgeRestocked: true, registerChecked: true, backDoorLocked: true },
+        tasks: {
+          ...base.tasks,
+          talkedToMaya: true,
+          fridgeRestocked: true,
+          registerChecked: true,
+          backDoorLocked: true,
+        },
         subtitle: "POWER CUT! Lock the Front Glass Door [E]!",
       };
     }
     return base;
   });
+
   const [interactTarget, setInteractTarget] = useState<InteractTarget>(null);
   const [interactLabel, setInteractLabel] = useState<string | null>(null);
 
@@ -62,7 +103,7 @@ export function App() {
       ...createInitialState(),
       phase: "mundane",
       subtitle:
-        "01:45 AM — Finish your closing checklist before highway traffic picks up.",
+        "01:45 AM — Talk to Maya [E] at the counter before she heads home.",
     }));
   }, []);
 
@@ -103,18 +144,71 @@ export function App() {
   const handleInteract = useCallback((target: InteractTarget) => {
     if (!target) return;
     setState((prev) => {
-      if (prev.phase === "title" || prev.phase === "survived" || prev.phase === "caught") {
+      if (
+        prev.phase === "title" ||
+        prev.phase === "survived" ||
+        prev.phase === "caught"
+      ) {
         return prev;
+      }
+
+      if (target === "maya" && !prev.tasks.talkedToMaya && !prev.dialogueNodeId) {
+        soundEngine.playClick(460);
+        document.exitPointerLock?.();
+        return { ...prev, dialogueNodeId: "maya_intro" };
+      }
+
+      if (target === "oldman" && !prev.tasks.talkedToOldMan && !prev.dialogueNodeId) {
+        soundEngine.playClick(420);
+        document.exitPointerLock?.();
+        return { ...prev, dialogueNodeId: "oldman_intro" };
+      }
+
+      if (
+        target === "stranger" &&
+        prev.phase === "visitor" &&
+        !prev.dialogueNodeId
+      ) {
+        soundEngine.playClick(440);
+        document.exitPointerLock?.();
+        return { ...prev, dialogueNodeId: "stranger_intro" };
+      }
+
+      if (target === "spare_key" && !prev.tasks.hasSpareKey) {
+        soundEngine.playClick(760);
+        return {
+          ...prev,
+          tasks: { ...prev.tasks, hasSpareKey: true },
+          subtitle: "Picked up Back Exit Spare Key from the breakroom table!",
+        };
+      }
+
+      if (target === "breaker" && prev.phase === "blackout" && !prev.tasks.breakerRestored) {
+        if (!prev.tasks.frontDoorLocked) {
+          soundEngine.playClick(160);
+          return {
+            ...prev,
+            subtitle: "Too risky! Lock the Front Glass Door [E] first!",
+          };
+        }
+        soundEngine.playSiren();
+        return triggerEnding(
+          {
+            ...prev,
+            tasks: { ...prev.tasks, breakerRestored: true },
+          },
+          "hero_breaker",
+          "hero_breaker"
+        );
       }
 
       if (target === "fridge") {
         const nextOpen = !prev.fridgeOpen;
         soundEngine.playClick(nextOpen ? 520 : 340);
-        const tasks = { ...prev.tasks, fridgeRestocked: true };
         return {
           ...prev,
           fridgeOpen: nextOpen,
-          tasks,
+          tasks: { ...prev.tasks, fridgeRestocked: true },
           subtitle: nextOpen
             ? "Drink fridge opened. Cold air hits your face..."
             : "Drink fridge restocked and shut.",
@@ -123,45 +217,37 @@ export function App() {
 
       if (target === "register") {
         soundEngine.playClick(620);
-        const tasks = { ...prev.tasks, registerChecked: true };
         return {
           ...prev,
-          tasks,
+          tasks: { ...prev.tasks, registerChecked: true },
           subtitle: "POS Register balanced: $142.50 in drawer.",
         };
       }
 
       if (target === "back_door") {
+        if (prev.phase === "blackout" && prev.tasks.hasSpareKey) {
+          soundEngine.playDoorChime();
+          return triggerEnding(prev, "escaped_backdoor", "escaped_backdoor");
+        }
         if (prev.tasks.backDoorLocked) return prev;
         soundEngine.playClick(220);
-        const tasks = { ...prev.tasks, backDoorLocked: true };
         return {
           ...prev,
-          tasks,
-          subtitle: "Back storage deadbolt locked.",
+          tasks: { ...prev.tasks, backDoorLocked: true },
+          subtitle: "Breakroom back exit deadbolt locked.",
         };
       }
 
       if (target === "front_door") {
         if (prev.tasks.frontDoorLocked) return prev;
         soundEngine.playClick(200);
-        const tasks = { ...prev.tasks, frontDoorLocked: true };
         return {
           ...prev,
-          tasks,
+          tasks: { ...prev.tasks, frontDoorLocked: true },
           subtitle:
             prev.phase === "blackout"
-              ? "Front glass door locked! Open Phone [Tab] and CALL 911!"
+              ? "Front door locked! Call 911 [Tab], flip Breaker, or Escape w/ Spare Key!"
               : "Front door locked.",
-        };
-      }
-
-      if (target === "stranger" && prev.phase === "visitor" && !prev.dialogueNodeId) {
-        soundEngine.playClick(440);
-        document.exitPointerLock?.();
-        return {
-          ...prev,
-          dialogueNodeId: "intro",
         };
       }
 
@@ -172,16 +258,35 @@ export function App() {
   const handleDialogueOption = useCallback((opt: DialogueOption) => {
     soundEngine.playClick(460);
     setState((prev) => {
+      const node = prev.dialogueNodeId ? DIALOGUE_TREE[prev.dialogueNodeId] : null;
       const nextSuspicion = prev.strangerSuspicion + opt.suspicionDelta;
+
       if (opt.nextNodeId === null) {
-        // Stranger leaves -> transition to Blackout after short tension
+        if (node?.npcId === "maya") {
+          return {
+            ...prev,
+            dialogueNodeId: null,
+            tasks: { ...prev.tasks, talkedToMaya: true },
+            subtitle: "Maya headed home. Complete your shift checklist or explore the breakroom.",
+          };
+        }
+        if (node?.npcId === "oldman") {
+          return {
+            ...prev,
+            dialogueNodeId: null,
+            tasks: { ...prev.tasks, talkedToOldMan: true },
+            subtitle: "Arthur warned you about the dark sedan and walked out.",
+          };
+        }
         return {
           ...prev,
           dialogueNodeId: null,
           strangerSuspicion: nextSuspicion,
-          subtitle: "He walked out to his sedan... wait—why didn't the engine start?",
+          subtitle:
+            "He walked out to his sedan... wait—why didn't the engine start?",
         };
       }
+
       return {
         ...prev,
         dialogueNodeId: opt.nextNodeId,
@@ -204,16 +309,16 @@ export function App() {
             id: "msg-911",
             sender: "911 Dispatch",
             time: formatClock(prev.clockSeconds),
-            text: "Unit 14 is en route to Mile 47 (ETA 28s). Stay out of sight and DO NOT MAKE A SOUND.",
+            text: "Unit 14 is en route to Mile 47 (ETA 25s). Stay out of sight and DO NOT MAKE A SOUND.",
             unread: false,
           },
         ],
-        subtitle: "911 Dispatched! Crouch [C] behind the counter or snack rack and stay SILENT!",
+        subtitle:
+          "911 Dispatched! Crouch [C] behind the counter or snack rack and stay SILENT!",
       };
     });
   }, []);
 
-  // Keyboard shortcuts: F (Flashlight), C (Crouch), Tab / P (Phone)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === "KeyF") {
@@ -242,22 +347,24 @@ export function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  // Main simulation tick (10Hz) for clock, phase triggers, mic noise & blackout survival
   useEffect(() => {
     const interval = setInterval(() => {
       setState((prev) => {
-        if (prev.phase === "title" || prev.phase === "survived" || prev.phase === "caught") {
+        if (
+          prev.phase === "title" ||
+          prev.phase === "survived" ||
+          prev.phase === "caught"
+        ) {
           return prev;
         }
 
-        // Mundane -> Visitor trigger when all 3 tasks complete
         if (prev.phase === "mundane" && allMundaneTasksDone(prev.tasks)) {
           soundEngine.playDoorChime();
           soundEngine.playPhonePing();
           return {
             ...prev,
             phase: "visitor",
-            clockSeconds: 2 * 3600 + 0 * 60, // 02:00:00 AM
+            clockSeconds: 2 * 3600,
             unreadCount: prev.unreadCount + 1,
             phoneMessages: [
               ...prev.phoneMessages,
@@ -269,11 +376,11 @@ export function App() {
                 unread: true,
               },
             ],
-            subtitle: "Door chime rings... A man in a green striped sweater walks toward the counter.",
+            subtitle:
+              "Door chime rings... A man in a green striped sweater walks toward the counter.",
           };
         }
 
-        // Visitor -> Blackout trigger after dialogue finishes
         if (
           prev.phase === "visitor" &&
           prev.dialogueNodeId === null &&
@@ -283,9 +390,10 @@ export function App() {
           return {
             ...prev,
             phase: "blackout",
-            clockSeconds: 2 * 3600 + 15 * 60, // 02:15:00 AM
+            clockSeconds: 2 * 3600 + 15 * 60,
             flashlightOn: true,
-            subtitle: "POWER CUT! Someone tripped the breaker! Lock the front door [E]!",
+            subtitle:
+              "POWER CUT! Lock Front Glass Door [E], or escape via Breakroom!",
           };
         }
 
@@ -342,6 +450,8 @@ export function App() {
     state.phoneOpen ||
     currentDialogue !== null;
 
+  const endingInfo = state.endingId ? ENDING_COPY[state.endingId] : null;
+
   return (
     <div
       style={{
@@ -356,6 +466,10 @@ export function App() {
         fridgeOpen={state.fridgeOpen}
         flashlightOn={state.flashlightOn}
         crouching={state.crouching}
+        talkedToMaya={state.tasks.talkedToMaya}
+        talkedToOldMan={state.tasks.talkedToOldMan}
+        hasSpareKey={state.tasks.hasSpareKey}
+        breakerRestored={state.tasks.breakerRestored}
         frontDoorLocked={state.tasks.frontDoorLocked}
         backDoorLocked={state.tasks.backDoorLocked}
         called911={state.tasks.called911}
@@ -366,11 +480,9 @@ export function App() {
         onMotionSample={handleMotionSample}
       />
 
-      {/* VHS Scanlines & Vignette */}
       <div className="vhs-scanlines" />
       <div className="vhs-vignette" />
 
-      {/* Top VHS Camcorder HUD */}
       {state.phase !== "title" && (
         <div
           style={{
@@ -387,11 +499,11 @@ export function App() {
         >
           <div
             style={{
-              background: "rgba(0,0,0,0.65)",
+              background: "rgba(0,0,0,0.68)",
               border: "1px solid rgba(255,255,255,0.16)",
               padding: "10px 14px",
               borderRadius: 6,
-              maxWidth: 480,
+              maxWidth: 520,
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
@@ -405,9 +517,13 @@ export function App() {
             <div style={{ marginTop: 6, fontSize: 13, color: "#e4e4e7" }}>
               {getActiveObjective(state)}
             </div>
+            {state.tasks.hasSpareKey && (
+              <div style={{ marginTop: 4, fontSize: 11, color: "#facc15" }}>
+                KEY: Back Exit Spare Key in inventory
+              </div>
+            )}
           </div>
 
-          {/* Right Controls & Stealth Noise Meter */}
           <div
             style={{
               display: "flex",
@@ -490,7 +606,6 @@ export function App() {
         </div>
       )}
 
-      {/* Center Crosshair & Interaction Prompt */}
       {!isPaused && (
         <div
           style={{
@@ -530,7 +645,6 @@ export function App() {
         </div>
       )}
 
-      {/* Bottom Controls Hint & Subtitle */}
       {state.phase !== "title" && (
         <div
           style={{
@@ -542,7 +656,7 @@ export function App() {
             textAlign: "center",
             pointerEvents: "none",
             width: "90%",
-            maxWidth: 680,
+            maxWidth: 720,
           }}
         >
           {state.subtitle && (
@@ -566,7 +680,6 @@ export function App() {
         </div>
       )}
 
-      {/* Dialogue Overlay */}
       {currentDialogue && (
         <div
           style={{
@@ -619,7 +732,6 @@ export function App() {
         </div>
       )}
 
-      {/* In-Game Smartphone Overlay */}
       {state.phoneOpen && (
         <div
           style={{
@@ -727,7 +839,6 @@ export function App() {
         </div>
       )}
 
-      {/* Title Screen */}
       {state.phase === "title" && (
         <div
           style={{
@@ -746,14 +857,14 @@ export function App() {
           }}
         >
           <div style={{ fontSize: 12, color: "#f87171", letterSpacing: 3, marginBottom: 8 }}>
-            KIROWEEN 2026 • FIRST-PERSON VHS HORROR
+            KIROWEEN 2026 • 3D FIRST-PERSON VHS HORROR • 4 ENDINGS
           </div>
           <h1 style={{ fontSize: 44, fontWeight: 700, letterSpacing: 2, marginBottom: 12 }}>
             DEAD HOUR: MILE 47
           </h1>
-          <p style={{ maxWidth: 520, fontSize: 14, color: "#d4d4d8", lineHeight: 1.6, marginBottom: 28 }}>
-            You took the 2:00 AM graveyard shift at a lonely roadside mini-mart on Highway 47.
-            Lock the doors, watch who pulls up under the canopy, and stay silent if the power goes out.
+          <p style={{ maxWidth: 540, fontSize: 14, color: "#d4d4d8", lineHeight: 1.6, marginBottom: 28 }}>
+            Explore the Mile 47 mini-mart, restroom hallway, and breakroom. Talk to coworkers &amp;
+            travelers, uncover branching paths, and survive the blackout across 4 distinct endings.
           </p>
           <div style={{ display: "flex", gap: 12 }}>
             <button
@@ -787,8 +898,7 @@ export function App() {
         </div>
       )}
 
-      {/* Endings */}
-      {(state.phase === "survived" || state.phase === "caught") && (
+      {(state.phase === "survived" || state.phase === "caught") && endingInfo && (
         <div
           style={{
             position: "fixed",
@@ -811,19 +921,13 @@ export function App() {
               marginBottom: 10,
             }}
           >
-            {state.phase === "survived" ? "VHS TAPE RECOVERED" : "SIGNAL LOST"}
+            {endingInfo.badge}
           </div>
           <h2 style={{ fontSize: 36, fontWeight: 700, marginBottom: 12 }}>
-            {state.phase === "survived"
-              ? "YOU SURVIVED MILE 47"
-              : "HE FOUND YOU IN THE DARK"}
+            {endingInfo.title}
           </h2>
-          <p style={{ maxWidth: 480, fontSize: 14, color: "#a1a1aa", marginBottom: 24 }}>
-            {state.phase === "survived"
-              ? "State troopers arrived at 02:18 AM. The sedan was gone, leaving only muddy footprints behind the back storage door."
-              : state.endingReason === "caught_noise"
-              ? "You made too much noise while hiding. Footsteps stopped right beside your hiding spot."
-              : "You stayed exposed when his flashlight swept the counter."}
+          <p style={{ maxWidth: 500, fontSize: 14, color: "#a1a1aa", marginBottom: 24 }}>
+            {endingInfo.desc}
           </p>
           <button
             onClick={startShift}
@@ -837,7 +941,7 @@ export function App() {
               fontSize: 14,
             }}
           >
-            REPLAY SHIFT
+            REPLAY SHIFT (TRY ANOTHER ENDING)
           </button>
         </div>
       )}

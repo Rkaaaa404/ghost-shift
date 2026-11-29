@@ -2,13 +2,18 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { soundEngine } from "../audio/soundEngine";
 import type { GamePhase } from "../sim/gameState";
+import { animateHumanoidNPC, createHumanoidNPC } from "./npcBuilder";
 
 export type InteractTarget =
+  | "maya"
+  | "oldman"
+  | "stranger"
   | "fridge"
   | "register"
+  | "spare_key"
+  | "breaker"
   | "back_door"
   | "front_door"
-  | "stranger"
   | null;
 
 interface WorldCanvasProps {
@@ -16,6 +21,10 @@ interface WorldCanvasProps {
   fridgeOpen: boolean;
   flashlightOn: boolean;
   crouching: boolean;
+  talkedToMaya: boolean;
+  talkedToOldMan: boolean;
+  hasSpareKey: boolean;
+  breakerRestored: boolean;
   frontDoorLocked: boolean;
   backDoorLocked: boolean;
   called911: boolean;
@@ -37,22 +46,26 @@ interface BoxCollider {
   maxZ: number;
 }
 
-// Store interior colliders (counter, shelves, fridge)
 const COLLIDERS: BoxCollider[] = [
-  // Main counter (L-shape front)
+  // Main counter
   { minX: -4.2, maxX: -0.6, minZ: -3.8, maxZ: -2.4 },
-  // Snack aisle 1
-  { minX: 1.4, maxX: 3.6, minZ: -1.6, maxZ: -0.6 },
-  // Snack aisle 2
-  { minX: 1.4, maxX: 3.6, minZ: 1.0, maxZ: 2.0 },
-  // Fridge bank on right wall
+  // Snack aisles
+  { minX: 1.4, maxX: 3.6, minZ: -1.8, maxZ: -0.8 },
+  { minX: 1.4, maxX: 3.6, minZ: 0.7, maxZ: 1.7 },
+  // Drink fridge bank
   { minX: 4.5, maxX: 5.8, minZ: -4.8, maxZ: -1.2 },
+  // Dividing wall between Mini-Mart and Breakroom/Hallway (doorway open at z in [-3.4, -1.4])
+  { minX: -6.1, maxX: -5.65, minZ: -5.7, maxZ: -3.4 },
+  { minX: -6.1, maxX: -5.65, minZ: -1.4, maxZ: 5.1 },
+  // Breakroom table
+  { minX: -9.6, maxX: -8.0, minZ: -1.8, maxZ: -0.4 },
+  // Breakroom lockers
+  { minX: -11.4, maxX: -10.6, minZ: -4.6, maxZ: -2.2 },
 ];
 
 function isBlocked(x: number, z: number): boolean {
-  // Outer walls
-  if (x < -5.3 || x > 5.3 || z < -5.2 || z > 4.6) return true;
-  const r = 0.35;
+  if (x < -11.2 || x > 5.3 || z < -5.3 || z > 4.6) return true;
+  const r = 0.34;
   for (const c of COLLIDERS) {
     if (
       x + r > c.minX &&
@@ -66,58 +79,31 @@ function isBlocked(x: number, z: number): boolean {
   return false;
 }
 
-// Hidden zones: behind counter (x < -0.5, z < -3.8) or behind aisle 1/2
 function checkIsHidden(x: number, z: number): boolean {
   const behindCounter = x >= -5.2 && x <= -0.7 && z >= -5.2 && z <= -3.7;
-  const behindRack = x >= 1.3 && x <= 3.8 && z >= -0.5 && z <= 0.9;
-  return behindCounter || behindRack;
+  const behindRack = x >= 1.3 && x <= 3.8 && z >= -0.7 && z <= 0.6;
+  const inBreakroomCorner = x <= -8.2 && z >= 1.2;
+  return behindCounter || behindRack || inBreakroomCorner;
 }
 
-export function WorldCanvas({
-  phase,
-  fridgeOpen,
-  flashlightOn,
-  crouching,
-  frontDoorLocked,
-  backDoorLocked,
-  called911,
-  blackoutRemaining,
-  paused,
-  onTargetChange,
-  onInteract,
-  onMotionSample,
-}: WorldCanvasProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
+function makeRepeatedTex(
+  loader: THREE.TextureLoader,
+  url: string,
+  rx: number,
+  ry: number
+): THREE.Texture {
+  const t = loader.load(url);
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(rx, ry);
+  t.magFilter = THREE.NearestFilter;
+  return t;
+}
 
-  // Keep latest props in refs for the 60fps Three.js loop
-  const propsRef = useRef({
-    phase,
-    fridgeOpen,
-    flashlightOn,
-    crouching,
-    frontDoorLocked,
-    backDoorLocked,
-    called911,
-    blackoutRemaining,
-    paused,
-    onTargetChange,
-    onInteract,
-    onMotionSample,
-  });
-  propsRef.current = {
-    phase,
-    fridgeOpen,
-    flashlightOn,
-    crouching,
-    frontDoorLocked,
-    backDoorLocked,
-    called911,
-    blackoutRemaining,
-    paused,
-    onTargetChange,
-    onInteract,
-    onMotionSample,
-  };
+export function WorldCanvas(props: WorldCanvasProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const propsRef = useRef(props);
+  propsRef.current = props;
 
   useEffect(() => {
     const container = containerRef.current;
@@ -125,33 +111,40 @@ export function WorldCanvas({
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x04070d);
-    scene.fog = new THREE.FogExp2(0x050911, 0.065);
+    scene.fog = new THREE.FogExp2(0x050911, 0.058);
 
     const camera = new THREE.PerspectiveCamera(
       70,
       container.clientWidth / container.clientHeight,
       0.1,
-      80
+      85
     );
-    // Start behind the counter facing the front glass & aisles
     camera.position.set(-2.5, 1.65, -4.3);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
-    // Retro PSX lower internal pixel ratio for authentic VHS crispness
+    const renderer = new THREE.WebGLRenderer({
+      antialias: false,
+      powerPreference: "high-performance",
+    });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.BasicShadowMap;
     container.appendChild(renderer.domElement);
 
-    const texLoader = new THREE.TextureLoader();
-    const shelfTex = texLoader.load("/assets/shelf_snacks_tex.jpg");
+    const loader = new THREE.TextureLoader();
+    const floorTex = makeRepeatedTex(loader, "/assets/tiles_tex.jpg", 6, 4);
+    const ceilingTex = makeRepeatedTex(loader, "/assets/ceiling_tiles_tex.jpg", 6, 4);
+    const wallTex = makeRepeatedTex(loader, "/assets/concrete_wall_tex.jpg", 4, 2);
+    const woodTex = makeRepeatedTex(loader, "/assets/wood_counter_tex.jpg", 2, 1);
+    const shelfTex = loader.load("/assets/shelf_snacks_tex.jpg");
     shelfTex.magFilter = THREE.NearestFilter;
-    const strangerTex = texLoader.load("/assets/stranger_tex.jpg");
+    const strangerTex = loader.load("/assets/stranger_tex.jpg");
     strangerTex.magFilter = THREE.NearestFilter;
+    const decalTex = loader.load("/assets/prop_decals_tex.jpg");
+    decalTex.magFilter = THREE.NearestFilter;
 
     // --- LIGHTING ---
-    const ambient = new THREE.AmbientLight(0x1f2937, 0.55);
+    const ambient = new THREE.AmbientLight(0x27272a, 0.6);
     scene.add(ambient);
 
     const ceilingLight1 = new THREE.PointLight(0xffeedd, 22, 16, 1.6);
@@ -163,25 +156,27 @@ export function WorldCanvas({
     ceilingLight2.position.set(2.5, 3.3, 1.5);
     scene.add(ceilingLight2);
 
+    const breakroomLight = new THREE.PointLight(0xfef3c7, 16, 14, 1.6);
+    breakroomLight.position.set(-8.8, 3.2, -1.2);
+    scene.add(breakroomLight);
+
     const fridgeLight = new THREE.PointLight(0xfbbf24, 0, 7, 1.8);
     fridgeLight.position.set(4.7, 1.4, -3.0);
     scene.add(fridgeLight);
 
-    const canopyLight = new THREE.PointLight(0xfdba74, 16, 22, 1.5);
+    const canopyLight = new THREE.PointLight(0xfdba74, 18, 24, 1.5);
     canopyLight.position.set(0, 3.8, 8.5);
     scene.add(canopyLight);
 
-    const emergencyLight = new THREE.PointLight(0xef4444, 0.8, 10, 1.8);
-    emergencyLight.position.set(-4.8, 2.7, -5.2);
+    const emergencyLight = new THREE.PointLight(0xef4444, 0.8, 12, 1.8);
+    emergencyLight.position.set(-8.8, 2.8, -5.3);
     scene.add(emergencyLight);
 
     const policeLight = new THREE.PointLight(0x3b82f6, 0, 30, 1.3);
     policeLight.position.set(-6, 2.5, 13);
     scene.add(policeLight);
 
-    // Player flashlight
-    const flashlight = new THREE.SpotLight(0xfffbeb, 0, 22, Math.PI / 5.5, 0.45, 1.3);
-    flashlight.position.set(0, 0, 0);
+    const flashlight = new THREE.SpotLight(0xfffbeb, 0, 24, Math.PI / 5.5, 0.45, 1.3);
     const flashTarget = new THREE.Object3D();
     flashTarget.position.set(0, 0, -1);
     camera.add(flashlight);
@@ -189,77 +184,71 @@ export function WorldCanvas({
     flashlight.target = flashTarget;
     scene.add(camera);
 
-    // --- STORE ARCHITECTURE ---
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0x3f362c, roughness: 0.9 });
-    const floorMat = new THREE.MeshStandardMaterial({ color: 0x2a2723, roughness: 0.85 });
+    // --- ARCHITECTURE (MAIN STORE + BREAKROOM/HALLWAY) ---
+    const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.85 });
+    const ceilingMat = new THREE.MeshStandardMaterial({ map: ceilingTex, roughness: 0.9 });
+    const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.9 });
+    const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.8 });
     const metalMat = new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.5 });
 
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 11), floorMat);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(18, 11.5), floorMat);
     floor.rotation.x = -Math.PI / 2;
+    floor.position.set(-3.0, 0, -0.2);
     floor.receiveShadow = true;
     scene.add(floor);
 
-    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(12, 11), wallMat);
+    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(18, 11.5), ceilingMat);
     ceiling.rotation.x = Math.PI / 2;
-    ceiling.position.y = 3.6;
+    ceiling.position.set(-3.0, 3.6, -0.2);
     scene.add(ceiling);
 
-    // Back wall, Left wall, Right wall
-    const backWall = new THREE.Mesh(new THREE.BoxGeometry(12, 3.6, 0.3), wallMat);
-    backWall.position.set(0, 1.8, -5.6);
+    // Outer walls
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(18, 3.6, 0.3), wallMat);
+    backWall.position.set(-3.0, 1.8, -5.8);
     scene.add(backWall);
 
-    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.6, 11), wallMat);
-    leftWall.position.set(-5.9, 1.8, -0.1);
-    scene.add(leftWall);
+    const farLeftWall = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.6, 11.5), wallMat);
+    farLeftWall.position.set(-11.8, 1.8, -0.2);
+    scene.add(farLeftWall);
 
-    const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.6, 11), wallMat);
-    rightWall.position.set(5.9, 1.8, -0.1);
+    const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.6, 11.5), wallMat);
+    rightWall.position.set(5.9, 1.8, -0.2);
     scene.add(rightWall);
+
+    const breakroomFrontWall = new THREE.Mesh(new THREE.BoxGeometry(6.2, 3.6, 0.3), wallMat);
+    breakroomFrontWall.position.set(-8.8, 1.8, 5.1);
+    scene.add(breakroomFrontWall);
+
+    // Partition wall between Mini-Mart and Breakroom/Hallway (open doorway at z: -3.4 to -1.4)
+    const divBack = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.6, 2.3), wallMat);
+    divBack.position.set(-5.88, 1.8, -4.55);
+    const divFront = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.6, 6.5), wallMat);
+    divFront.position.set(-5.88, 1.8, 1.85);
+    const divHeader = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.1, 2.0), wallMat);
+    divHeader.position.set(-5.88, 3.05, -2.4);
+    scene.add(divBack, divFront, divHeader);
 
     // Front glass storefront
     const glassMat = new THREE.MeshPhysicalMaterial({
       color: 0x93c5fd,
       transparent: true,
-      opacity: 0.18,
+      opacity: 0.2,
       roughness: 0.1,
     });
     const frontGlassLeft = new THREE.Mesh(new THREE.BoxGeometry(4.5, 3.2, 0.1), glassMat);
     frontGlassLeft.position.set(-3.5, 1.6, 5.1);
-    scene.add(frontGlassLeft);
-
     const frontGlassRight = new THREE.Mesh(new THREE.BoxGeometry(4.5, 3.2, 0.1), glassMat);
     frontGlassRight.position.set(3.5, 1.6, 5.1);
-    scene.add(frontGlassRight);
-
-    // Front Glass Door (center)
     const frontDoor = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.8, 0.14), glassMat);
     frontDoor.position.set(0, 1.4, 5.1);
-    scene.add(frontDoor);
-
-    const frontDoorFrame = new THREE.Mesh(
-      new THREE.BoxGeometry(2.3, 0.12, 0.2),
-      metalMat
-    );
+    const frontDoorFrame = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.12, 0.2), metalMat);
     frontDoorFrame.position.set(0, 2.85, 5.1);
-    scene.add(frontDoorFrame);
+    scene.add(frontGlassLeft, frontGlassRight, frontDoor, frontDoorFrame);
 
-    // Back Storage Door
-    const backDoor = new THREE.Mesh(
-      new THREE.BoxGeometry(1.3, 2.4, 0.18),
-      new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.7 })
-    );
-    backDoor.position.set(-4.6, 1.2, -5.42);
-    scene.add(backDoor);
-
-    // Counter & POS Register
-    const counter = new THREE.Mesh(
-      new THREE.BoxGeometry(3.6, 1.05, 1.2),
-      new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.8 })
-    );
+    // Counter, POS Register, & CCTV Monitor
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.05, 1.2), woodMat);
     counter.position.set(-2.4, 0.525, -3.1);
     counter.castShadow = true;
-    counter.receiveShadow = true;
     scene.add(counter);
 
     const register = new THREE.Mesh(
@@ -267,33 +256,31 @@ export function WorldCanvas({
       new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.5 })
     );
     register.position.set(-2.0, 1.22, -3.0);
-    scene.add(register);
-
     const regScreen = new THREE.Mesh(
       new THREE.BoxGeometry(0.42, 0.28, 0.08),
       new THREE.MeshStandardMaterial({
         color: 0x064e3b,
         emissive: 0x10b981,
-        emissiveIntensity: 0.5,
+        emissiveIntensity: 0.55,
       })
     );
     regScreen.position.set(-2.0, 1.45, -3.15);
-    scene.add(regScreen);
+    scene.add(register, regScreen);
 
-    // Snack Aisles with generated texture
-    const shelfMat = new THREE.MeshStandardMaterial({
-      map: shelfTex,
-      roughness: 0.85,
-    });
+    const cctvMonitor = new THREE.Mesh(
+      new THREE.BoxGeometry(0.55, 0.42, 0.4),
+      new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.6 })
+    );
+    cctvMonitor.position.set(-3.4, 1.26, -3.1);
+    scene.add(cctvMonitor);
+
+    // Snack Aisles
+    const shelfMat = new THREE.MeshStandardMaterial({ map: shelfTex, roughness: 0.85 });
     const aisle1 = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.0, 0.85), shelfMat);
-    aisle1.position.set(2.5, 1.0, -1.1);
-    aisle1.castShadow = true;
-    scene.add(aisle1);
-
+    aisle1.position.set(2.5, 1.0, -1.3);
     const aisle2 = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.0, 0.85), shelfMat);
-    aisle2.position.set(2.5, 1.0, 1.5);
-    aisle2.castShadow = true;
-    scene.add(aisle2);
+    aisle2.position.set(2.5, 1.0, 1.2);
+    scene.add(aisle1, aisle2);
 
     // Drink Fridge with hinged door
     const fridgeBody = new THREE.Mesh(
@@ -307,23 +294,87 @@ export function WorldCanvas({
     fridgeDoorPivot.position.set(4.62, 1.2, -1.5);
     const fridgeDoorMesh = new THREE.Mesh(
       new THREE.BoxGeometry(0.08, 2.2, 1.5),
-      new THREE.MeshPhysicalMaterial({
-        color: 0xfef3c7,
-        transparent: true,
-        opacity: 0.45,
-      })
+      new THREE.MeshPhysicalMaterial({ color: 0xfef3c7, transparent: true, opacity: 0.45 })
     );
     fridgeDoorMesh.position.set(0, 0, -0.75);
     fridgeDoorPivot.add(fridgeDoorMesh);
     scene.add(fridgeDoorPivot);
 
-    // --- EXTERIOR: GAS STATION CANOPY, PINES & CREEPY SEDAN ---
+    // --- BREAKROOM & RESTROOM HALLWAY PROPS ---
+    // Back Exit Door in Breakroom
+    const backDoor = new THREE.Mesh(
+      new THREE.BoxGeometry(1.3, 2.4, 0.18),
+      new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.7 })
+    );
+    backDoor.position.set(-8.8, 1.2, -5.62);
+    scene.add(backDoor);
+
+    // Restroom doors on left hallway wall
+    const restroomDoor1 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.3, 1.1), woodMat);
+    restroomDoor1.position.set(-11.6, 1.15, 0.8);
+    const restroomDoor2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.3, 1.1), woodMat);
+    restroomDoor2.position.set(-11.6, 1.15, 2.8);
+    scene.add(restroomDoor1, restroomDoor2);
+
+    // Breakroom table, chairs, and Spare Key
+    const brTable = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 1.2), woodMat);
+    brTable.position.set(-8.8, 0.78, -1.1);
+    const brTableLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.78, 8), metalMat);
+    brTableLeg.position.set(-8.8, 0.39, -1.1);
+    scene.add(brTable, brTableLeg);
+
+    const spareKey = new THREE.Mesh(
+      new THREE.BoxGeometry(0.24, 0.04, 0.1),
+      new THREE.MeshStandardMaterial({
+        color: 0xfacc15,
+        emissive: 0xca8a04,
+        emissiveIntensity: 0.65,
+      })
+    );
+    spareKey.position.set(-8.6, 0.85, -1.0);
+    scene.add(spareKey);
+
+    // Employee Lockers
+    const lockers = new THREE.Mesh(new THREE.BoxGeometry(0.75, 2.2, 2.2), metalMat);
+    lockers.position.set(-11.0, 1.1, -3.4);
+    scene.add(lockers);
+
+    // Breaker Box on Breakroom wall
+    const breakerBox = new THREE.Mesh(
+      new THREE.BoxGeometry(0.55, 0.75, 0.16),
+      new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.6 })
+    );
+    breakerBox.position.set(-6.05, 1.5, -4.4);
+    const breakerLed = new THREE.Mesh(
+      new THREE.BoxGeometry(0.08, 0.08, 0.04),
+      new THREE.MeshBasicMaterial({ color: 0xef4444 })
+    );
+    breakerLed.position.set(-6.13, 1.72, -4.4);
+    scene.add(breakerBox, breakerLed);
+
+    // Yellow Caution Wet Floor Cone
+    const wetCone = new THREE.Mesh(
+      new THREE.ConeGeometry(0.22, 0.65, 4),
+      new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.6 })
+    );
+    wetCone.position.set(-7.1, 0.32, 1.4);
+    scene.add(wetCone);
+
+    // Wall Poster / Bulletin Board Decals
+    const decalBoard = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.8, 1.1),
+      new THREE.MeshStandardMaterial({ map: decalTex, roughness: 0.85 })
+    );
+    decalBoard.position.set(-7.5, 1.75, -5.62);
+    scene.add(decalBoard);
+
+    // --- EXTERIOR: CANOPY, GAS PUMPS, SEDANS & PINES ---
     const asphalt = new THREE.Mesh(
-      new THREE.PlaneGeometry(50, 40),
+      new THREE.PlaneGeometry(55, 42),
       new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.95 })
     );
     asphalt.rotation.x = -Math.PI / 2;
-    asphalt.position.set(0, -0.02, 22);
+    asphalt.position.set(-2, -0.02, 22);
     scene.add(asphalt);
 
     const canopy = new THREE.Mesh(
@@ -333,35 +384,39 @@ export function WorldCanvas({
     canopy.position.set(0, 4.3, 9.5);
     scene.add(canopy);
 
-    // Sedan car with taillights
+    for (const px of [-2.4, 2.4]) {
+      const pump = new THREE.Mesh(
+        new THREE.BoxGeometry(0.75, 1.6, 0.65),
+        new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.5 })
+      );
+      pump.position.set(px, 0.8, 9.2);
+      scene.add(pump);
+    }
+
     const carGroup = new THREE.Group();
     const carBody = new THREE.Mesh(
       new THREE.BoxGeometry(2.0, 0.85, 4.2),
       new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.6 })
     );
     carBody.position.y = 0.55;
-    carGroup.add(carBody);
     const carCabin = new THREE.Mesh(
       new THREE.BoxGeometry(1.7, 0.65, 2.1),
       new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.4 })
     );
     carCabin.position.set(0, 1.2, -0.2);
-    carGroup.add(carCabin);
-
     const tailMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
     const tailL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.18, 0.08), tailMat);
     tailL.position.set(-0.65, 0.65, -2.12);
     const tailR = tailL.clone();
     tailR.position.x = 0.65;
-    carGroup.add(tailL, tailR);
-    carGroup.position.set(-2.5, 0, 10.5);
+    carGroup.add(carBody, carCabin, tailL, tailR);
+    carGroup.position.set(-3.2, 0, 11.2);
     carGroup.rotation.y = 0.25;
     scene.add(carGroup);
 
-    // Dark pine trees around the highway
     const pineMat = new THREE.MeshStandardMaterial({ color: 0x052e16, roughness: 0.95 });
-    for (let i = 0; i < 18; i++) {
-      const angle = (i / 18) * Math.PI + 0.1;
+    for (let i = 0; i < 20; i++) {
+      const angle = (i / 20) * Math.PI + 0.08;
       const dist = 16 + (i % 3) * 4;
       const tree = new THREE.Mesh(new THREE.ConeGeometry(1.8, 7.5, 6), pineMat);
       tree.position.set(
@@ -372,36 +427,52 @@ export function WorldCanvas({
       scene.add(tree);
     }
 
-    // --- UNCANNY STRANGER NPC (Green Striped Sweater) ---
-    const strangerGroup = new THREE.Group();
-    const torso = new THREE.Mesh(
-      new THREE.BoxGeometry(0.78, 0.95, 0.42),
-      new THREE.MeshStandardMaterial({ map: strangerTex, roughness: 0.85 })
-    );
-    torso.position.y = 1.25;
-    const head = new THREE.Mesh(
-      new THREE.BoxGeometry(0.38, 0.44, 0.38),
-      new THREE.MeshStandardMaterial({ map: strangerTex, roughness: 0.75 })
-    );
-    head.position.y = 1.98;
-    const legs = new THREE.Mesh(
-      new THREE.BoxGeometry(0.62, 0.8, 0.35),
-      new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.9 })
-    );
-    legs.position.y = 0.4;
-    const strangerFlashlight = new THREE.SpotLight(0xfef08a, 0, 14, Math.PI / 6, 0.5);
-    strangerFlashlight.position.set(0.3, 1.3, 0.3);
+    // --- 3 ARTICULATED HUMANOID NPCs ---
+    // NPC 1: Maya (Yellow Shirt, Olive Pants)
+    const mayaNPC = createHumanoidNPC({
+      shirtColor: 0xfacc15,
+      pantsColor: 0x3f4a3c,
+      skinColor: 0xe2b293,
+      hairColor: 0x291d18,
+      shoeColor: 0x18181b,
+    });
+    mayaNPC.group.position.set(-1.3, 0, -1.8);
+    scene.add(mayaNPC.group);
+
+    // NPC 2: Arthur / Old Man (Light Blue Shirt, Black Slacks)
+    const oldManNPC = createHumanoidNPC({
+      shirtColor: 0x93c5fd,
+      pantsColor: 0x18181b,
+      skinColor: 0xdfb195,
+      hairColor: 0x9ca3af,
+      shoeColor: 0x78350f,
+    });
+    oldManNPC.group.position.set(-6.8, 0, -2.4);
+    scene.add(oldManNPC.group);
+
+    // NPC 3: The Stranger (Green Striped Sweater texture)
+    const strangerNPC = createHumanoidNPC({
+      shirtColor: 0x14532d,
+      pantsColor: 0x1c1917,
+      skinColor: 0xd6b49d,
+      hairColor: 0x111827,
+      shoeColor: 0x09090b,
+      shirtTexture: strangerTex,
+      scale: 1.06,
+    });
+    const strangerFlashlight = new THREE.SpotLight(0xfef08a, 0, 15, Math.PI / 6, 0.5);
+    strangerFlashlight.position.set(0.28, 1.35, 0.25);
     const sfTarget = new THREE.Object3D();
     sfTarget.position.set(0, 1.1, 4);
-    strangerGroup.add(torso, head, legs, strangerFlashlight, sfTarget);
+    strangerNPC.group.add(strangerFlashlight, sfTarget);
     strangerFlashlight.target = sfTarget;
-    strangerGroup.position.set(0, 0, 14);
-    strangerGroup.visible = false;
-    scene.add(strangerGroup);
+    strangerNPC.group.position.set(0, 0, 14);
+    strangerNPC.group.visible = false;
+    scene.add(strangerNPC.group);
 
     // --- INPUT & POINTER LOCK ---
     const keys = new Set<string>();
-    let yaw = Math.PI; // Facing +Z (toward counter front & glass door)
+    let yaw = Math.PI;
     let pitch = 0;
     let isDragging = false;
     let stepTimer = 0;
@@ -414,7 +485,6 @@ export function WorldCanvas({
       }
     };
     const onKeyUp = (e: KeyboardEvent) => keys.delete(e.code);
-
     const onMouseMove = (e: MouseEvent) => {
       if (propsRef.current.paused) return;
       if (document.pointerLockElement === renderer.domElement || isDragging) {
@@ -423,7 +493,6 @@ export function WorldCanvas({
         pitch = Math.max(-Math.PI / 2.3, Math.min(Math.PI / 2.3, pitch));
       }
     };
-
     const onMouseDown = () => {
       if (propsRef.current.paused) return;
       isDragging = true;
@@ -434,7 +503,6 @@ export function WorldCanvas({
     const onMouseUp = () => {
       isDragging = false;
     };
-
     const onResize = () => {
       if (!container) return;
       camera.aspect = container.clientWidth / container.clientHeight;
@@ -458,56 +526,85 @@ export function WorldCanvas({
       animId = requestAnimationFrame(animate);
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
-
+      const tSec = now * 0.001;
       const p = propsRef.current;
 
-      // Update lighting by phase
-      const isBlackout = p.phase === "blackout" || p.phase === "caught";
+      const isBlackout = (p.phase === "blackout" || p.phase === "caught") && !p.breakerRestored;
       ceilingLight1.intensity = isBlackout ? 0 : 22;
       ceilingLight2.intensity = isBlackout ? 0 : 18;
-      canopyLight.intensity = isBlackout ? 0.6 : 16;
-      emergencyLight.intensity = isBlackout ? 2.2 : 0.4;
+      breakroomLight.intensity = isBlackout ? 0 : 16;
+      canopyLight.intensity = isBlackout ? 0.6 : 18;
+      emergencyLight.intensity = isBlackout ? 2.4 : 0.4;
       flashlight.intensity = p.flashlightOn ? 24 : 0;
+      (breakerLed.material as THREE.MeshBasicMaterial).color.setHex(
+        p.breakerRestored ? 0x22c55e : 0xef4444
+      );
 
-      // Fridge door & warm interior light
+      spareKey.visible = !p.hasSpareKey;
+
       const targetRot = p.fridgeOpen ? -1.15 : 0;
       fridgeDoorPivot.rotation.y += (targetRot - fridgeDoorPivot.rotation.y) * 0.14;
       fridgeLight.intensity = p.fridgeOpen ? (isBlackout ? 10 : 14) : 0;
 
-      // Car visibility
       carGroup.visible = p.phase !== "mundane";
 
-      // Stranger NPC positioning
-      if (p.phase === "visitor") {
-        strangerGroup.visible = true;
-        strangerGroup.position.lerp(new THREE.Vector3(-1.8, 0, -1.7), 0.06);
-        strangerGroup.lookAt(camera.position.x, 0, camera.position.z);
-        strangerFlashlight.intensity = 0;
-      } else if (p.phase === "blackout") {
-        strangerGroup.visible = true;
-        const sweepX = Math.sin(now * 0.0008) * 3.2;
-        const sweepZ = p.called911 ? 3.2 : 6.2;
-        strangerGroup.position.lerp(new THREE.Vector3(sweepX, 0, sweepZ), 0.04);
-        strangerGroup.lookAt(0, 0, -2);
-        strangerFlashlight.intensity = 18;
+      // NPC 1: Maya behavior
+      if (p.phase === "mundane" && !p.talkedToMaya) {
+        mayaNPC.group.visible = true;
+        mayaNPC.group.lookAt(camera.position.x, 0, camera.position.z);
+        animateHumanoidNPC(mayaNPC, tSec, false);
+      } else if (p.phase === "mundane" && p.talkedToMaya && mayaNPC.group.position.z < 10) {
+        mayaNPC.group.position.z += 1.6 * dt;
+        mayaNPC.group.lookAt(mayaNPC.group.position.x, 0, 12);
+        animateHumanoidNPC(mayaNPC, tSec, true);
       } else {
-        strangerGroup.visible = false;
+        mayaNPC.group.visible = false;
       }
 
-      // Police sirens in final 6 seconds
-      if (p.phase === "blackout" && p.called911 && p.blackoutRemaining < 7) {
+      // NPC 2: Old Man (Arthur) behavior
+      if ((p.phase === "mundane" || p.phase === "visitor") && !p.talkedToOldMan) {
+        oldManNPC.group.visible = true;
+        oldManNPC.group.lookAt(camera.position.x, 0, camera.position.z);
+        animateHumanoidNPC(oldManNPC, tSec, false);
+      } else if (p.talkedToOldMan && p.phase === "mundane" && oldManNPC.group.position.z < 10) {
+        oldManNPC.group.position.x += (0 - oldManNPC.group.position.x) * 0.02;
+        oldManNPC.group.position.z += 1.4 * dt;
+        oldManNPC.group.lookAt(0, 0, 12);
+        animateHumanoidNPC(oldManNPC, tSec, true);
+      } else {
+        oldManNPC.group.visible = false;
+      }
+
+      // NPC 3: Stranger behavior
+      if (p.phase === "visitor") {
+        strangerNPC.group.visible = true;
+        const moving = strangerNPC.group.position.distanceTo(new THREE.Vector3(-1.8, 0, -1.7)) > 0.2;
+        strangerNPC.group.position.lerp(new THREE.Vector3(-1.8, 0, -1.7), 0.05);
+        strangerNPC.group.lookAt(camera.position.x, 0, camera.position.z);
+        strangerFlashlight.intensity = 0;
+        animateHumanoidNPC(strangerNPC, tSec, moving);
+      } else if (p.phase === "blackout") {
+        strangerNPC.group.visible = true;
+        const sweepX = Math.sin(tSec * 0.75) * 3.2;
+        const sweepZ = p.called911 ? 3.0 : 6.0;
+        strangerNPC.group.position.lerp(new THREE.Vector3(sweepX, 0, sweepZ), 0.04);
+        strangerNPC.group.lookAt(0, 0, -2);
+        strangerFlashlight.intensity = 18;
+        animateHumanoidNPC(strangerNPC, tSec, true);
+      } else {
+        strangerNPC.group.visible = false;
+      }
+
+      // Police sirens
+      if ((p.phase === "blackout" && p.called911 && p.blackoutRemaining < 7) || p.phase === "survived") {
         const flash = Math.floor(now / 180) % 2 === 0;
         policeLight.color.setHex(flash ? 0x3b82f6 : 0xef4444);
         policeLight.intensity = 28;
-      } else if (p.phase === "survived") {
-        const flash = Math.floor(now / 220) % 2 === 0;
-        policeLight.color.setHex(flash ? 0x3b82f6 : 0xef4444);
-        policeLight.intensity = 22;
       } else {
         policeLight.intensity = 0;
       }
 
-      // Movement
+      // Player Movement
       let isMoving = false;
       let isSprinting = false;
       if (!p.paused && p.phase !== "title" && p.phase !== "survived" && p.phase !== "caught") {
@@ -522,19 +619,14 @@ export function WorldCanvas({
 
         if (move.lengthSq() > 0) {
           isMoving = true;
-          isSprinting =
-            (keys.has("ShiftLeft") || keys.has("ShiftRight")) && !p.crouching;
+          isSprinting = (keys.has("ShiftLeft") || keys.has("ShiftRight")) && !p.crouching;
           const speed = p.crouching ? 1.85 : isSprinting ? 4.8 : 3.0;
           move.normalize().multiplyScalar(speed * dt);
 
           const nextX = camera.position.x + move.x;
-          if (!isBlocked(nextX, camera.position.z)) {
-            camera.position.x = nextX;
-          }
+          if (!isBlocked(nextX, camera.position.z)) camera.position.x = nextX;
           const nextZ = camera.position.z + move.z;
-          if (!isBlocked(camera.position.x, nextZ)) {
-            camera.position.z = nextZ;
-          }
+          if (!isBlocked(camera.position.x, nextZ)) camera.position.z = nextZ;
 
           stepTimer += dt * (isSprinting ? 2.6 : p.crouching ? 1.0 : 1.7);
           if (stepTimer > 0.65) {
@@ -544,7 +636,6 @@ export function WorldCanvas({
         }
       }
 
-      // Smooth crouch + subtle headbob
       const baseHeight = p.crouching ? 0.92 : 1.65;
       const bob = isMoving ? Math.sin(now * (isSprinting ? 0.015 : 0.01)) * 0.035 : 0;
       camera.position.y += (baseHeight + bob - camera.position.y) * 0.18;
@@ -553,7 +644,6 @@ export function WorldCanvas({
       camera.rotation.y = yaw;
       camera.rotation.x = pitch;
 
-      // Heartbeat cue during blackout
       if (p.phase === "blackout" && p.called911) {
         heartbeatTimer += dt;
         if (heartbeatTimer > 1.15) {
@@ -567,24 +657,39 @@ export function WorldCanvas({
       let nextTarget: InteractTarget = null;
       let nextLabel: string | null = null;
 
-      if (pos.distanceTo(new THREE.Vector3(4.5, 1.2, -2.5)) < 2.3) {
+      if (mayaNPC.group.visible && !p.talkedToMaya && pos.distanceTo(mayaNPC.group.position) < 2.6) {
+        nextTarget = "maya";
+        nextLabel = "[E] Talk to Maya";
+      } else if (oldManNPC.group.visible && !p.talkedToOldMan && pos.distanceTo(oldManNPC.group.position) < 2.6) {
+        nextTarget = "oldman";
+        nextLabel = "[E] Talk to Arthur (Traveler)";
+      } else if (p.phase === "visitor" && strangerNPC.group.visible && pos.distanceTo(strangerNPC.group.position) < 2.8) {
+        nextTarget = "stranger";
+        nextLabel = "[E] Talk to Stranger";
+      } else if (!p.hasSpareKey && pos.distanceTo(new THREE.Vector3(-8.6, 1.0, -1.0)) < 2.2) {
+        nextTarget = "spare_key";
+        nextLabel = "[E] Pick up Back Exit Spare Key";
+      } else if (p.phase === "blackout" && !p.breakerRestored && pos.distanceTo(new THREE.Vector3(-6.2, 1.4, -4.4)) < 2.2) {
+        nextTarget = "breaker";
+        nextLabel = p.frontDoorLocked
+          ? "[E] Flip Breaker & Trigger Store Alarm!"
+          : "Lock Front Door First before flipping Breaker";
+      } else if (pos.distanceTo(new THREE.Vector3(4.5, 1.2, -2.5)) < 2.3) {
         nextTarget = "fridge";
         nextLabel = p.fridgeOpen ? "[E] Close & Finish Fridge" : "[E] Open & Restock Fridge";
       } else if (pos.distanceTo(new THREE.Vector3(-2.0, 1.3, -3.1)) < 2.1) {
         nextTarget = "register";
         nextLabel = "[E] Check POS Register";
-      } else if (pos.distanceTo(new THREE.Vector3(-4.6, 1.2, -5.0)) < 2.2) {
+      } else if (pos.distanceTo(new THREE.Vector3(-8.8, 1.2, -5.2)) < 2.3) {
         nextTarget = "back_door";
-        nextLabel = p.backDoorLocked ? "Back Door Locked" : "[E] Lock Back Storage Door";
+        if (p.phase === "blackout" && p.hasSpareKey) {
+          nextLabel = "[E] Unlock Back Exit with Spare Key & ESCAPE!";
+        } else {
+          nextLabel = p.backDoorLocked ? "Back Exit Locked" : "[E] Lock Breakroom Back Exit";
+        }
       } else if (pos.distanceTo(new THREE.Vector3(0, 1.4, 4.4)) < 2.4) {
         nextTarget = "front_door";
         nextLabel = p.frontDoorLocked ? "Front Door Locked" : "[E] Lock Front Glass Door";
-      } else if (
-        p.phase === "visitor" &&
-        pos.distanceTo(strangerGroup.position) < 2.8
-      ) {
-        nextTarget = "stranger";
-        nextLabel = "[E] Talk to Stranger";
       }
 
       if (nextTarget !== currentTarget || nextLabel !== lastLabel) {
