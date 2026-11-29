@@ -480,7 +480,7 @@ export function WorldCanvas(props: WorldCanvasProps) {
       scene.add(tree);
     }
 
-    // --- REAL RIGGED GLB HUMANOID NPCs (ZERO TUBE PEOPLE!) ---
+    // --- REAL RIGGED GLB HUMANOID NPCs (ZERO TUBE PEOPLE, ZERO T-POSE!) ---
     const npcSlots: NPCSlot[] = [];
     const spawnRiggedNPC = (
       url: string,
@@ -488,21 +488,27 @@ export function WorldCanvas(props: WorldCanvasProps) {
       x: number,
       y: number,
       z: number,
-      rotY = 0
+      rotY = 0,
+      seated = false
     ): NPCSlot => {
       const slot: NPCSlot = { root: new THREE.Group(), loaded: null };
       slot.root.position.set(x, y, z);
       slot.root.rotation.y = rotY;
       scene.add(slot.root);
       npcSlots.push(slot);
-      loadNormalizedGLB(url, height, (loaded) => {
-        slot.loaded = loaded;
-        slot.root.add(loaded.group);
-      });
+      loadNormalizedGLB(
+        url,
+        height,
+        (loaded) => {
+          slot.loaded = loaded;
+          slot.root.add(loaded.group);
+        },
+        { isCharacter: true, seated }
+      );
       return slot;
     };
 
-    const mayaSlot = spawnRiggedNPC("/models/Michelle.glb", 1.66, -1.1, 0, -1.75);
+    const mayaSlot = spawnRiggedNPC("/models/woman_worker.glb", 1.66, -1.1, 0, -1.75);
     const oldManSlot = spawnRiggedNPC("/models/man_casual2.glb", 1.72, -6.8, 0, -2.4);
     const strangerSlot = spawnRiggedNPC("/models/man_suit.glb", 1.82, 0, 0, 14);
     strangerSlot.root.visible = false;
@@ -514,12 +520,12 @@ export function WorldCanvas(props: WorldCanvasProps) {
     strangerFlashlight.target = sfTarget;
 
     const cookSlot = spawnRiggedNPC("/models/man_worker.glb", 1.74, -3.4, 0, -4.4, Math.PI);
-    const truckerSlot = spawnRiggedNPC("/models/man_casual.glb", 1.74, -4.35, 0, 2.08, Math.PI);
-    const shopperSlot = spawnRiggedNPC("/models/woman_worker.glb", 1.68, 1.0, 0, -1.2, Math.PI / 2);
-    const patronSlot = spawnRiggedNPC("/models/woman_casual.glb", 1.66, -4.35, 0, 4.38, Math.PI);
-    const pumpSlot = spawnRiggedNPC("/models/readyplayer.glb", 1.76, 2.2, 0, 7.4, Math.PI);
+    const truckerSlot = spawnRiggedNPC("/models/man_casual.glb", 1.25, -4.35, 0.34, 2.08, Math.PI, true);
+    const shopperSlot = spawnRiggedNPC("/models/readyplayer.glb", 1.72, 1.0, 0, -1.2, Math.PI / 2);
+    const patronSlot = spawnRiggedNPC("/models/woman_casual.glb", 1.22, -4.35, 0.34, 4.38, Math.PI, true);
+    const pumpSlot = spawnRiggedNPC("/models/Soldier.glb", 1.76, 2.2, 0, 7.4, Math.PI);
 
-    const apparitionSlot = spawnRiggedNPC("/models/Soldier.glb", 1.82, 0, 0, 0);
+    const apparitionSlot = spawnRiggedNPC("/models/man_suit.glb", 1.84, 0, 0, 0);
     apparitionSlot.root.visible = false;
     const jumpscareLight = new THREE.PointLight(0xef4444, 0, 8, 1.5);
     scene.add(jumpscareLight);
@@ -625,12 +631,20 @@ export function WorldCanvas(props: WorldCanvasProps) {
       patronSlot.root.visible = showCrew;
       shopperSlot.root.visible = p.phase === "mundane";
       pumpSlot.root.visible = p.phase === "mundane";
+      if (showCrew) {
+        cookSlot.loaded?.updatePose(tSec, "work");
+        truckerSlot.loaded?.updatePose(tSec, "sit");
+        patronSlot.loaded?.updatePose(tSec, "sit");
+        shopperSlot.loaded?.updatePose(tSec, "idle");
+        pumpSlot.loaded?.updatePose(tSec, "idle");
+      }
 
       // Maya
       if (p.phase === "mundane" && !p.talkedToMaya) {
         mayaSlot.root.visible = true;
         mayaSlot.root.lookAt(camera.position.x, 0, camera.position.z);
         mayaSlot.loaded?.playClip(/idle|stand|breath/i);
+        mayaSlot.loaded?.updatePose(tSec, "idle");
       } else if (
         p.phase === "mundane" &&
         p.talkedToMaya &&
@@ -639,6 +653,7 @@ export function WorldCanvas(props: WorldCanvasProps) {
         mayaSlot.root.position.z += 1.6 * dt;
         mayaSlot.root.lookAt(mayaSlot.root.position.x, 0, 12);
         mayaSlot.loaded?.playClip(/walk|run/i);
+        mayaSlot.loaded?.updatePose(tSec, "walk");
       } else {
         mayaSlot.root.visible = false;
       }
@@ -648,6 +663,7 @@ export function WorldCanvas(props: WorldCanvasProps) {
         oldManSlot.root.visible = true;
         oldManSlot.root.lookAt(camera.position.x, 0, camera.position.z);
         oldManSlot.loaded?.playClip(/idle|stand/i);
+        oldManSlot.loaded?.updatePose(tSec, "idle");
       } else if (
         p.talkedToOldMan &&
         p.phase === "mundane" &&
@@ -657,6 +673,7 @@ export function WorldCanvas(props: WorldCanvasProps) {
         oldManSlot.root.position.z += 1.4 * dt;
         oldManSlot.root.lookAt(0, 0, 12);
         oldManSlot.loaded?.playClip(/walk|run/i);
+        oldManSlot.loaded?.updatePose(tSec, "walk");
       } else {
         oldManSlot.root.visible = false;
       }
@@ -671,6 +688,7 @@ export function WorldCanvas(props: WorldCanvasProps) {
         strangerSlot.root.lookAt(camera.position.x, 0, camera.position.z);
         strangerFlashlight.intensity = 0;
         strangerSlot.loaded?.playClip(dist > 0.25 ? /walk|run/i : /idle|stand/i);
+        strangerSlot.loaded?.updatePose(tSec, dist > 0.25 ? "walk" : "idle");
       } else if (p.phase === "blackout") {
         strangerSlot.root.visible = true;
         const sweepX = Math.sin(tSec * 0.75) * 3.2;
@@ -679,6 +697,7 @@ export function WorldCanvas(props: WorldCanvasProps) {
         strangerSlot.root.lookAt(0, 0, -2);
         strangerFlashlight.intensity = 18;
         strangerSlot.loaded?.playClip(/walk|run/i);
+        strangerSlot.loaded?.updatePose(tSec, "walk");
       } else {
         strangerSlot.root.visible = false;
       }
