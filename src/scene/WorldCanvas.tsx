@@ -619,5 +619,16 @@ export function WorldCanvas({
     };
   }, []);
 
-  return <div ref={containerRef} className="fixed inset-0 w-full h-full cursor-crosshair" />;
+  return (
+    <div
+      ref={containerRef}
+      style={{
+        position: "fixed",
+        inset: 0,
+        width: "100vw",
+        height: "100vh",
+        cursor: "crosshair",
+      }}
+    />
+  );
 }

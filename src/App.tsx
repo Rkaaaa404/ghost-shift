@@ -15,7 +15,36 @@ import {
 } from "./sim/gameState";
 
 export function App() {
-  const [state, setState] = useState<GameState>(() => createInitialState());
+  const [state, setState] = useState<GameState>(() => {
+    const base = createInitialState();
+    const mode =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("autostart")
+        : null;
+    if (mode === "1" || mode === "mundane") {
+      return { ...base, phase: "mundane", flashlightOn: false };
+    }
+    if (mode === "visitor") {
+      return {
+        ...base,
+        phase: "visitor",
+        clockSeconds: 2 * 3600,
+        tasks: { ...base.tasks, fridgeRestocked: true, registerChecked: true, backDoorLocked: true },
+        subtitle: "Stranger: \"Quiet out here at Mile 47...\"",
+      };
+    }
+    if (mode === "blackout") {
+      return {
+        ...base,
+        phase: "blackout",
+        clockSeconds: 2 * 3600 + 15 * 60,
+        flashlightOn: true,
+        tasks: { ...base.tasks, fridgeRestocked: true, registerChecked: true, backDoorLocked: true },
+        subtitle: "POWER CUT! Lock the Front Glass Door [E]!",
+      };
+    }
+    return base;
+  });
   const [interactTarget, setInteractTarget] = useState<InteractTarget>(null);
   const [interactLabel, setInteractLabel] = useState<string | null>(null);
 
@@ -314,7 +343,14 @@ export function App() {
     currentDialogue !== null;
 
   return (
-    <div className="relative w-full h-full overflow-hidden">
+    <div
+      style={{
+        position: "relative",
+        width: "100vw",
+        height: "100vh",
+        overflow: "hidden",
+      }}
+    >
       <WorldCanvas
         phase={state.phase}
         fridgeOpen={state.fridgeOpen}
