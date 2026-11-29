@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "name": "Verify Typecheck, Unit + PBT Tests, and Production Build",
+  "description": "Runs TypeScript strict check, Vitest unit + fast-check property-based tests, and Vite production build before submission.",
+  "version": "1",
+  "when": {
+    "type": "manual"
+  },
+  "then": {
+    "type": "runCommand",
+    "command": "npm run typecheck && npm test && npm run build"
+  }
+}
