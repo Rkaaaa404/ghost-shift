@@ -1,11 +1,17 @@
 /**
- * Procedural Web Audio synthesizer for Fears-to-Fathom-style lo-fi horror cues.
- * Zero external audio files required; works 100% offline.
+ * Audio Engine combining the user's real uploaded MP3 tracks:
+ * - /audio/jumpscare.mp3 (sudden horror jumpscare stinger)
+ * - /audio/door_sfx.mp3 (door creak / open / close / lock)
+ * - /audio/chase_bgm.mp3 (blackout pursuit & bad-ending chase soundtrack)
+ * plus subtle Web Audio synthesized cues (hum, footsteps, phone ping, siren).
  */
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private humOsc: OscillatorNode | null = null;
   private humGain: GainNode | null = null;
+  private chaseAudio: HTMLAudioElement | null = null;
+  private doorAudio: HTMLAudioElement | null = null;
+  private jumpscareAudio: HTMLAudioElement | null = null;
 
   private ensureCtx(): AudioContext | null {
     if (typeof window === "undefined") return null;
@@ -29,11 +35,11 @@ class SoundEngine {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = "sawtooth";
-    osc.frequency.value = 58; // 60Hz fluorescent / fridge buzz
+    osc.frequency.value = 58;
     const filter = ctx.createBiquadFilter();
     filter.type = "lowpass";
     filter.frequency.value = 140;
-    gain.gain.value = 0.025;
+    gain.gain.value = 0.022;
     osc.connect(filter);
     filter.connect(gain);
     gain.connect(ctx.destination);
@@ -52,6 +58,41 @@ class SoundEngine {
       this.humGain.disconnect();
       this.humGain = null;
     }
+  }
+
+  startChaseBgm(): void {
+    if (typeof Audio === "undefined") return;
+    if (!this.chaseAudio) {
+      this.chaseAudio = new Audio("/audio/chase_bgm.mp3");
+      this.chaseAudio.loop = true;
+      this.chaseAudio.volume = 0.55;
+    }
+    if (this.chaseAudio.paused) {
+      void this.chaseAudio.play().catch(() => {});
+    }
+  }
+
+  stopChaseBgm(): void {
+    if (this.chaseAudio) {
+      this.chaseAudio.pause();
+      this.chaseAudio.currentTime = 0;
+    }
+  }
+
+  playDoorOpenClose(): void {
+    if (typeof Audio === "undefined") return;
+    if (!this.doorAudio) {
+      this.doorAudio = new Audio("/audio/door_sfx.mp3");
+      this.doorAudio.volume = 0.72;
+    }
+    this.doorAudio.currentTime = 0;
+    void this.doorAudio.play().catch(() => {});
+    // Trim cleanly after 3.2s so door action stays snappy
+    setTimeout(() => {
+      if (this.doorAudio && !this.doorAudio.paused) {
+        this.doorAudio.pause();
+      }
+    }, 3200);
   }
 
   playDoorChime(): void {
@@ -81,7 +122,7 @@ class SoundEngine {
     osc.type = "triangle";
     osc.frequency.setValueAtTime(pitch, now);
     osc.frequency.exponentialRampToValueAtTime(120, now + 0.06);
-    gain.gain.setValueAtTime(0.09, now);
+    gain.gain.setValueAtTime(0.08, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
     osc.connect(gain);
     gain.connect(ctx.destination);
@@ -161,6 +202,7 @@ class SoundEngine {
   }
 
   playSiren(): void {
+    this.stopChaseBgm();
     const ctx = this.ensureCtx();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -179,58 +221,33 @@ class SoundEngine {
   }
 
   playJumpscare(kind: "stinger" | "knock" | "creak" | "shriek"): void {
+    if (kind === "creak") {
+      this.playDoorOpenClose();
+    }
+    if (typeof Audio !== "undefined") {
+      if (!this.jumpscareAudio) {
+        this.jumpscareAudio = new Audio("/audio/jumpscare.mp3");
+        this.jumpscareAudio.volume = 0.85;
+      }
+      this.jumpscareAudio.currentTime = 0;
+      void this.jumpscareAudio.play().catch(() => {});
+      return;
+    }
+
     const ctx = this.ensureCtx();
     if (!ctx) return;
     const now = ctx.currentTime;
-
-    if (kind === "knock") {
-      // Three loud rapid glass knocks
-      [0, 0.14, 0.28].forEach((offset) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(190, now + offset);
-        osc.frequency.exponentialRampToValueAtTime(48, now + offset + 0.08);
-        gain.gain.setValueAtTime(0.32, now + offset);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.1);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now + offset);
-        osc.stop(now + offset + 0.11);
-      });
-      return;
-    }
-
-    if (kind === "creak") {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(240, now);
-      osc.frequency.linearRampToValueAtTime(380, now + 0.28);
-      osc.frequency.linearRampToValueAtTime(160, now + 0.55);
-      gain.gain.setValueAtTime(0.14, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.62);
-      return;
-    }
-
-    // Dramatic dissonant horror stinger / shriek
-    const freqs = kind === "shriek" ? [110, 466, 622, 932] : [65, 92, 311, 440];
-    freqs.forEach((f) => {
+    [65, 311, 440].forEach((f) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = "sawtooth";
       osc.frequency.setValueAtTime(f, now);
-      osc.frequency.exponentialRampToValueAtTime(f * 0.72, now + 0.75);
-      gain.gain.setValueAtTime(0.16, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now);
-      osc.stop(now + 0.82);
+      osc.stop(now + 0.76);
     });
   }
 }

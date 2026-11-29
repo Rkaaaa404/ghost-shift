@@ -92,6 +92,10 @@ export function App() {
     return base;
   });
 
+  const [checklistOpen, setChecklistOpen] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return new URLSearchParams(window.location.search).get("checklist") === "1";
+  });
   const [interactTarget, setInteractTarget] = useState<InteractTarget>(null);
   const [interactLabel, setInteractLabel] = useState<string | null>(null);
   const [director, setDirector] = useState<DirectorState>(() =>
@@ -123,14 +127,16 @@ export function App() {
   }, []);
 
   const startShift = useCallback(() => {
+    soundEngine.stopChaseBgm();
     soundEngine.startAmbientHum();
     soundEngine.playClick(320);
     setDirector(createDirectorState());
+    setChecklistOpen(false);
     setState(() => ({
       ...createInitialState(),
       phase: "mundane",
       subtitle:
-        "01:45 AM — Talk to Maya [E] at the counter before she heads home.",
+        "01:45 AM — Press [Tab] for Tonight's Mission list. Talk to Maya [E] first.",
     }));
   }, []);
 
@@ -168,124 +174,135 @@ export function App() {
     []
   );
 
-  const handleInteract = useCallback((target: InteractTarget) => {
-    if (!target) return;
-    setState((prev) => {
-      if (
-        prev.phase === "title" ||
-        prev.phase === "survived" ||
-        prev.phase === "caught"
-      ) {
-        return prev;
-      }
+  const handleInteract = useCallback(
+    (target: InteractTarget) => {
+      if (!target) return;
+      setState((prev) => {
+        if (
+          prev.phase === "title" ||
+          prev.phase === "survived" ||
+          prev.phase === "caught"
+        ) {
+          return prev;
+        }
 
-      if (target === "maya" && !prev.tasks.talkedToMaya && !prev.dialogueNodeId) {
-        soundEngine.playClick(460);
-        document.exitPointerLock?.();
-        return { ...prev, dialogueNodeId: "maya_intro" };
-      }
+        if (target === "maya" && !prev.tasks.talkedToMaya && !prev.dialogueNodeId) {
+          soundEngine.playClick(460);
+          document.exitPointerLock?.();
+          return { ...prev, dialogueNodeId: "maya_intro" };
+        }
 
-      if (target === "oldman" && !prev.tasks.talkedToOldMan && !prev.dialogueNodeId) {
-        soundEngine.playClick(420);
-        document.exitPointerLock?.();
-        return { ...prev, dialogueNodeId: "oldman_intro" };
-      }
+        if (
+          target === "oldman" &&
+          !prev.tasks.talkedToOldMan &&
+          !prev.dialogueNodeId
+        ) {
+          soundEngine.playClick(420);
+          document.exitPointerLock?.();
+          return { ...prev, dialogueNodeId: "oldman_intro" };
+        }
 
-      if (
-        target === "stranger" &&
-        prev.phase === "visitor" &&
-        !prev.dialogueNodeId
-      ) {
-        soundEngine.playClick(440);
-        document.exitPointerLock?.();
-        return { ...prev, dialogueNodeId: "stranger_intro" };
-      }
+        if (
+          target === "stranger" &&
+          prev.phase === "visitor" &&
+          !prev.dialogueNodeId
+        ) {
+          soundEngine.playClick(440);
+          document.exitPointerLock?.();
+          return { ...prev, dialogueNodeId: "stranger_intro" };
+        }
 
-      if (target === "spare_key" && !prev.tasks.hasSpareKey) {
-        soundEngine.playClick(760);
-        setTimeout(() => triggerJumpscareEvent("pickup_key"), 250);
-        return {
-          ...prev,
-          tasks: { ...prev.tasks, hasSpareKey: true },
-          subtitle: "Picked up Back Exit Spare Key from the breakroom table!",
-        };
-      }
-
-      if (target === "breaker" && prev.phase === "blackout" && !prev.tasks.breakerRestored) {
-        if (!prev.tasks.frontDoorLocked) {
-          soundEngine.playClick(160);
+        if (target === "spare_key" && !prev.tasks.hasSpareKey) {
+          soundEngine.playClick(760);
+          setTimeout(() => triggerJumpscareEvent("pickup_key"), 250);
           return {
             ...prev,
-            subtitle: "Too risky! Lock the Front Glass Door [E] first!",
+            tasks: { ...prev.tasks, hasSpareKey: true },
+            subtitle: "Picked up Back Exit Spare Key from the breakroom table!",
           };
         }
-        soundEngine.playSiren();
-        return triggerEnding(
-          {
+
+        if (
+          target === "breaker" &&
+          prev.phase === "blackout" &&
+          !prev.tasks.breakerRestored
+        ) {
+          if (!prev.tasks.frontDoorLocked) {
+            soundEngine.playClick(160);
+            return {
+              ...prev,
+              subtitle: "Too risky! Lock the Front Glass Door [E] first!",
+            };
+          }
+          soundEngine.playSiren();
+          return triggerEnding(
+            {
+              ...prev,
+              tasks: { ...prev.tasks, breakerRestored: true },
+            },
+            "hero_breaker",
+            "hero_breaker"
+          );
+        }
+
+        if (target === "fridge") {
+          const nextOpen = !prev.fridgeOpen;
+          soundEngine.playDoorOpenClose();
+          if (!nextOpen) {
+            setTimeout(() => triggerJumpscareEvent("fridge_close"), 180);
+          }
+          return {
             ...prev,
-            tasks: { ...prev.tasks, breakerRestored: true },
-          },
-          "hero_breaker",
-          "hero_breaker"
-        );
-      }
-
-      if (target === "fridge") {
-        const nextOpen = !prev.fridgeOpen;
-        soundEngine.playClick(nextOpen ? 520 : 340);
-        if (!nextOpen) {
-          setTimeout(() => triggerJumpscareEvent("fridge_close"), 180);
+            fridgeOpen: nextOpen,
+            tasks: { ...prev.tasks, fridgeRestocked: true },
+            subtitle: nextOpen
+              ? "Drink fridge opened. Cold air hits your face..."
+              : "Drink fridge restocked and shut.",
+          };
         }
-        return {
-          ...prev,
-          fridgeOpen: nextOpen,
-          tasks: { ...prev.tasks, fridgeRestocked: true },
-          subtitle: nextOpen
-            ? "Drink fridge opened. Cold air hits your face..."
-            : "Drink fridge restocked and shut.",
-        };
-      }
 
-      if (target === "register") {
-        soundEngine.playClick(620);
-        setTimeout(() => triggerJumpscareEvent("register_checked"), 450);
-        return {
-          ...prev,
-          tasks: { ...prev.tasks, registerChecked: true },
-          subtitle: "POS Register balanced: $142.50 in drawer.",
-        };
-      }
-
-      if (target === "back_door") {
-        if (prev.phase === "blackout" && prev.tasks.hasSpareKey) {
-          soundEngine.playDoorChime();
-          return triggerEnding(prev, "escaped_backdoor", "escaped_backdoor");
+        if (target === "register") {
+          soundEngine.playClick(620);
+          setTimeout(() => triggerJumpscareEvent("register_checked"), 450);
+          return {
+            ...prev,
+            tasks: { ...prev.tasks, registerChecked: true },
+            subtitle: "POS Register balanced: $142.50 in drawer.",
+          };
         }
-        if (prev.tasks.backDoorLocked) return prev;
-        soundEngine.playClick(220);
-        return {
-          ...prev,
-          tasks: { ...prev.tasks, backDoorLocked: true },
-          subtitle: "Breakroom back exit deadbolt locked.",
-        };
-      }
 
-      if (target === "front_door") {
-        if (prev.tasks.frontDoorLocked) return prev;
-        soundEngine.playClick(200);
-        return {
-          ...prev,
-          tasks: { ...prev.tasks, frontDoorLocked: true },
-          subtitle:
-            prev.phase === "blackout"
-              ? "Front door locked! Call 911 [Tab], flip Breaker, or Escape w/ Spare Key!"
-              : "Front door locked.",
-        };
-      }
+        if (target === "back_door") {
+          soundEngine.playDoorOpenClose();
+          if (prev.phase === "blackout" && prev.tasks.hasSpareKey) {
+            soundEngine.stopChaseBgm();
+            return triggerEnding(prev, "escaped_backdoor", "escaped_backdoor");
+          }
+          if (prev.tasks.backDoorLocked) return prev;
+          return {
+            ...prev,
+            tasks: { ...prev.tasks, backDoorLocked: true },
+            subtitle: "Breakroom back exit deadbolt locked.",
+          };
+        }
 
-      return prev;
-    });
-  }, []);
+        if (target === "front_door") {
+          soundEngine.playDoorOpenClose();
+          if (prev.tasks.frontDoorLocked) return prev;
+          return {
+            ...prev,
+            tasks: { ...prev.tasks, frontDoorLocked: true },
+            subtitle:
+              prev.phase === "blackout"
+                ? "Front door locked! Press [P] to Call 911, flip Breaker, or Escape w/ Key!"
+                : "Front door locked.",
+          };
+        }
+
+        return prev;
+      });
+    },
+    [triggerJumpscareEvent]
+  );
 
   const handleDialogueOption = useCallback((opt: DialogueOption) => {
     soundEngine.playClick(460);
@@ -299,7 +316,8 @@ export function App() {
             ...prev,
             dialogueNodeId: null,
             tasks: { ...prev.tasks, talkedToMaya: true },
-            subtitle: "Maya headed home. Complete your shift checklist or explore the breakroom.",
+            subtitle:
+              "Maya headed out. Press [Tab] to review Tonight's Mission checklist.",
           };
         }
         if (node?.npcId === "oldman") {
@@ -351,6 +369,7 @@ export function App() {
     });
   }, []);
 
+  // Keyboard shortcuts: F (Flashlight), C (Crouch), Tab (Indie Paper Checklist), P (Phone)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === "KeyF") {
@@ -358,9 +377,18 @@ export function App() {
         setState((prev) => ({ ...prev, flashlightOn: !prev.flashlightOn }));
       } else if (e.code === "KeyC") {
         setState((prev) => ({ ...prev, crouching: !prev.crouching }));
-      } else if (e.code === "Tab" || e.code === "KeyP") {
+      } else if (e.code === "Tab") {
+        e.preventDefault();
+        soundEngine.playClick(380);
+        setChecklistOpen((open) => {
+          const next = !open;
+          if (next) document.exitPointerLock?.();
+          return next;
+        });
+      } else if (e.code === "KeyP") {
         e.preventDefault();
         soundEngine.playPhonePing();
+        setChecklistOpen(false);
         setState((prev) => {
           const opening = !prev.phoneOpen;
           if (opening) document.exitPointerLock?.();
@@ -398,6 +426,7 @@ export function App() {
 
         if (prev.phase === "mundane" && allMundaneTasksDone(prev.tasks)) {
           soundEngine.playDoorChime();
+          soundEngine.playDoorOpenClose();
           soundEngine.playPhonePing();
           return {
             ...prev,
@@ -425,6 +454,7 @@ export function App() {
           prev.subtitle?.includes("didn't the engine start")
         ) {
           soundEngine.playPowerCut();
+          soundEngine.startChaseBgm();
           return {
             ...prev,
             phase: "blackout",
@@ -448,6 +478,7 @@ export function App() {
         });
 
         if (prev.phase === "blackout") {
+          soundEngine.startChaseBgm();
           if (Math.random() < 0.025) {
             triggerJumpscareEvent("blackout_sweep");
           }
@@ -458,6 +489,8 @@ export function App() {
           );
           if (next.phase === "survived") {
             soundEngine.playSiren();
+          } else if (next.phase === "caught") {
+            soundEngine.playJumpscare("shriek");
           }
           return next;
         }
@@ -472,12 +505,13 @@ export function App() {
     }, 100);
 
     return () => clearInterval(interval);
-  }, []);
+  }, [triggerJumpscareEvent]);
 
   useEffect(() => {
     return () => {
       micRef.current?.stop();
       soundEngine.stopAmbientHum();
+      soundEngine.stopChaseBgm();
     };
   }, []);
 
@@ -505,14 +539,54 @@ export function App() {
     }, 22);
     return () => clearInterval(timer);
   }, [currentDialogue?.id]);
+
   const isPaused =
     state.phase === "title" ||
     state.phase === "survived" ||
     state.phase === "caught" ||
     state.phoneOpen ||
+    checklistOpen ||
     currentDialogue !== null;
 
   const endingInfo = state.endingId ? ENDING_COPY[state.endingId] : null;
+
+  const missionItems = [
+    {
+      id: "maya",
+      text: "Check in with Maya at the counter",
+      done: state.tasks.talkedToMaya,
+    },
+    {
+      id: "fridge",
+      text: "Open & restock the cold drinks fridge",
+      done: state.tasks.fridgeRestocked,
+    },
+    {
+      id: "register",
+      text: "Verify POS Register drawer ($142.50)",
+      done: state.tasks.registerChecked,
+    },
+    {
+      id: "backdoor",
+      text: "Lock the Breakroom Back Exit deadbolt",
+      done: state.tasks.backDoorLocked,
+    },
+    {
+      id: "sparekey",
+      text: "Find Spare Key on Breakroom table (optional)",
+      done: state.tasks.hasSpareKey,
+    },
+    {
+      id: "frontdoor",
+      text: "Lock Front Glass Door if power cuts",
+      done: state.tasks.frontDoorLocked,
+    },
+    {
+      id: "survive",
+      text: "Call 911 [P], flip Breaker, or Escape alive",
+      done: state.tasks.called911 || state.tasks.breakerRestored || state.phase === "survived",
+    },
+  ];
 
   return (
     <div
@@ -594,11 +668,6 @@ export function App() {
             <div style={{ marginTop: 6, fontSize: 13, color: "#e4e4e7" }}>
               {getActiveObjective(state)}
             </div>
-            {state.tasks.hasSpareKey && (
-              <div style={{ marginTop: 4, fontSize: 11, color: "#facc15" }}>
-                KEY: Back Exit Spare Key in inventory
-              </div>
-            )}
             <div style={{ marginTop: 4, fontSize: 11, color: "#94a3b8" }}>
               SCARE ENCOUNTERS: {director.triggeredIds.length} / 6
             </div>
@@ -615,6 +684,19 @@ export function App() {
           >
             <div style={{ display: "flex", gap: 8 }}>
               <button
+                onClick={() => setChecklistOpen((o) => !o)}
+                style={{
+                  background: checklistOpen ? "#b45309" : "rgba(0,0,0,0.7)",
+                  color: "#fef3c7",
+                  border: "1px solid rgba(254,243,199,0.3)",
+                  padding: "6px 10px",
+                  borderRadius: 6,
+                  fontSize: 12,
+                }}
+              >
+                MISSIONS [Tab]
+              </button>
+              <button
                 onClick={() => void toggleMic()}
                 style={{
                   background: state.micEnabled ? "#065f46" : "rgba(0,0,0,0.7)",
@@ -625,7 +707,7 @@ export function App() {
                   fontSize: 12,
                 }}
               >
-                {state.micEnabled ? "MIC STEALTH: ON" : "MIC STEALTH: OFF"}
+                {state.micEnabled ? "MIC: ON" : "MIC: OFF"}
               </button>
               <button
                 onClick={() =>
@@ -644,7 +726,7 @@ export function App() {
                   fontSize: 12,
                 }}
               >
-                PHONE [Tab] {state.unreadCount > 0 ? `(${state.unreadCount})` : ""}
+                PHONE [P] {state.unreadCount > 0 ? `(${state.unreadCount})` : ""}
               </button>
             </div>
 
@@ -675,7 +757,12 @@ export function App() {
                 />
               </div>
               {state.phase === "blackout" && (
-                <div style={{ marginTop: 6, color: state.isHidden && state.crouching ? "#34d399" : "#fbbf24" }}>
+                <div
+                  style={{
+                    marginTop: 6,
+                    color: state.isHidden && state.crouching ? "#34d399" : "#fbbf24",
+                  }}
+                >
                   {state.isHidden && state.crouching
                     ? "HIDDEN & CROUCHING"
                     : "EXPOSED! HIDE & CROUCH [C]"}
@@ -725,7 +812,7 @@ export function App() {
         </div>
       )}
 
-      {state.phase !== "title" && (
+      {state.phase !== "title" && !currentDialogue && (
         <div
           style={{
             position: "fixed",
@@ -736,30 +823,119 @@ export function App() {
             textAlign: "center",
             pointerEvents: "none",
             width: "90%",
-            maxWidth: 720,
+            maxWidth: 740,
           }}
         >
           {state.subtitle && (
             <div
               style={{
-                background: "rgba(0,0,0,0.82)",
-                border: "1px solid rgba(255,255,255,0.14)",
-                padding: "8px 14px",
-                borderRadius: 6,
-                fontSize: 13,
+                fontSize: 15,
+                fontWeight: 600,
                 color: "#fafafa",
+                textShadow: "2px 2px 0 #000, -1px -1px 0 #000",
                 marginBottom: 8,
               }}
             >
               {state.subtitle}
             </div>
           )}
-          <div style={{ fontSize: 11, color: "#a1a1aa" }}>
-            Click screen to look • WASD Move • Shift Sprint • C Crouch • F Flashlight • E Interact • Tab Phone
+          <div style={{ fontSize: 11, color: "#a1a1aa", textShadow: "1px 1px 0 #000" }}>
+            Click look • WASD Move • Shift Sprint • C Crouch • F Flashlight • E Interact • Tab Missions • P Phone
           </div>
         </div>
       )}
 
+      {/* Indie Paper Mission Checklist on [Tab] */}
+      {checklistOpen && (
+        <div
+          onClick={() => setChecklistOpen(false)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(0,0,0,0.58)",
+            zIndex: 46,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <div className="indie-paper" onClick={(e) => e.stopPropagation()}>
+            <div className="indie-tape" />
+            <div
+              className="handwritten"
+              style={{
+                fontSize: 28,
+                fontWeight: 700,
+                color: "#1c1917",
+                lineHeight: 1.1,
+                marginBottom: 4,
+              }}
+            >
+              Tonight&apos;s Mission — Mile 47
+            </div>
+            <div
+              style={{
+                fontSize: 11,
+                color: "#78716c",
+                marginBottom: 16,
+                letterSpacing: 0.6,
+              }}
+            >
+              SHIFT NOTE • {formatClock(state.clockSeconds)} • PRESS [TAB] TO CLOSE
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              {missionItems.map((m) => (
+                <div
+                  key={m.id}
+                  className="handwritten"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 10,
+                    fontSize: 21,
+                    lineHeight: 1.25,
+                    color: m.done ? "#57534e" : "#1c1917",
+                    textDecoration: m.done ? "line-through" : "none",
+                  }}
+                >
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      width: 20,
+                      height: 20,
+                      border: "1.5px solid #44403c",
+                      borderRadius: 2,
+                      fontSize: 16,
+                      fontWeight: 700,
+                      color: m.done ? "#b91c1c" : "transparent",
+                      flexShrink: 0,
+                    }}
+                  >
+                    ✓
+                  </span>
+                  <span>{m.text}</span>
+                </div>
+              ))}
+            </div>
+
+            <div
+              className="handwritten"
+              style={{
+                marginTop: 18,
+                fontSize: 17,
+                color: "#991b1b",
+              }}
+            >
+              * Don&apos;t open the door after 2 AM if the breaker trips.
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Boxless Typewriter Dialogue */}
       {currentDialogue && (
         <div
           onClick={() => {
@@ -801,7 +977,8 @@ export function App() {
                 fontWeight: 700,
                 lineHeight: 1.4,
                 color: "#ffffff",
-                textShadow: "2px 2px 0 #000, -1px -1px 0 #000, 0 0 8px rgba(0,0,0,0.9)",
+                textShadow:
+                  "2px 2px 0 #000, -1px -1px 0 #000, 0 0 8px rgba(0,0,0,0.9)",
                 marginBottom: 14,
                 minHeight: 56,
               }}
@@ -809,7 +986,14 @@ export function App() {
               {currentDialogue.text.slice(0, typedChars)}
             </div>
             {typedChars >= currentDialogue.text.length && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start" }}>
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 6,
+                  alignItems: "flex-start",
+                }}
+              >
                 {currentDialogue.options.map((opt) => (
                   <button
                     key={opt.id}
@@ -839,6 +1023,7 @@ export function App() {
         </div>
       )}
 
+      {/* Smartphone Overlay [P] */}
       {state.phoneOpen && (
         <div
           style={{
@@ -884,7 +1069,7 @@ export function App() {
                   fontSize: 11,
                 }}
               >
-                Close [Tab]
+                Close [P]
               </button>
             </div>
 
@@ -970,8 +1155,8 @@ export function App() {
             DEAD HOUR: MILE 47
           </h1>
           <p style={{ maxWidth: 540, fontSize: 14, color: "#d4d4d8", lineHeight: 1.6, marginBottom: 28 }}>
-            Explore the Mile 47 mini-mart, restroom hallway, and breakroom. Talk to coworkers &amp;
-            travelers, uncover branching paths, and survive the blackout across 4 distinct endings.
+            Explore the Mile 47 diner, restroom hallway, and breakroom. Press [Tab] for your
+            handwritten shift checklist, survive random jumpscares, and unlock 4 distinct endings.
           </p>
           <div style={{ display: "flex", gap: 12 }}>
             <button

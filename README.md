@@ -33,8 +33,9 @@ You took the 2:00 AM graveyard shift at a lonely roadside mini-mart on Highway 4
 | `Shift` | Sprint (louder) |
 | `C` | Toggle Crouch (quieter + hide behind counter/rack) |
 | `F` | Toggle Flashlight |
-| `E` | Interact (Fridge, Register, Doors, Stranger) |
-| `Tab` / `P` | Open / Close Smartphone (`Call 911` during blackout) |
+| `E` | Interact (Fridge, Register, Doors, Stranger, Key, Breaker) |
+| `Tab` | Open / Close Indie Paper Mission Checklist |
+| `P` | Open / Close Smartphone (`Call 911` during blackout) |
 
 ---
 
