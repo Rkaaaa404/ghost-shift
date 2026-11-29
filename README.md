@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/media/banner.svg" alt="Ghost Shift. Line 3 stopped at 2:00 AM. Nobody was watching. The only witnesses are the machines, and one of them is lying." width="100%">
+  <img src="docs/media/banner.svg" alt="Ghost Shift. A browser detective game. Line 3 stopped at 02:00:05 and the night shift blames the motor. Prove what failed four minutes earlier." width="100%">
 </p>
 
 <p align="center">
