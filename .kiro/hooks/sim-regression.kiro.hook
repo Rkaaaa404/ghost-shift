@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "name": "Run Core Simulation, SCADA & GameState Tests on Edit",
+  "description": "Runs fast TypeScript check and simulation/checker tests whenever sim or ghost logic is edited.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": ["src/sim/**/*.ts", "src/ghost/**/*.ts"]
+  },
+  "then": {
+    "type": "runCommand",
+    "command": "npm run typecheck && npx vitest run src/sim/"
+  }
+}

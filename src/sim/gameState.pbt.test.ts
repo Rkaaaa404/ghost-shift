@@ -1,16 +1,19 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
+  canFlipFactoryOverride,
+  canUnlockBackGate,
   CHASE_CORRIDOR_HALF_W,
   computeNoiseLevel,
   createInitialState,
   formatClock,
+  getShiftProgress,
   planFallingFurniture,
   stepBlackoutSurvival,
   stepStamina,
 } from "./gameState";
 
-describe("Dead Hour: Mile 47 Property-Based Tests (fast-check)", () => {
+describe("Dead Hour: Mile 47 + Ghost Shift Property-Based Tests (fast-check)", () => {
   it("P1: computeNoiseLevel is always bounded within [0, 100]", () => {
     fc.assert(
       fc.property(
@@ -91,11 +94,23 @@ describe("Dead Hour: Mile 47 Property-Based Tests (fast-check)", () => {
     );
   });
 
-  it("P4: formatClock always outputs HH:MM:SS AM format", () => {
+  it("P4: formatClock always outputs HH:MM:SS AM/PM across 24h & multi-day shifts", () => {
     fc.assert(
-      fc.property(fc.integer({ min: 0, max: 86399 }), (sec) => {
+      fc.property(fc.integer({ min: 0, max: 200_000 }), (sec) => {
         const formatted = formatClock(sec);
-        expect(formatted).toMatch(/^\d{2}:\d{2}:\d{2} AM$/);
+        expect(formatted).toMatch(/^(0[1-9]|1[0-2]):[0-5]\d:[0-5]\d (AM|PM)$/);
+      })
+    );
+  });
+
+  it("P5: getShiftProgress always stays in HR 1..8 and 0..100%", () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 150_000 }), (sec) => {
+        const p = getShiftProgress(sec);
+        expect(p.hourNumber).toBeGreaterThanOrEqual(1);
+        expect(p.hourNumber).toBeLessThanOrEqual(8);
+        expect(p.percent).toBeGreaterThanOrEqual(0);
+        expect(p.percent).toBeLessThanOrEqual(100);
       })
     );
   });
@@ -124,10 +139,32 @@ describe("Dead Hour: Mile 47 Property-Based Tests (fast-check)", () => {
     fc.assert(
       fc.property(fc.integer({ min: -500, max: 500 }), (idx) => {
         const spec = planFallingFurniture(idx);
-        const leftSpace = (spec.offsetX - spec.halfW) - -CHASE_CORRIDOR_HALF_W;
+        const leftSpace = spec.offsetX - spec.halfW - -CHASE_CORRIDOR_HALF_W;
         const rightSpace = CHASE_CORRIDOR_HALF_W - (spec.offsetX + spec.halfW);
         expect(Math.max(leftSpace, rightSpace)).toBeGreaterThanOrEqual(1.2);
       })
+    );
+  });
+
+  it("P8: anti-shortcut ending gates strictly require their conjunction", () => {
+    fc.assert(
+      fc.property(
+        fc.boolean(),
+        fc.boolean(),
+        fc.boolean(),
+        fc.boolean(),
+        (frontDoorLocked, scadaSolved, hasSpareKey, hasGateCode) => {
+          const tasks = {
+            ...createInitialState().tasks,
+            frontDoorLocked,
+            scadaSolved,
+            hasSpareKey,
+            hasGateCode,
+          };
+          expect(canFlipFactoryOverride(tasks)).toBe(frontDoorLocked && scadaSolved);
+          expect(canUnlockBackGate(tasks)).toBe(hasSpareKey && hasGateCode);
+        }
+      )
     );
   });
 });

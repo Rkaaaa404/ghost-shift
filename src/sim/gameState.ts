@@ -7,6 +7,10 @@ export type GamePhase =
   | "survived"
   | "caught";
 
+export const SHIFT_START_SECONDS = 22 * 3600; // 10:00:00 PM
+export const SHIFT_END_SECONDS = 30 * 3600; // 06:00:00 AM (8-hour shift)
+export const GATE_PADLOCK_CODE = "4703";
+
 export const CHASE_CORRIDOR_CENTER_X = -30;
 export const CHASE_CORRIDOR_HALF_W = 2.2;
 export const CHASE_CORRIDOR_LENGTH = 68;
@@ -23,7 +27,8 @@ export type EndingReason =
   | "hero_breaker"
   | "caught_noise"
   | "caught_exposed"
-  | "caught_unlocked";
+  | "caught_unlocked"
+  | "caught_misdiagnosed";
 
 export interface PhoneMessage {
   id: string;
@@ -39,11 +44,12 @@ export interface DialogueOption {
   nextNodeId: string | null;
   suspicionDelta: number;
   grantKey?: boolean;
+  grantGateCode?: boolean;
 }
 
 export interface DialogueNode {
   id: string;
-  npcId: "maya" | "oldman" | "stranger";
+  npcId: "maya" | "oldman" | "foreman" | "stranger";
   speaker: string;
   text: string;
   options: DialogueOption[];
@@ -53,17 +59,21 @@ export interface ShiftTasks {
   talkedToMaya: boolean;
   fridgeRestocked: boolean;
   registerChecked: boolean;
-  talkedToOldMan: boolean;
   backDoorLocked: boolean;
-  frontDoorLocked: boolean;
+  talkedToForeman: boolean;
+  talkedToOldMan: boolean;
   hasSpareKey: boolean;
+  hasGateCode: boolean;
+  frontDoorLocked: boolean;
+  scadaSolved: boolean;
+  scadaWrongCount: number;
   breakerRestored: boolean;
   called911: boolean;
 }
 
 export interface GameState {
   phase: GamePhase;
-  clockSeconds: number; // starts at 01:45:00 -> 6300s
+  clockSeconds: number; // starts at 22:00:00 (10:00 PM) -> 30:00:00 (06:00 AM)
   tasks: ShiftTasks;
   fridgeOpen: boolean;
   flashlightOn: boolean;
@@ -73,7 +83,7 @@ export interface GameState {
   noiseLevel: number; // 0..100
   stalkerAlert: number; // 0..100
   stalkerDistance: number; // meters from player
-  blackoutSurvivalRemaining: number; // seconds until chase climax opens before True Ending
+  blackoutSurvivalRemaining: number; // seconds until Long Way chase climax opens
   stamina: number; // 0..100 for [Shift] sprint
   exhausted: boolean;
   chaseProgress: number; // 0..1 down the collapsing corridor
@@ -81,6 +91,7 @@ export interface GameState {
   strangerSuspicion: number;
   dialogueNodeId: string | null;
   phoneOpen: boolean;
+  scadaOpen: boolean;
   unreadCount: number;
   phoneMessages: PhoneMessage[];
   subtitle: string | null;
@@ -89,22 +100,22 @@ export interface GameState {
 }
 
 export const DIALOGUE_TREE: Record<string, DialogueNode> = {
-  // --- NPC 1: MAYA (Coworker in Yellow Shirt) ---
+  // --- NPC 1: MAYA (Evening Store Clerk) ---
   maya_intro: {
     id: "maya_intro",
     npcId: "maya",
     speaker: "Maya (Evening Shift)",
-    text: "Finally! Hey, I'm heading out. Restock the drink fridge, check the POS drawer, and lock the back exit in the breakroom hallway.",
+    text: "10 PM already—you're covering the 8-hour graveyard shift till 6 AM. Restock the fridge, balance the POS register, lock the breakroom exit, and check in with the Night Foreman inside Factory Line 3 out back.",
     options: [
       {
         id: "maya_ask_weird",
-        label: "\"Anything weird tonight before you leave?\"",
+        label: "\"Anything weird tonight in the store or Line 3?\"",
         nextNodeId: "maya_warn",
         suspicionDelta: 0,
       },
       {
         id: "maya_quick",
-        label: "\"Got it, drive safe Maya.\"",
+        label: "\"Got it. I'll handle the store & Line 3.\"",
         nextNodeId: "maya_bye",
         suspicionDelta: 0,
       },
@@ -114,11 +125,11 @@ export const DIALOGUE_TREE: Record<string, DialogueNode> = {
     id: "maya_warn",
     npcId: "maya",
     speaker: "Maya (Evening Shift)",
-    text: "Actually yeah—an older guy wandered in earlier, and there's a dark sedan idling near the pines. Oh, I left the Back Exit Spare Key on the breakroom table just in case.",
+    text: "Two things: Line 3 conveyor's rattling near the guide rail, and a dark sedan is idling near the pines. Also, I left the Rear Gate Spare Key on the breakroom table—just make sure you learn the padlock code from Arthur or the foreman.",
     options: [
       {
         id: "maya_thanks_key",
-        label: "\"Good to know. I'll grab the spare key from the breakroom.\"",
+        label: "\"Thanks Maya. I'll grab the spare key and check Line 3.\"",
         nextNodeId: null,
         suspicionDelta: 0,
       },
@@ -128,33 +139,84 @@ export const DIALOGUE_TREE: Record<string, DialogueNode> = {
     id: "maya_bye",
     npcId: "maya",
     speaker: "Maya (Evening Shift)",
-    text: "Text me if anything feels off. Also, the breaker box is in the breakroom hallway if the old lights trip.",
+    text: "Text me on [P] if the breaker trips. Remember: you can't reset the Factory Override until the Line 3 SCADA terminal clears the trip fault!",
     options: [
       {
         id: "maya_done",
-        label: "\"See you tomorrow.\"",
+        label: "\"See you at 6 AM.\"",
         nextNodeId: null,
         suspicionDelta: 0,
       },
     ],
   },
 
-  // --- NPC 2: OLD MAN (Lost Traveler in Blue Shirt) ---
+  // --- NPC 2: NIGHT FOREMAN (Line 3 Factory Shed) ---
+  foreman_intro: {
+    id: "foreman_intro",
+    npcId: "foreman",
+    speaker: "Ray (Line 3 Night Foreman)",
+    text: "Hey kid. Line 3 conveyor's running hot and something rattled near the guide rail. Look at the SCADA desk—Modbus registers 40001–40005 are logging live.",
+    options: [
+      {
+        id: "foreman_ask_plc",
+        label: "\"What do I do if Line 3 trips during my shift?\"",
+        nextNodeId: "foreman_plc",
+        suspicionDelta: 0,
+      },
+      {
+        id: "foreman_ask_gate",
+        label: "\"Is the rear factory loading gate unlocked?\"",
+        nextNodeId: "foreman_rattle",
+        suspicionDelta: 0,
+      },
+    ],
+  },
+  foreman_plc: {
+    id: "foreman_plc",
+    npcId: "foreman",
+    speaker: "Ray (Line 3 Night Foreman)",
+    text: "Don't blindly blame the motor overheat alarm! Rewind the SCADA replay before the trip, question the Belt and Logbook, and pin the three proofs in order. Only then will the Floodlight Override unlock.",
+    options: [
+      {
+        id: "foreman_done1",
+        label: "\"Understood. I'll watch the SCADA terminal.\"",
+        nextNodeId: null,
+        suspicionDelta: 0,
+      },
+    ],
+  },
+  foreman_rattle: {
+    id: "foreman_rattle",
+    npcId: "foreman",
+    speaker: "Ray (Line 3 Night Foreman)",
+    text: "Padlocked from outside—code's 4703, same as the depot tag. You'll still need Maya's spare key from the breakroom table to pull the deadbolt if you ever need to bolt through the pines.",
+    options: [
+      {
+        id: "foreman_done2",
+        label: "\"4703 plus the spare key. Got it.\"",
+        nextNodeId: null,
+        suspicionDelta: 0,
+        grantGateCode: true,
+      },
+    ],
+  },
+
+  // --- NPC 3: ARTHUR (Highway Traveler) ---
   oldman_intro: {
     id: "oldman_intro",
     npcId: "oldman",
     speaker: "Arthur (Highway Traveler)",
-    text: "Evening, son. My radiator's steaming on Mile 47... mind if I use your restroom down the tiled hall?",
+    text: "Evening, clerk. My radiator blew near Mile 47... mind if I use the restroom down the hall? Saw some factory lights flickering out back too.",
     options: [
       {
         id: "oldman_allow",
-        label: "\"Sure, down the left hallway. Watch the wet floor.\"",
+        label: "\"Sure, down the breakroom hall. Watch the wet floor.\"",
         nextNodeId: "oldman_restroom",
         suspicionDelta: 0,
       },
       {
         id: "oldman_ask_sedan",
-        label: "\"Did you see a dark sedan parked by the pines?\"",
+        label: "\"Did you see a dark sedan or loading gate outside?\"",
         nextNodeId: "oldman_warn",
         suspicionDelta: 0,
       },
@@ -164,13 +226,14 @@ export const DIALOGUE_TREE: Record<string, DialogueNode> = {
     id: "oldman_restroom",
     npcId: "oldman",
     speaker: "Arthur (Highway Traveler)",
-    text: "Appreciate it. By the way, a man in a green striped sweater was staring at your back door from the trees. Lock up tight.",
+    text: "Much obliged. Oh—a man in a green striped sweater was staring at your factory loading gate. Padlock tag outside read 4703 if you ever need out quick.",
     options: [
       {
         id: "oldman_bye",
-        label: "\"Thanks for the heads up, sir.\"",
+        label: "\"Thanks Arthur. Drive safe.\"",
         nextNodeId: null,
         suspicionDelta: 0,
+        grantGateCode: true,
       },
     ],
   },
@@ -178,33 +241,34 @@ export const DIALOGUE_TREE: Record<string, DialogueNode> = {
     id: "oldman_warn",
     npcId: "oldman",
     speaker: "Arthur (Highway Traveler)",
-    text: "Yeah... engine off, headlights off, driver just sitting there watching the counter. Don't open the front glass once I leave.",
+    text: "Engine off, headlights dark, watching your front glass. Lock up tight when I step out—and remember loading gate code 4703.",
     options: [
       {
         id: "oldman_bye2",
         label: "\"I'll lock up right away.\"",
         nextNodeId: null,
         suspicionDelta: 0,
+        grantGateCode: true,
       },
     ],
   },
 
-  // --- NPC 3: THE STRANGER (Green Striped Sweater) ---
+  // --- NPC 4: THE STRANGER (Green Striped Sweater) ---
   stranger_intro: {
     id: "stranger_intro",
     npcId: "stranger",
     speaker: "Stranger (Green Sweater)",
-    text: "...Working the graveyard shift alone? Quiet out here at Mile 47.",
+    text: "...Working the 8-hour shift alone? Line 3 conveyor out back sounds like it's about to tear itself apart.",
     options: [
       {
         id: "polite",
-        label: "\"Just covering till 6 AM. Need anything?\"",
+        label: "\"Everything's under control till 6 AM. Need anything?\"",
         nextNodeId: "stranger_chips",
         suspicionDelta: 0,
       },
       {
         id: "guarded",
-        label: "\"Cameras are recording. What do you want?\"",
+        label: "\"CCTV and PLC logs are recording. State your business.\"",
         nextNodeId: "stranger_cameras",
         suspicionDelta: 1,
       },
@@ -214,17 +278,17 @@ export const DIALOGUE_TREE: Record<string, DialogueNode> = {
     id: "stranger_chips",
     npcId: "stranger",
     speaker: "Stranger (Green Sweater)",
-    text: "Just these chips. Funny... your breakroom back door by the pines looked unlocked when I drove past.",
+    text: "Just these chips. Funny... your breakroom door into the factory looked awfully dark when I walked around back.",
     options: [
       {
         id: "check_later",
-        label: "\"It's locked now. That'll be $3.50.\"",
+        label: "\"Factory's restricted. That'll be $3.50.\"",
         nextNodeId: "stranger_depart",
         suspicionDelta: 0,
       },
       {
         id: "ask_car",
-        label: "\"Why were you driving behind the store?\"",
+        label: "\"Why were you snooping behind the depot?\"",
         nextNodeId: "stranger_depart_cold",
         suspicionDelta: 1,
       },
@@ -234,11 +298,11 @@ export const DIALOGUE_TREE: Record<string, DialogueNode> = {
     id: "stranger_cameras",
     npcId: "stranger",
     speaker: "Stranger (Green Sweater)",
-    text: "Relax, clerk. Those old VHS cams don't work when the breaker trips anyway. Keep the change.",
+    text: "Relax, clerk. Those old VHS cams and your motor relay won't last long once the thermal trip hits. Keep the change.",
     options: [
       {
         id: "finish_guarded",
-        label: "\"Leave. Store's closing for restock.\"",
+        label: "\"Get out. Store is locked for factory audit.\"",
         nextNodeId: "stranger_depart_cold",
         suspicionDelta: 1,
       },
@@ -248,7 +312,7 @@ export const DIALOGUE_TREE: Record<string, DialogueNode> = {
     id: "stranger_depart",
     npcId: "stranger",
     speaker: "Stranger (Green Sweater)",
-    text: "Stay safe in the dark, clerk. Don't forget where the breaker is.",
+    text: "See what fails first in Line 3, clerk. Don't blame the wrong machine in the dark.",
     options: [
       {
         id: "end_talk",
@@ -262,7 +326,7 @@ export const DIALOGUE_TREE: Record<string, DialogueNode> = {
     id: "stranger_depart_cold",
     npcId: "stranger",
     speaker: "Stranger (Green Sweater)",
-    text: "I'll be right outside if you change your mind about company.",
+    text: "I'll be right outside when the power cuts.",
     options: [
       {
         id: "end_talk_cold",
@@ -277,15 +341,19 @@ export const DIALOGUE_TREE: Record<string, DialogueNode> = {
 export function createInitialState(): GameState {
   return {
     phase: "title",
-    clockSeconds: 1 * 3600 + 45 * 60, // 01:45:00
+    clockSeconds: SHIFT_START_SECONDS, // 10:00:00 PM (start of 8-hour shift -> 06:00 AM)
     tasks: {
       talkedToMaya: false,
       fridgeRestocked: false,
       registerChecked: false,
-      talkedToOldMan: false,
       backDoorLocked: false,
-      frontDoorLocked: false,
+      talkedToForeman: false,
+      talkedToOldMan: false,
       hasSpareKey: false,
+      hasGateCode: false,
+      frontDoorLocked: false,
+      scadaSolved: false,
+      scadaWrongCount: 0,
       breakerRestored: false,
       called911: false,
     },
@@ -297,7 +365,7 @@ export function createInitialState(): GameState {
     noiseLevel: 0,
     stalkerAlert: 0,
     stalkerDistance: 25,
-    blackoutSurvivalRemaining: 25,
+    blackoutSurvivalRemaining: 32,
     stamina: 100,
     exhausted: false,
     chaseProgress: 0,
@@ -305,13 +373,14 @@ export function createInitialState(): GameState {
     strangerSuspicion: 0,
     dialogueNodeId: null,
     phoneOpen: false,
+    scadaOpen: false,
     unreadCount: 1,
     phoneMessages: [
       {
         id: "msg-boss-1",
         sender: "Mgr. Miller",
-        time: "01:44 AM",
-        text: "Talk to Maya before she leaves, restock the fridge, check the POS register, and lock the Breakroom Back Door.",
+        time: "10:00 PM",
+        text: "8-Hour Graveyard Shift (10 PM–6 AM). Talk to Maya, restock fridge, check POS, lock breakroom, and inspect Line 3 Factory Foreman out back.",
         unread: true,
       },
     ],
@@ -321,28 +390,63 @@ export function createInitialState(): GameState {
   };
 }
 
+/** Formats seconds-since-midnight (can exceed 86400 across midnight) as HH:MM:SS AM/PM. */
 export function formatClock(totalSeconds: number): string {
-  const s = Math.floor(totalSeconds) % 86400;
-  const hh = Math.floor(s / 3600);
+  const s = ((Math.floor(totalSeconds) % 86400) + 86400) % 86400;
+  const h24 = Math.floor(s / 3600);
   const mm = Math.floor((s % 3600) / 60);
   const ss = s % 60;
+  const ampm = h24 >= 12 ? "PM" : "AM";
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
   const pad = (n: number) => String(n).padStart(2, "0");
-  return `${pad(hh)}:${pad(mm)}:${pad(ss)} AM`;
+  return `${pad(h12)}:${pad(mm)}:${pad(ss)} ${ampm}`;
+}
+
+export function getShiftProgress(clockSeconds: number): {
+  hourNumber: number;
+  elapsedHours: number;
+  label: string;
+  percent: number;
+} {
+  const clamped = Math.max(SHIFT_START_SECONDS, Math.min(SHIFT_END_SECONDS, clockSeconds));
+  const elapsedHours = (clamped - SHIFT_START_SECONDS) / 3600;
+  const hourNumber = Math.min(8, Math.floor(elapsedHours) + 1);
+  const percent = Math.round((elapsedHours / 8) * 100);
+  return {
+    hourNumber,
+    elapsedHours,
+    label: `SHIFT HR ${hourNumber}/8`,
+    percent,
+  };
+}
+
+export function classifyShiftPace(clockSeconds: number): "SPEEDRUN (~3h Shift)" | "FULL 8H NIGHT SHIFT" {
+  const elapsedHours = Math.max(0, (clockSeconds - SHIFT_START_SECONDS) / 3600);
+  return elapsedHours <= 4.5 ? "SPEEDRUN (~3h Shift)" : "FULL 8H NIGHT SHIFT";
+}
+
+export function canUnlockBackGate(tasks: ShiftTasks): boolean {
+  return tasks.hasSpareKey && tasks.hasGateCode;
+}
+
+export function canFlipFactoryOverride(tasks: ShiftTasks): boolean {
+  return tasks.frontDoorLocked && tasks.scadaSolved;
 }
 
 export function getActiveObjective(state: GameState): string {
   switch (state.phase) {
     case "title":
-      return "Begin Night Shift at Mile 47";
+      return "Begin 8-Hour Night Shift (10 PM – 6 AM) at Mile 47";
     case "mundane": {
       if (!state.tasks.talkedToMaya) return "Talk to Maya at the counter [E]";
       const pending: string[] = [];
       if (!state.tasks.fridgeRestocked) pending.push("Restock Drinks Fridge [E]");
       if (!state.tasks.registerChecked) pending.push("Check POS Register [E]");
-      if (!state.tasks.backDoorLocked) pending.push("Lock Breakroom Back Door [E]");
+      if (!state.tasks.backDoorLocked) pending.push("Lock Breakroom Back Exit [E]");
+      if (!state.tasks.talkedToForeman) pending.push("Inspect Factory Line 3 & Talk to Foreman [E]");
       return pending.length > 0
-        ? `Checklist: ${pending[0]} (or grab Spare Key in Breakroom)`
-        : "Headlights outside... return to the main counter.";
+        ? `Shift Prep: ${pending[0]} (Press [Tab] for 4-Ending Guide)`
+        : "02:00 AM — Headlights outside! Return to the Store Counter.";
     }
     case "visitor":
       return state.dialogueNodeId
@@ -350,21 +454,28 @@ export function getActiveObjective(state: GameState): string {
         : "Speak with the Stranger in green at the counter [E]";
     case "blackout": {
       if (!state.tasks.frontDoorLocked) {
-        return "POWER CUT! Lock Front Glass Door [E] — or escape via Breakroom!";
+        return canUnlockBackGate(state.tasks)
+          ? "02:05 AM TRIP & BLACKOUT! Lock Front Door [E] — or bolt out Factory Loading Gate [E]!"
+          : "02:05 AM LINE 3 TRIP & BLACKOUT! Lock Front Glass Store Door [E]!";
       }
       if (state.tasks.called911) {
         return !state.isHidden || !state.crouching
           ? `HIDE & CROUCH [C]! Police ETA ${Math.ceil(state.blackoutSurvivalRemaining)}s`
           : `STAY SILENT! Police arriving in ${Math.ceil(state.blackoutSurvivalRemaining)}s`;
       }
-      return "Choose survival path: Call 911 [Tab] | Restore Breaker in Hallway [E] | Escape Back Door w/ Spare Key [E]";
+      if (!state.tasks.scadaSolved) {
+        return canUnlockBackGate(state.tasks)
+          ? "Branch: Diagnose Line 3 SCADA [E] in Factory OR Call 911 [P] OR Escape Loading Gate [E]"
+          : "Go to Factory Shed -> Inspect SCADA PLC Terminal [E] (or Call 911 [P])";
+      }
+      return "Line 3 Root Cause PROVEN! Flip Factory Override [E] OR Call 911 [P] for Dawn Rescue!";
     }
     case "chase":
       return state.exhausted
         ? `EXHAUSTED — KEEP WEAVING UNTIL STAMINA RECOVERS! (${Math.round(state.chaseProgress * 100)}%)`
-        : `HOLD [SHIFT] & SPRINT THROUGH THE COLLAPSING HALLWAY! (${Math.round(state.chaseProgress * 100)}%)`;
+        : `05:45 AM — HOLD [SHIFT] & SPRINT THROUGH THE COLLAPSING CORRIDOR! (${Math.round(state.chaseProgress * 100)}%)`;
     case "survived":
-      return "Shift Survived — Tape Recovered.";
+      return "06:00 AM — Shift Completed. Tape Recovered.";
     case "caught":
       return "SIGNAL LOST — VHS TAPE CORRUPTED";
   }
@@ -375,7 +486,8 @@ export function allMundaneTasksDone(tasks: ShiftTasks): boolean {
     tasks.talkedToMaya &&
     tasks.fridgeRestocked &&
     tasks.registerChecked &&
-    tasks.backDoorLocked
+    tasks.backDoorLocked &&
+    tasks.talkedToForeman
   );
 }
 
@@ -400,13 +512,19 @@ export function triggerEnding(
   reason: EndingReason
 ): GameState {
   const isCaught = endingId === "caught_stalker";
+  const finalClock =
+    endingId === "survived_911"
+      ? Math.max(state.clockSeconds, SHIFT_END_SECONDS) // 06:00 AM Dawn
+      : state.clockSeconds;
   return {
     ...state,
     phase: isCaught ? "caught" : "survived",
+    clockSeconds: finalClock,
     endingId,
     endingReason: reason,
     dialogueNodeId: null,
     phoneOpen: false,
+    scadaOpen: false,
   };
 }
 
@@ -440,14 +558,15 @@ export function stepBlackoutSurvival(
   if (state.tasks.called911) {
     remaining = Math.max(0, remaining - dt);
     if (remaining <= 0) {
-      // Launch Long Way Corridor Chase right before the True Ending!
       return {
         ...state,
         phase: "chase",
+        clockSeconds: Math.max(state.clockSeconds, 29 * 3600 + 45 * 60), // 05:45 AM
         flashlightOn: true,
         crouching: false,
         dialogueNodeId: null,
         phoneOpen: false,
+        scadaOpen: false,
         noiseLevel,
         stalkerAlert: nextAlert,
         blackoutSurvivalRemaining: 0,
@@ -456,7 +575,7 @@ export function stepBlackoutSurvival(
         chaseProgress: 0,
         chaseChaserGap: 14.5,
         subtitle:
-          "02:18 AM — SERVICE CORRIDOR UNLOCKED! HOLD [SHIFT] & RUN FROM THE ENTITY!",
+          "05:45 AM — SERVICE CORRIDOR UNLOCKED! HOLD [SHIFT] & OUTRUN THE ENTITY TO DAWN!",
       };
     }
   }
@@ -466,7 +585,7 @@ export function stepBlackoutSurvival(
     noiseLevel,
     stalkerAlert: Math.min(100, nextAlert),
     blackoutSurvivalRemaining: remaining,
-    clockSeconds: state.clockSeconds + dt,
+    clockSeconds: state.clockSeconds + dt * 45,
   };
 }
 
@@ -529,7 +648,9 @@ const OBSTACLE_PATTERNS: ChaseObstacleSpec[] = [
 
 /** Plans a weaveable falling furniture obstacle inside the Long Way corridor. */
 export function planFallingFurniture(index: number): ChaseObstacleSpec {
-  const safeIdx = ((Math.floor(index) % OBSTACLE_PATTERNS.length) + OBSTACLE_PATTERNS.length) % OBSTACLE_PATTERNS.length;
+  const safeIdx =
+    ((Math.floor(index) % OBSTACLE_PATTERNS.length) + OBSTACLE_PATTERNS.length) %
+    OBSTACLE_PATTERNS.length;
   return OBSTACLE_PATTERNS[safeIdx];
 }
 
@@ -562,6 +683,6 @@ export function stepChaseSequence(
     ...state,
     chaseProgress: progress,
     chaseChaserGap: gap,
-    clockSeconds: state.clockSeconds + Math.max(0, params.dt),
+    clockSeconds: state.clockSeconds + Math.max(0, params.dt) * 20,
   };
 }

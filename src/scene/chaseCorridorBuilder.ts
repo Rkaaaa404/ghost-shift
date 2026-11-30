@@ -5,6 +5,7 @@ import {
   CHASE_CORRIDOR_LENGTH,
   type ChaseObstacleSpec,
 } from "../sim/gameState";
+import { loadRiggedFirstPersonArms, type RiggedFirstPersonArms } from "./gltfLoader";
 import { createRoundedBoxGeometry } from "./propsBuilder";
 
 export interface ActiveChaseObstacle {
@@ -33,7 +34,6 @@ export interface ChaseCorridorRig {
  */
 export function buildChaseCorridor(
   scene: THREE.Scene,
-  loader: THREE.TextureLoader,
   floorMat: THREE.Material,
   ceilingMat: THREE.Material,
   wallMat: THREE.Material
@@ -134,30 +134,48 @@ export function buildChaseCorridor(
   exitPoliceLight.position.set(cx, 2.2, -len + 4.0);
   group.add(exitDoor, exitSign, exitPoliceLight);
 
-  // Creepy Jumpsuit Hallway Killer billboard + rim glow
+  // Real 3D horror chaser mount point (populated with rigged readyplayer.glb horrorEntity in WorldCanvas)
   const chaser = new THREE.Group();
-  const tex = loader.load("/assets/ghost_jumpsuit.png");
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.magFilter = THREE.NearestFilter;
-
-  const chaserMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.36, 2.04),
-    new THREE.MeshBasicMaterial({
-      map: tex,
-      transparent: true,
-      alphaTest: 0.1,
-      side: THREE.DoubleSide,
-    })
-  );
-  chaserMesh.position.y = 1.02;
-  const chaserGlow = new THREE.PointLight(0xef4444, 3.5, 6.5, 1.6);
-  chaserGlow.position.set(0, 1.6, -0.4);
-  chaser.add(chaserMesh, chaserGlow);
-  chaser.position.set(cx, 0, 10);
+  const chaserGlow = new THREE.PointLight(0xef4444, 4.2, 7.5, 1.5);
+  chaserGlow.position.set(0, 1.65, 0.45);
+  chaser.add(chaserGlow);
+  chaser.position.set(cx, 0, 14);
   group.add(chaser);
 
   scene.add(group);
   return { group, lights, chaser, exitPoliceLight };
+}
+
+export interface FirstPersonHandsRig {
+  root: THREE.Group;
+  update: (
+    timeMs: number,
+    isMoving: boolean,
+    isSprinting: boolean,
+    exhausted: boolean,
+    showLeftArm: boolean
+  ) => void;
+}
+
+/**
+ * Loads real sculpted, bone-rigged 3D first-person arms & articulated hands from readyplayer.glb
+ * mounted to the player camera (zero primitive cylinder/box/capsule hands).
+ */
+export function buildFirstPersonChaseHands(): FirstPersonHandsRig {
+  const root = new THREE.Group();
+  let rigged: RiggedFirstPersonArms | null = null;
+
+  loadRiggedFirstPersonArms((loaded) => {
+    rigged = loaded;
+    root.add(loaded.root);
+  });
+
+  return {
+    root,
+    update: (timeMs, isMoving, isSprinting, exhausted, showLeftArm) => {
+      rigged?.updateMotion(timeMs, isMoving, isSprinting, exhausted, showLeftArm);
+    },
+  };
 }
 
 /** Builds a detailed multi-part 3D falling furniture obstacle matching ChaseObstacleSpec. */

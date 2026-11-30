@@ -2,13 +2,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { MicStealthSensor } from "./audio/micSensor";
 import { soundEngine } from "./audio/soundEngine";
 import { WorldCanvas, type InteractTarget } from "./scene/WorldCanvas";
+import { ScadaTerminalModal } from "./ui/ScadaTerminalModal";
 import {
   allMundaneTasksDone,
+  canFlipFactoryOverride,
+  canUnlockBackGate,
+  classifyShiftPace,
   computeNoiseLevel,
   createInitialState,
   DIALOGUE_TREE,
   formatClock,
   getActiveObjective,
+  getShiftProgress,
   stepBlackoutSurvival,
   stepChaseSequence,
   stepStamina,
@@ -65,22 +70,23 @@ export function App() {
       return {
         ...base,
         phase: "visitor",
-        clockSeconds: 2 * 3600,
+        clockSeconds: 26 * 3600, // 02:00:00 AM
         tasks: {
           ...base.tasks,
           talkedToMaya: true,
           fridgeRestocked: true,
           registerChecked: true,
           backDoorLocked: true,
+          talkedToForeman: true,
         },
-        subtitle: 'Stranger: "Quiet out here at Mile 47..."',
+        subtitle: 'Stranger: "Line 3 out back sounds ready to tear itself apart..."',
       };
     }
     if (mode === "blackout") {
       return {
         ...base,
         phase: "blackout",
-        clockSeconds: 2 * 3600 + 15 * 60,
+        clockSeconds: 26 * 3600 + 5 * 60, // 02:05:00 AM
         flashlightOn: true,
         tasks: {
           ...base.tasks,
@@ -88,18 +94,22 @@ export function App() {
           fridgeRestocked: true,
           registerChecked: true,
           backDoorLocked: true,
+          talkedToForeman: true,
         },
         phoneOpen:
           typeof window !== "undefined" &&
           new URLSearchParams(window.location.search).get("phone") === "1",
-        subtitle: "POWER CUT! Lock the Front Glass Door [E]!",
+        scadaOpen:
+          typeof window !== "undefined" &&
+          new URLSearchParams(window.location.search).get("scada") === "1",
+        subtitle: "02:05 AM LINE 3 TRIP & BLACKOUT! Lock Front Glass Store Door [E]!",
       };
     }
     if (mode === "chase") {
       return {
         ...base,
         phase: "chase",
-        clockSeconds: 2 * 3600 + 18 * 60,
+        clockSeconds: 29 * 3600 + 45 * 60, // 05:45:00 AM
         flashlightOn: true,
         stamina: 100,
         exhausted: false,
@@ -111,11 +121,13 @@ export function App() {
           fridgeRestocked: true,
           registerChecked: true,
           backDoorLocked: true,
+          talkedToForeman: true,
+          scadaSolved: true,
           frontDoorLocked: true,
           called911: true,
         },
         subtitle:
-          "02:18 AM — POLICE AT THE SERVICE EXIT! HOLD [SHIFT] TO SPRINT DOWN THE COLLAPSING HALLWAY!",
+          "05:45 AM — POLICE AT THE SERVICE EXIT! HOLD [SHIFT] TO SPRINT DOWN THE COLLAPSING CORRIDOR!",
       };
     }
     if (
@@ -193,7 +205,7 @@ export function App() {
       ...createInitialState(),
       phase: "mundane",
       subtitle:
-        "01:45 AM — Press [Tab] for Tonight's Mission list. Talk to Maya [E] first.",
+        "10:00 PM (Hour 1/8) — Press [Tab] for Shift Checklist & 4-Ending Tree. Talk to Maya [E] first.",
     }));
   }, []);
 
@@ -262,6 +274,16 @@ export function App() {
         }
 
         if (
+          target === "foreman" &&
+          !prev.tasks.talkedToForeman &&
+          !prev.dialogueNodeId
+        ) {
+          soundEngine.playClick(430);
+          document.exitPointerLock?.();
+          return { ...prev, dialogueNodeId: "foreman_intro" };
+        }
+
+        if (
           target === "oldman" &&
           !prev.tasks.talkedToOldMan &&
           !prev.dialogueNodeId
@@ -281,37 +303,80 @@ export function App() {
           return { ...prev, dialogueNodeId: "stranger_intro" };
         }
 
+        if (target === "scada") {
+          soundEngine.playPhonePing();
+          document.exitPointerLock?.();
+          return { ...prev, scadaOpen: true, phoneOpen: false };
+        }
+
         if (target === "spare_key" && !prev.tasks.hasSpareKey) {
           soundEngine.playClick(760);
           setTimeout(() => triggerJumpscareEvent("pickup_key"), 250);
           return {
             ...prev,
             tasks: { ...prev.tasks, hasSpareKey: true },
-            subtitle: "Picked up Back Exit Spare Key from the breakroom table!",
+            subtitle:
+              "Picked up Rear Gate Spare Key! Learn the 4-digit padlock code from Arthur or Ray.",
           };
         }
 
         if (
-          target === "breaker" &&
+          target === "factory_override" &&
           prev.phase === "blackout" &&
           !prev.tasks.breakerRestored
         ) {
-          if (!prev.tasks.frontDoorLocked) {
+          if (!canFlipFactoryOverride(prev.tasks)) {
             soundEngine.playClick(160);
             return {
               ...prev,
-              subtitle: "Too risky! Lock the Front Glass Door [E] first!",
+              subtitle: !prev.tasks.frontDoorLocked
+                ? "Lock the Front Glass Store Door [E] first!"
+                : "Interlock Locked! Prove Line 3 root cause on the SCADA Terminal [E] first!",
             };
           }
           soundEngine.playSiren();
+          soundEngine.stopChaseBgm();
           return triggerEnding(
             {
               ...prev,
+              clockSeconds: Math.max(prev.clockSeconds, 28 * 3600 + 30 * 60),
               tasks: { ...prev.tasks, breakerRestored: true },
             },
             "hero_breaker",
             "hero_breaker"
           );
+        }
+
+        if (target === "breaker") {
+          soundEngine.playClick(180);
+          return {
+            ...prev,
+            subtitle:
+              "Sub-panel dead. Diagnose Line 3 SCADA & flip Factory Override in the Factory Shed!",
+          };
+        }
+
+        if (target === "back_gate") {
+          if (prev.phase === "blackout" && canUnlockBackGate(prev.tasks)) {
+            soundEngine.playDoorOpenClose();
+            soundEngine.stopChaseBgm();
+            return triggerEnding(
+              {
+                ...prev,
+                clockSeconds: Math.max(prev.clockSeconds, 25 * 3600), // ~01:00 AM Speedrun (~3h shift)
+              },
+              "escaped_backdoor",
+              "escaped_backdoor"
+            );
+          }
+          soundEngine.playClick(180);
+          return {
+            ...prev,
+            subtitle:
+              prev.phase !== "blackout"
+                ? "Factory Loading Gate padlocked (Spare Key + Code 4703 needed in emergency)."
+                : "Locked! Need Spare Key (Breakroom) + Padlock Code (Arthur or Foreman).",
+          };
         }
 
         if (target === "fridge") {
@@ -323,6 +388,7 @@ export function App() {
           return {
             ...prev,
             fridgeOpen: nextOpen,
+            clockSeconds: prev.clockSeconds + 1800,
             tasks: { ...prev.tasks, fridgeRestocked: true },
             subtitle: nextOpen
               ? "Drink fridge opened. Cold air hits your face..."
@@ -335,6 +401,7 @@ export function App() {
           setTimeout(() => triggerJumpscareEvent("register_checked"), 450);
           return {
             ...prev,
+            clockSeconds: prev.clockSeconds + 1800,
             tasks: { ...prev.tasks, registerChecked: true },
             subtitle: "POS Register balanced: $142.50 in drawer.",
           };
@@ -342,15 +409,12 @@ export function App() {
 
         if (target === "back_door") {
           soundEngine.playDoorOpenClose();
-          if (prev.phase === "blackout" && prev.tasks.hasSpareKey) {
-            soundEngine.stopChaseBgm();
-            return triggerEnding(prev, "escaped_backdoor", "escaped_backdoor");
-          }
           if (prev.tasks.backDoorLocked) return prev;
           return {
             ...prev,
+            clockSeconds: prev.clockSeconds + 1800,
             tasks: { ...prev.tasks, backDoorLocked: true },
-            subtitle: "Breakroom back exit deadbolt locked.",
+            subtitle: "Breakroom back exit deadbolt locked. Enter Factory Line 3 through the west door!",
           };
         }
 
@@ -362,7 +426,7 @@ export function App() {
             tasks: { ...prev.tasks, frontDoorLocked: true },
             subtitle:
               prev.phase === "blackout"
-                ? "Front door locked! Press [P] to Call 911, flip Breaker, or Escape w/ Key!"
+                ? "Front glass door deadbolted! Now choose: Factory SCADA [E], Call 911 [P], or Loading Gate [E]."
                 : "Front door locked.",
           };
         }
@@ -379,22 +443,36 @@ export function App() {
       const node = prev.dialogueNodeId ? DIALOGUE_TREE[prev.dialogueNodeId] : null;
       const nextSuspicion = prev.strangerSuspicion + opt.suspicionDelta;
 
+      const grantCode = opt.grantGateCode ? true : prev.tasks.hasGateCode;
+
       if (opt.nextNodeId === null) {
         if (node?.npcId === "maya") {
           return {
             ...prev,
             dialogueNodeId: null,
-            tasks: { ...prev.tasks, talkedToMaya: true },
+            clockSeconds: prev.clockSeconds + 1800,
+            tasks: { ...prev.tasks, talkedToMaya: true, hasGateCode: grantCode },
             subtitle:
-              "Maya headed out. Press [Tab] to review Tonight's Mission checklist.",
+              "Maya headed out. Finish store chores & inspect Line 3 Factory Foreman out back [Tab].",
+          };
+        }
+        if (node?.npcId === "foreman") {
+          return {
+            ...prev,
+            dialogueNodeId: null,
+            clockSeconds: prev.clockSeconds + 2400,
+            tasks: { ...prev.tasks, talkedToForeman: true, hasGateCode: grantCode },
+            subtitle: grantCode
+              ? "Ray shared Gate Code 4703 and warned about Line 3 SCADA! Head back to counter."
+              : "Ray briefed you on Line 3 PLC Modbus registers and headed out.",
           };
         }
         if (node?.npcId === "oldman") {
           return {
             ...prev,
             dialogueNodeId: null,
-            tasks: { ...prev.tasks, talkedToOldMan: true },
-            subtitle: "Arthur warned you about the dark sedan and walked out.",
+            tasks: { ...prev.tasks, talkedToOldMan: true, hasGateCode: grantCode },
+            subtitle: "Arthur warned you about the dark sedan and shared Loading Gate Code 4703.",
           };
         }
         return {
@@ -402,13 +480,14 @@ export function App() {
           dialogueNodeId: null,
           strangerSuspicion: nextSuspicion,
           subtitle:
-            "He walked out to his sedan... wait—why didn't the engine start?",
+            "He walked out toward his sedan... wait—Line 3 motor relay is screaming!",
         };
       }
 
       return {
         ...prev,
         dialogueNodeId: opt.nextNodeId,
+        tasks: { ...prev.tasks, hasGateCode: grantCode },
         strangerSuspicion: nextSuspicion,
       };
     });
@@ -446,6 +525,9 @@ export function App() {
         setState((prev) => ({ ...prev, flashlightOn: !prev.flashlightOn }));
       } else if (e.code === "KeyC") {
         setState((prev) => ({ ...prev, crouching: !prev.crouching }));
+      } else if (e.code === "Escape") {
+        setChecklistOpen(false);
+        setState((prev) => ({ ...prev, phoneOpen: false, scadaOpen: false }));
       } else if (e.code === "Tab") {
         e.preventDefault();
         soundEngine.playClick(380);
@@ -500,7 +582,7 @@ export function App() {
           return {
             ...prev,
             phase: "visitor",
-            clockSeconds: 2 * 3600,
+            clockSeconds: 26 * 3600, // 02:00:00 AM (Hour 5/8)
             unreadCount: prev.unreadCount + 1,
             phoneMessages: [
               ...prev.phoneMessages,
@@ -513,24 +595,24 @@ export function App() {
               },
             ],
             subtitle:
-              "Door chime rings... A man in a green striped sweater walks toward the counter.",
+              "02:00 AM — Door chime rings... A man in a green striped sweater walks toward the counter.",
           };
         }
 
         if (
           prev.phase === "visitor" &&
           prev.dialogueNodeId === null &&
-          prev.subtitle?.includes("didn't the engine start")
+          prev.subtitle?.includes("motor relay is screaming")
         ) {
           soundEngine.playPowerCut();
           soundEngine.startChaseBgm();
           return {
             ...prev,
             phase: "blackout",
-            clockSeconds: 2 * 3600 + 15 * 60,
+            clockSeconds: 26 * 3600 + 5 * 60, // 02:05:00 AM
             flashlightOn: true,
             subtitle:
-              "POWER CUT! Lock Front Glass Door [E], or escape via Breakroom!",
+              "02:05 AM LINE 3 TRIP & BLACKOUT! Lock Front Door [E], then inspect SCADA [E] in Factory!",
           };
         }
 
@@ -645,45 +727,52 @@ export function App() {
     state.phase === "survived" ||
     state.phase === "caught" ||
     state.phoneOpen ||
+    state.scadaOpen ||
     checklistOpen ||
     currentDialogue !== null;
 
   const endingInfo = state.endingId ? ENDING_COPY[state.endingId] : null;
+  const shiftProgress = getShiftProgress(state.clockSeconds);
 
   const missionItems = [
     {
       id: "maya",
-      text: "Check in with Maya at the counter",
+      text: "Talk to Maya at the Store Counter [E]",
       done: state.tasks.talkedToMaya,
     },
     {
       id: "fridge",
-      text: "Open & restock the cold drinks fridge",
+      text: "Open & restock the cold drinks fridge [E]",
       done: state.tasks.fridgeRestocked,
     },
     {
       id: "register",
-      text: "Verify POS Register drawer ($142.50)",
+      text: "Verify POS Register drawer ($142.50) [E]",
       done: state.tasks.registerChecked,
     },
     {
       id: "backdoor",
-      text: "Lock the Breakroom Back Exit deadbolt",
+      text: "Lock the Breakroom Back Exit deadbolt [E]",
       done: state.tasks.backDoorLocked,
     },
     {
-      id: "sparekey",
-      text: "Find Spare Key on Breakroom table (optional)",
-      done: state.tasks.hasSpareKey,
+      id: "foreman",
+      text: "Inspect Factory Line 3 out back & talk to Ray [E]",
+      done: state.tasks.talkedToForeman,
+    },
+    {
+      id: "scada",
+      text: "Diagnose Line 3 Modbus fault on SCADA Terminal [E]",
+      done: state.tasks.scadaSolved,
     },
     {
       id: "frontdoor",
-      text: "Lock Front Glass Door if power cuts",
+      text: "Deadbolt Front Glass Store Door if power cuts [E]",
       done: state.tasks.frontDoorLocked,
     },
     {
       id: "survive",
-      text: "Call 911 [P], flip Breaker, or Escape alive",
+      text: "Survive till Dawn (911 + Chase / Override / Gate 4703)",
       done: state.tasks.called911 || state.tasks.breakerRestored || state.phase === "survived",
     },
   ];
@@ -704,7 +793,10 @@ export function App() {
         crouching={state.crouching}
         talkedToMaya={state.tasks.talkedToMaya}
         talkedToOldMan={state.tasks.talkedToOldMan}
+        talkedToForeman={state.tasks.talkedToForeman}
         hasSpareKey={state.tasks.hasSpareKey}
+        hasGateCode={state.tasks.hasGateCode}
+        scadaSolved={state.tasks.scadaSolved}
         breakerRestored={state.tasks.breakerRestored}
         frontDoorLocked={state.tasks.frontDoorLocked}
         backDoorLocked={state.tasks.backDoorLocked}
@@ -720,22 +812,7 @@ export function App() {
         onMotionSample={handleMotionSample}
       />
 
-      {(state.phase === "chase" ||
-        director.activeJumpscare?.id === "hallway_jumpsuit") && (
-        <>
-          <div className="chase-flashlight-tunnel" />
-          <img
-            src="/assets/pov_hand_left.png"
-            alt=""
-            className="pov-hand pov-hand-left"
-          />
-          <img
-            src="/assets/pov_hand_right.png"
-            alt=""
-            className="pov-hand pov-hand-right"
-          />
-        </>
-      )}
+      {state.phase === "chase" && <div className="chase-flashlight-tunnel" />}
 
       <div className="vhs-scanlines" />
       <div className="vhs-vignette" />
@@ -748,15 +825,17 @@ export function App() {
               zIndex: 23,
               pointerEvents: "none",
               background:
-                "radial-gradient(circle, rgba(239,68,68,0.2) 15%, rgba(127,29,29,0.68) 100%)",
+                "radial-gradient(circle, rgba(239,68,68,0.16) 15%, rgba(127,29,29,0.62) 100%)",
               mixBlendMode: "screen",
             }}
           />
-          <img
-            src={director.activeJumpscare.ghostImage}
-            alt="Jumpscare Apparition"
-            className="jumpscare-ghost-img"
-          />
+          {director.activeJumpscare.id !== "hallway_jumpsuit" && (
+            <img
+              src={director.activeJumpscare.ghostImage}
+              alt="Jumpscare Apparition"
+              className="jumpscare-ghost-img"
+            />
+          )}
         </>
       )}
 
@@ -786,16 +865,26 @@ export function App() {
             <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
               <span className="rec-dot" />
               <span style={{ color: "#f87171", fontWeight: 700 }}>REC</span>
-              <span style={{ color: "#a1a1aa" }}>CAM-01 • MILE 47</span>
+              <span style={{ color: "#a1a1aa" }}>MILE 47 + LINE 3</span>
               <span style={{ color: "#fde047", marginLeft: 8 }}>
                 {formatClock(state.clockSeconds)}
+              </span>
+              <span style={{ color: "#6ad8ff", marginLeft: 6, fontSize: 11 }}>
+                ({shiftProgress.label})
               </span>
             </div>
             <div style={{ marginTop: 6, fontSize: 13, color: "#e4e4e7" }}>
               {getActiveObjective(state)}
             </div>
             <div style={{ marginTop: 4, fontSize: 11, color: "#94a3b8" }}>
-              SCARE ENCOUNTERS: {director.triggeredIds.length} / 7
+              SCARES: {director.triggeredIds.length}/7 • SCADA:{" "}
+              <span style={{ color: state.tasks.scadaSolved ? "#34d399" : "#fbbf24" }}>
+                {state.tasks.scadaSolved ? "VERIFIED" : "PENDING"}
+              </span>{" "}
+              • GATE CODE:{" "}
+              <span style={{ color: state.tasks.hasGateCode ? "#34d399" : "#94a3b8" }}>
+                {state.tasks.hasGateCode ? "4703" : "UNKNOWN"}
+              </span>
             </div>
           </div>
 
@@ -1093,15 +1182,62 @@ export function App() {
             <div
               className="handwritten"
               style={{
-                marginTop: 18,
-                fontSize: 17,
-                color: "#991b1b",
+                marginTop: 14,
+                paddingTop: 10,
+                borderTop: "1px dashed rgba(68,64,60,0.45)",
+                fontSize: 16,
+                color: "#292524",
+                lineHeight: 1.35,
               }}
             >
-              * Don&apos;t open the door after 2 AM if the breaker trips.
+              <strong style={{ color: "#991b1b" }}>4-ENDING BRANCH TREE (10 PM – 6 AM):</strong>
+              <div>1. True Rescue: Solve SCADA + Lock Door + Call 911 [P] + Outrun Corridor</div>
+              <div>2. Factory Override: Solve Line 3 SCADA + Flip Factory Override Breaker</div>
+              <div>3. Speedrun Escape (~3h): Get Spare Key + Code (4703) + Rear Loading Gate</div>
+              <div>4. Signal Lost: Misdiagnose SCADA twice, make noise, or get caught</div>
             </div>
           </div>
         </div>
+      )}
+
+      {state.scadaOpen && (
+        <ScadaTerminalModal
+          solved={state.tasks.scadaSolved}
+          onSolve={() => {
+            soundEngine.playPhonePing();
+            setState((prev) => ({
+              ...prev,
+              tasks: { ...prev.tasks, scadaSolved: true },
+              subtitle:
+                "LINE 3 CONVEYOR JAM VERIFIED! Factory Floodlight Override & Dawn Rescue unlocked!",
+            }));
+          }}
+          onWrongVerdict={() => {
+            soundEngine.playJumpscare("shriek");
+            setState((prev) => {
+              const wrongCount = prev.tasks.scadaWrongCount + 1;
+              if (wrongCount >= 2 && prev.phase === "blackout") {
+                return triggerEnding(
+                  {
+                    ...prev,
+                    scadaOpen: false,
+                    tasks: { ...prev.tasks, scadaWrongCount: wrongCount },
+                  },
+                  "caught_stalker",
+                  "caught_misdiagnosed"
+                );
+              }
+              return {
+                ...prev,
+                stalkerAlert: Math.min(95, prev.stalkerAlert + 35),
+                tasks: { ...prev.tasks, scadaWrongCount: wrongCount },
+                subtitle:
+                  "CONTRADICTED! False alarm klaxon drew the entity closer — rewind to 01:56:10!",
+              };
+            });
+          }}
+          onClose={() => setState((prev) => ({ ...prev, scadaOpen: false }))}
+        />
       )}
 
       {/* Boxless Typewriter Dialogue */}
@@ -1350,14 +1486,15 @@ export function App() {
           }}
         >
           <div style={{ fontSize: 12, color: "#f87171", letterSpacing: 3, marginBottom: 8 }}>
-            KIROWEEN 2026 • 3D FIRST-PERSON VHS HORROR • 4 ENDINGS
+            KIROWEEN 2026 (FRANKENSTEIN) • STORE + FACTORY LINE 3 • 8-HOUR SHIFT
           </div>
           <h1 style={{ fontSize: 44, fontWeight: 700, letterSpacing: 2, marginBottom: 12 }}>
             DEAD HOUR: MILE 47
           </h1>
-          <p style={{ maxWidth: 540, fontSize: 14, color: "#d4d4d8", lineHeight: 1.6, marginBottom: 28 }}>
-            Explore the Mile 47 diner, restroom hallway, and breakroom. Press [Tab] for your
-            handwritten shift checklist, survive random jumpscares, and unlock 4 distinct endings.
+          <p style={{ maxWidth: 560, fontSize: 14, color: "#d4d4d8", lineHeight: 1.6, marginBottom: 28 }}>
+            Survive the 8-hour graveyard shift (10 PM–6 AM) across the Mile 47 store and connected
+            Line 3 factory shed. Diagnose real Modbus PLC telemetry, hide with live mic stealth,
+            and unlock 4 branching endings.
           </p>
           <div style={{ display: "flex", gap: 12 }}>
             <button
@@ -1414,7 +1551,7 @@ export function App() {
               marginBottom: 10,
             }}
           >
-            {endingInfo.badge}
+            {endingInfo.badge} • {classifyShiftPace(state.clockSeconds)} ({formatClock(state.clockSeconds)})
           </div>
           <h2 style={{ fontSize: 36, fontWeight: 700, marginBottom: 12 }}>
             {endingInfo.title}

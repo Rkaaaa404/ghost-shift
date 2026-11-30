@@ -1,15 +1,16 @@
-# Requirements: DEAD HOUR: MILE 47
+# Requirements: DEAD HOUR: MILE 47 × GHOST SHIFT
 
-## 1. First-Person Exploration & Physics
-- **R1.1**: The player SHALL move freely in 1st-person POV (`WASD` / Arrows, Mouse Look via PointerLock or Drag fallback) inside the Mile 47 convenience store.
-- **R1.2**: The player SHALL NOT pass through walls, the POS counter, snack aisles, or the drink fridge (AABB collision).
-- **R1.3**: The player SHALL be able to toggle Crouch (`C`), Sprint (`Shift`), Flashlight (`F`), and Interact (`E`).
+## 1. Unified Store + Factory Line 3 Exploration
+- **R1.1**: The player SHALL move freely in 1st-person POV (`WASD` / Arrows, PointerLock or Drag look) across the Mile 47 Storefront (with clearly framed double glass entrance & neon `OPEN 24H` sign), Breakroom, and connected Line 3 Factory Shed (`x = -23.2..-11.8`).
+- **R1.2**: Seated customers inside diner booths SHALL sit with hips flush on the `y = 0.42` bench cushions, unique faces, and natural animations; standing/roaming NPCs SHALL have distinct faces and smooth motion.
+- **R1.3**: First-person hands SHALL render real rigged 3D forearm+hand+finger geometry from `readyplayer.glb` rather than primitive cylinders/boxes.
 
-## 2. Mundane-to-Tense Horror Loop
-- **R2.1**: In `mundane` phase (01:45 AM), the player must complete 3 closing tasks: restock fridge, check POS register, and lock the back storage door.
-- **R2.2**: Upon completion, `visitor` phase (02:00 AM) begins: the Stranger in a green striped sweater enters and engages in branching dialogue.
-- **R2.3**: After dialogue concludes, `blackout` phase (02:15 AM) cuts store power; the player must lock the front door, call 911 via the in-game phone (`Tab`/`P`), hide (`C` behind counter/rack), and stay quiet until police arrive.
+## 2. 8-Hour Night Shift (`22:00 PM – 06:00 AM`) & Anti-Shortcut 4 Endings
+- **R2.1**: Shift clock starts at `10:00:00 PM` (`SHIFT HR 1/8`) and progresses to `06:00:00 AM` (`SHIFT HR 8/8`).
+- **R2.2**: Ending 1 (`survived_911`) SHALL require locking the front door, calling 911, surviving stealth (`C` + low noise), and outrunning the 3D horror entity down the collapsing Long Way corridor using `[Shift]` stamina.
+- **R2.3**: Ending 2 (`hero_breaker`) SHALL require BOTH locking the front door AND proving `H3: Conveyor jammed` (`SUPPORTED`) on the Line 3 SCADA Causal Checker.
+- **R2.4**: Ending 3 (`escaped_backdoor`, Speedrun ~3h route) SHALL require BOTH Maya's Spare Key AND Gate Padlock Code `4703` learned from Arthur or Ray.
+- **R2.5**: Ending 4 (`caught_stalker`) SHALL trigger on sustained mic/movement noise, exposed hiding, misdiagnosing SCADA twice, or corridor capture.
 
-## 3. Real-World Microphone Stealth & Accessibility
-- **R3.1**: Optional Web Audio `AnalyserNode` microphone sensor tracks real-world noise (`0..100`).
-- **R3.2**: If microphone permission is denied or disabled, movement/sprint noise acts as a deterministic fallback so the game remains 100% playable.
+## 3. Line 3 SCADA Terminal & Zero Future Knowledge
+- **R3.1**: The SCADA Terminal SHALL scrub `01:50:00–02:05:00`, decode Modbus FC03 registers `40001–40005`, cite only `t <= cursor` evidence IDs, and reject unsupported speculation.
