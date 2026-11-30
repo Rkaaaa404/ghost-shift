@@ -169,6 +169,7 @@ export function App() {
     return base;
   });
 
+  const cctvFeedRef = useRef(0);
   const micRef = useRef<MicStealthSensor | null>(null);
   const clockRef = useRef(state.clockSeconds);
   clockRef.current = state.clockSeconds;
@@ -431,6 +432,120 @@ export function App() {
           };
         }
 
+        // --- RICH WORLD PROP & AMBIENT NPC INTERACTIONS ---
+        if (
+          (target === "trucker" ||
+            target === "booth_guest" ||
+            target === "patron" ||
+            target === "cook" ||
+            target === "shopper" ||
+            target === "pump_attendant") &&
+          !prev.dialogueNodeId
+        ) {
+          soundEngine.playClick(450);
+          document.exitPointerLock?.();
+          return { ...prev, dialogueNodeId: `${target}_intro` };
+        }
+
+        if (target === "cctv") {
+          soundEngine.playClick(540);
+          cctvFeedRef.current = (cctvFeedRef.current + 1) % 3;
+          const feeds = [
+            "CCTV CAM-01 (STOREFRONT): Fluorescent flicker normal. Front entrance clear.",
+            "CCTV CAM-02 (PINE TREE LINE): Wait... is someone standing near the loading gate?",
+            "CCTV CAM-03 (LINE 3 FACTORY): Conveyor belt vibration elevated near guide rail!",
+          ];
+          if (cctvFeedRef.current === 1 && prev.phase !== "mundane") {
+            setTimeout(() => triggerJumpscareEvent("register_checked"), 350);
+          }
+          return { ...prev, subtitle: feeds[cctvFeedRef.current] };
+        }
+
+        if (target === "radio") {
+          const on = soundEngine.toggleRadioStatic();
+          return {
+            ...prev,
+            subtitle: on
+              ? "Boombox crackles: '...advisory on Highway 47 near Mile 47, keep doors locked...'"
+              : "Counter radio switched off.",
+          };
+        }
+
+        if (target === "coffee") {
+          soundEngine.playCoffeePour();
+          return {
+            ...prev,
+            stamina: 100,
+            exhausted: false,
+            subtitle: "Poured hot black coffee — hands steady (+100% Sprint Stamina).",
+          };
+        }
+
+        if (target === "clipboard") {
+          soundEngine.playClick(610);
+          return {
+            ...prev,
+            tasks: { ...prev.tasks, hasGateCode: true },
+            subtitle:
+              "Foreman Clipboard: 'Belt rattle near guide rail — check 40003 RPM. Rear Loading Gate Code: 4703.'",
+          };
+        }
+
+        if (target === "jammed_crate") {
+          soundEngine.playCrashThud();
+          return {
+            ...prev,
+            subtitle:
+              "Wooden crate & scrap bar wedged hard against the Line 3 guide rail! Matches 01:56:10 jam.",
+          };
+        }
+
+        if (target === "motor_housing") {
+          soundEngine.playClick(260);
+          return {
+            ...prev,
+            subtitle:
+              "Drive Motor casing is scalding hot (118°C)! It stalled AFTER the conveyor jammed—not root cause.",
+          };
+        }
+
+        if (target === "mirror") {
+          soundEngine.playClick(300);
+          setTimeout(() => triggerJumpscareEvent("enter_hallway"), 220);
+          return {
+            ...prev,
+            subtitle:
+              "You stare into the cracked restroom mirror... something shifted behind your shoulder!",
+          };
+        }
+
+        if (target === "snack_aisle") {
+          soundEngine.playClick(490);
+          return {
+            ...prev,
+            subtitle:
+              "Straightened the chips rack. Wait—there's a coarse green sweater thread snagged on the shelf.",
+          };
+        }
+
+        if (target === "sedan") {
+          soundEngine.playClick(240);
+          return {
+            ...prev,
+            subtitle:
+              "Dark sedan hood is still warm... driver seat is empty, glovebox pried open.",
+          };
+        }
+
+        if (target === "fuel_pump") {
+          soundEngine.playClick(410);
+          return {
+            ...prev,
+            subtitle:
+              "Highway Fuel Pump #1 meter idle ($0.00). Pine trees rustle just beyond the canopy.",
+          };
+        }
+
         return prev;
       });
     },
@@ -475,12 +590,20 @@ export function App() {
             subtitle: "Arthur warned you about the dark sedan and shared Loading Gate Code 4703.",
           };
         }
+        if (node?.npcId === "stranger") {
+          return {
+            ...prev,
+            dialogueNodeId: null,
+            strangerSuspicion: nextSuspicion,
+            subtitle:
+              "He walked out toward his sedan... wait—Line 3 motor relay is screaming!",
+          };
+        }
         return {
           ...prev,
           dialogueNodeId: null,
+          tasks: { ...prev.tasks, hasGateCode: grantCode },
           strangerSuspicion: nextSuspicion,
-          subtitle:
-            "He walked out toward his sedan... wait—Line 3 motor relay is screaming!",
         };
       }
 

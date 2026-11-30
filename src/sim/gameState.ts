@@ -49,7 +49,17 @@ export interface DialogueOption {
 
 export interface DialogueNode {
   id: string;
-  npcId: "maya" | "oldman" | "foreman" | "stranger";
+  npcId:
+    | "maya"
+    | "oldman"
+    | "foreman"
+    | "stranger"
+    | "trucker"
+    | "booth_guest"
+    | "patron"
+    | "cook"
+    | "shopper"
+    | "pump_attendant";
   speaker: string;
   text: string;
   options: DialogueOption[];
@@ -333,6 +343,112 @@ export const DIALOGUE_TREE: Record<string, DialogueNode> = {
         label: "[Step back from counter]",
         nextNodeId: null,
         suspicionDelta: 1,
+      },
+    ],
+  },
+
+  // --- AMBIENT CUSTOMERS & CREW ---
+  trucker_intro: {
+    id: "trucker_intro",
+    npcId: "trucker",
+    speaker: "Big Hank (Trucker • Booth 1)",
+    text: "CB radio's nothing but dead static past Mile 47 tonight. Thought I saw somebody in a green sweater pacing near your loading gate earlier.",
+    options: [
+      {
+        id: "trucker_ask_gate",
+        label: "\"Did you see which way he went?\"",
+        nextNodeId: "trucker_more",
+        suspicionDelta: 0,
+      },
+      {
+        id: "trucker_done",
+        label: "\"Appreciate the heads-up. Enjoy the pancakes.\"",
+        nextNodeId: null,
+        suspicionDelta: 0,
+      },
+    ],
+  },
+  trucker_more: {
+    id: "trucker_more",
+    npcId: "trucker",
+    speaker: "Big Hank (Trucker • Booth 1)",
+    text: "Slipped behind the Line 3 factory wall. Keep your spare key close and check the loading gate clipboard if the breaker drops.",
+    options: [
+      {
+        id: "trucker_bye",
+        label: "\"Will do, Hank.\"",
+        nextNodeId: null,
+        suspicionDelta: 0,
+      },
+    ],
+  },
+  booth_guest_intro: {
+    id: "booth_guest_intro",
+    npcId: "booth_guest",
+    speaker: "Devon (Night Commuter • Booth 1)",
+    text: "Fluorescents kept dimming every time that conveyor belt out back groaned. Coffee's still hot behind the counter though.",
+    options: [
+      {
+        id: "booth_guest_bye",
+        label: "\"I'll check the Line 3 load soon.\"",
+        nextNodeId: null,
+        suspicionDelta: 0,
+      },
+    ],
+  },
+  patron_intro: {
+    id: "patron_intro",
+    npcId: "patron",
+    speaker: "Clara (Diner Patron • Booth 2)",
+    text: "Every ten minutes I hear a loud metallic clunk from the Line 3 factory shed. Sounds like something jamming the guide rail.",
+    options: [
+      {
+        id: "patron_bye",
+        label: "\"Thanks, I'm heading back there to inspect it.\"",
+        nextNodeId: null,
+        suspicionDelta: 0,
+      },
+    ],
+  },
+  cook_intro: {
+    id: "cook_intro",
+    npcId: "cook",
+    speaker: "Sal (Night Line Cook)",
+    text: "Grill's clean for the night. Careful opening the drinks fridge—when Line 3 pulls heavy current, the whole north breaker panel buzzes.",
+    options: [
+      {
+        id: "cook_bye",
+        label: "\"Got it, Sal. Goodnight.\"",
+        nextNodeId: null,
+        suspicionDelta: 0,
+      },
+    ],
+  },
+  shopper_intro: {
+    id: "shopper_intro",
+    npcId: "shopper",
+    speaker: "Marcus (Late Shopper)",
+    text: "Just grabbing batteries before hitting Highway 47. Watch out—some dark sedan's sitting right past the fuel canopy with its engine off.",
+    options: [
+      {
+        id: "shopper_bye",
+        label: "\"Thanks for telling me. Drive safe.\"",
+        nextNodeId: null,
+        suspicionDelta: 0,
+      },
+    ],
+  },
+  pump_attendant_intro: {
+    id: "pump_attendant_intro",
+    npcId: "pump_attendant",
+    speaker: "Elena (Canopy Attendant)",
+    text: "Pump #2 sensor keeps glitching and the pines look way too dark tonight. Don't forget to deadbolt the front glass doors once everyone leaves!",
+    options: [
+      {
+        id: "pump_bye",
+        label: "\"I'll lock up tight after 2 AM.\"",
+        nextNodeId: null,
+        suspicionDelta: 0,
       },
     ],
   },

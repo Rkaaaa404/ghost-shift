@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "name": "Scene & Asset Safety Check",
+  "description": "Runs strict TypeScript check and UI/scene validation when 3D scene or UI files change.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": ["src/scene/**/*.ts", "src/scene/**/*.tsx", "src/ui/**/*.tsx"]
+  },
+  "then": {
+    "type": "runCommand",
+    "command": "npm run typecheck"
+  }
+}

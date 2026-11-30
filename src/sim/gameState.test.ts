@@ -43,9 +43,24 @@ describe("Dead Hour: Mile 47 + Ghost Shift deterministic state & 4 endings", () 
     expect(getActiveObjective(state)).toContain("Headlights outside");
   });
 
-  it("validates all 4 NPC dialogue trees (maya, foreman, oldman, stranger) without dead links", () => {
+  it("validates all 10 NPC dialogue trees (story + diner + factory) without dead links", () => {
+    const allowedNpcIds = [
+      "maya",
+      "foreman",
+      "oldman",
+      "stranger",
+      "trucker",
+      "booth_guest",
+      "patron",
+      "cook",
+      "shopper",
+      "pump_attendant",
+    ];
+    for (const id of allowedNpcIds) {
+      expect(DIALOGUE_TREE[`${id}_intro`]).toBeDefined();
+    }
     for (const node of Object.values(DIALOGUE_TREE)) {
-      expect(["maya", "foreman", "oldman", "stranger"]).toContain(node.npcId);
+      expect(allowedNpcIds).toContain(node.npcId);
       for (const opt of node.options) {
         if (opt.nextNodeId !== null) {
           expect(DIALOGUE_TREE[opt.nextNodeId]).toBeDefined();

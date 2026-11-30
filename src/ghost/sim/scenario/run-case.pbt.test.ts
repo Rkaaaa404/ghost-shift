@@ -9,9 +9,9 @@ const TEST_TIMEOUT_MS = 300_000;
 describe('P2 determinism', () => {
   it(
     'gives identical serialized ledgers and entry IDs for the same seed',
-    () => {
-      fc.assert(
-        fc.property(fc.integer({ min: 0, max: 0xffffffff }), (seed) => {
+    async () => {
+      await fc.assert(
+        fc.asyncProperty(fc.integer({ min: 0, max: 0xffffffff }), async (seed) => {
           const a = runCase('case-1', seed);
           const b = runCase('case-1', seed);
           expect(a.ledger.entries.map((e) => e.id)).toEqual(
@@ -21,6 +21,8 @@ describe('P2 determinism', () => {
           expect(serializeLedger(a.ledger) === serializeLedger(b.ledger)).toBe(
             true,
           );
+          // Yield between runs so Vitest worker RPC heartbeats stay responsive.
+          await new Promise<void>((resolve) => setTimeout(resolve, 0));
         }),
         { numRuns: 25 },
       );

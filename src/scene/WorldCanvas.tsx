@@ -38,8 +38,24 @@ export type InteractTarget =
   | "oldman"
   | "foreman"
   | "stranger"
+  | "trucker"
+  | "booth_guest"
+  | "patron"
+  | "cook"
+  | "shopper"
+  | "pump_attendant"
   | "fridge"
   | "register"
+  | "cctv"
+  | "radio"
+  | "coffee"
+  | "mirror"
+  | "snack_aisle"
+  | "fuel_pump"
+  | "sedan"
+  | "jammed_crate"
+  | "motor_housing"
+  | "clipboard"
   | "spare_key"
   | "breaker"
   | "scada"
@@ -1401,6 +1417,54 @@ export function WorldCanvas(props: WorldCanvasProps) {
         nextLabel = p.frontDoorLocked
           ? "Front Glass Door Locked"
           : "[E] Lock Front Glass Store Door";
+      } else if (pos.distanceTo(new THREE.Vector3(-3.4, 1.21, -3.1)) < 1.9) {
+        nextTarget = "cctv";
+        nextLabel = "[E] Cycle CCTV Monitor Feed";
+      } else if (pos.distanceTo(new THREE.Vector3(-1.45, 1.05, -3.2)) < 1.75) {
+        nextTarget = "radio";
+        nextLabel = "[E] Toggle Counter Radio (Static)";
+      } else if (pos.distanceTo(new THREE.Vector3(-3.9, 1.05, -2.95)) < 1.85) {
+        nextTarget = "coffee";
+        nextLabel = "[E] Pour Hot Coffee (+25 Stamina)";
+      } else if (pos.distanceTo(new THREE.Vector3(-14.2, 0.9, 3.6)) < 2.1) {
+        nextTarget = "clipboard";
+        nextLabel = "[E] Read Foreman Shift Clipboard";
+      } else if (pos.distanceTo(new THREE.Vector3(-17.18, 1.1, -0.45)) < 2.2) {
+        nextTarget = "jammed_crate";
+        nextLabel = "[E] Inspect Jammed Crate on Line 3";
+      } else if (pos.distanceTo(new THREE.Vector3(-17.4, 0.9, -4.3)) < 2.3) {
+        nextTarget = "motor_housing";
+        nextLabel = "[E] Inspect Drive Motor Housing (118°C)";
+      } else if (pos.distanceTo(new THREE.Vector3(-10.2, 1.35, 4.6)) < 2.2) {
+        nextTarget = "mirror";
+        nextLabel = "[E] Look in Restroom Mirror";
+      } else if (pos.distanceTo(new THREE.Vector3(2.5, 1.2, -0.05)) < 2.0) {
+        nextTarget = "snack_aisle";
+        nextLabel = "[E] Check Snack Rack";
+      } else if (truckerSlot.root.visible && pos.distanceTo(truckerSlot.root.position) < 2.3) {
+        nextTarget = "trucker";
+        nextLabel = "[E] Talk to Trucker (Booth 1)";
+      } else if (boothGuestSlot.root.visible && pos.distanceTo(boothGuestSlot.root.position) < 2.3) {
+        nextTarget = "booth_guest";
+        nextLabel = "[E] Talk to Commuter (Booth 1)";
+      } else if (patronSlot.root.visible && pos.distanceTo(patronSlot.root.position) < 2.3) {
+        nextTarget = "patron";
+        nextLabel = "[E] Talk to Clara (Booth 2)";
+      } else if (cookSlot.root.visible && pos.distanceTo(cookSlot.root.position) < 2.5) {
+        nextTarget = "cook";
+        nextLabel = "[E] Talk to Sal (Line Cook)";
+      } else if (shopperSlot.root.visible && pos.distanceTo(shopperSlot.root.position) < 2.4) {
+        nextTarget = "shopper";
+        nextLabel = "[E] Talk to Marcus (Shopper)";
+      } else if (pumpSlot.root.visible && pos.distanceTo(pumpSlot.root.position) < 2.5) {
+        nextTarget = "pump_attendant";
+        nextLabel = "[E] Talk to Elena (Attendant)";
+      } else if (carGroup.visible && pos.distanceTo(carGroup.position) < 3.4) {
+        nextTarget = "sedan";
+        nextLabel = "[E] Inspect Idling Dark Sedan";
+      } else if (pos.distanceTo(new THREE.Vector3(-2.4, 1.0, 9.2)) < 2.4) {
+        nextTarget = "fuel_pump";
+        nextLabel = "[E] Check Highway Fuel Pump #1";
       }
 
       if (nextTarget !== currentTarget || nextLabel !== lastLabel) {

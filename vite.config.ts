@@ -7,6 +7,9 @@ export default defineConfig({
     port: 5174,
   },
   test: {
-    testTimeout: 20_000,
+    testTimeout: 120_000,
+    pool: "forks",
+    maxWorkers: 2,
+    setupFiles: ["./src/test-setup.ts"],
   },
 });

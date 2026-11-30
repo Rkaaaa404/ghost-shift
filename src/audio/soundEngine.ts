@@ -12,6 +12,8 @@ class SoundEngine {
   private chaseAudio: HTMLAudioElement | null = null;
   private doorAudio: HTMLAudioElement | null = null;
   private jumpscareAudio: HTMLAudioElement | null = null;
+  private radioNode: AudioBufferSourceNode | null = null;
+  private radioGain: GainNode | null = null;
 
   private ensureCtx(): AudioContext | null {
     if (typeof window === "undefined") return null;
@@ -266,6 +268,56 @@ class SoundEngine {
       osc.start(now);
       osc.stop(now + 0.76);
     });
+  }
+  toggleRadioStatic(): boolean {
+    const ctx = this.ensureCtx();
+    if (this.radioNode) {
+      this.radioNode.stop();
+      this.radioNode.disconnect();
+      this.radioGain?.disconnect();
+      this.radioNode = null;
+      this.radioGain = null;
+      return false;
+    }
+    if (!ctx) return false;
+    const len = ctx.sampleRate * 2;
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = (Math.random() * 2 - 1) * 0.35 + Math.sin(i * 0.015) * 0.12;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = 950;
+    const gain = ctx.createGain();
+    gain.gain.value = 0.045;
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start();
+    this.radioNode = src;
+    this.radioGain = gain;
+    return true;
+  }
+
+  playCoffeePour(): void {
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(320, now);
+    osc.frequency.linearRampToValueAtTime(640, now + 0.35);
+    gain.gain.setValueAtTime(0.06, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.4);
   }
 }
 
