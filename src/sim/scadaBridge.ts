@@ -8,7 +8,13 @@ import type {
 import { formatValue, wallClock } from "../ghost/engine/format";
 import { parseTestimonyCache, type TestimonyCache } from "../ghost/engine/narrator/cache";
 import { narrate } from "../ghost/engine/narrator/narrate";
-import type { Narration, QuestionIntent } from "../ghost/engine/narrator/types";
+import type {
+  Narration,
+  NarrationSource,
+  Question,
+  QuestionIntent,
+} from "../ghost/engine/narrator/types";
+import { validateResponse } from "../ghost/engine/narrator/validator";
 import { WITNESSES, WITNESS_NAMES } from "../ghost/engine/witnesses";
 import {
   decodeResponse,
@@ -81,22 +87,150 @@ export function getVisibleEvidenceAtCursor(
   return all.filter((e) => e.witness === witness);
 }
 
+/**
+ * Probes Ghost Shift's deployed serverless /api/narrate endpoint (returns 405 JSON on GET).
+ * Returns false seamlessly on pure-static/offline local Vite dev.
+ */
+export async function probeLiveScadaEndpoint(timeoutMs = 2500): Promise<boolean> {
+  if (typeof window === "undefined" || typeof fetch === "undefined") return false;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch("/api/narrate", {
+      method: "GET",
+      signal: controller.signal,
+    });
+    const contentType = res.headers.get("content-type") ?? "";
+    return res.status === 405 && contentType.toLowerCase().includes("application/json");
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function acceptLiveNarration(
+  json: unknown,
+  params: {
+    session: ScadaSession;
+    witness: Witness;
+    cursor: number;
+    pins: readonly string[];
+    supportedState: boolean;
+  }
+): Narration | null {
+  if (typeof json !== "object" || json === null || Array.isArray(json)) return null;
+  const obj = json as Record<string, unknown>;
+  if (obj.witness !== params.witness || obj.cursor !== params.cursor) return null;
+  if (obj.kind === "silent") {
+    return { kind: "silent", witness: params.witness, cursor: params.cursor };
+  }
+  if (obj.kind !== "testimony") return null;
+  const source = obj.source;
+  if (source !== "live" && source !== "cache" && source !== "template") return null;
+  const checked = validateResponse(
+    { claims: obj.claims, unsupported: obj.unsupported },
+    {
+      ledger: params.session.run.ledger,
+      cursor: params.cursor,
+      witness: params.witness,
+      pins: new Set(params.pins),
+      supportedState: params.supportedState,
+    }
+  );
+  if (!checked.ok) return null;
+  return {
+    kind: "testimony",
+    witness: params.witness,
+    cursor: params.cursor,
+    claims: checked.response.claims,
+    unsupported: checked.response.unsupported,
+    source: source as NarrationSource,
+  };
+}
+
 export async function askScadaWitness(params: {
   session: ScadaSession;
   witness: Witness;
   cursor: number;
-  intent: QuestionIntent;
+  intent?: QuestionIntent;
+  questionText?: string;
   pins: readonly string[];
+  seanceOnline?: boolean;
+  verdict?: CheckerResult | null;
 }): Promise<Narration | null> {
-  const { session, witness, cursor, intent, pins } = params;
+  const {
+    session,
+    witness,
+    cursor,
+    intent = "observe",
+    questionText,
+    pins,
+    seanceOnline = false,
+    verdict = null,
+  } = params;
+
+  const trimmed = questionText?.trim();
+  const question: Question = trimmed ? { text: trimmed.slice(0, 380) } : { intent };
+
+  if (seanceOnline && typeof fetch !== "undefined") {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5500);
+    try {
+      const res = await fetch("/api/narrate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          caseId: "case-1",
+          witness,
+          cursor,
+          pins: [...pins],
+          question,
+          ...(verdict
+            ? {
+                accusation: {
+                  hypothesis: verdict.hypothesis,
+                  pins: [...verdict.pins],
+                  cursor: verdict.cursor,
+                },
+              }
+            : {}),
+        }),
+        signal: controller.signal,
+      });
+      if (res.status === 200) {
+        const json: unknown = await res.json();
+        const accepted = acceptLiveNarration(json, {
+          session,
+          witness,
+          cursor,
+          pins,
+          supportedState: verdict?.verdict === "supported",
+        });
+        if (accepted) return accepted;
+      }
+    } catch {
+      // Seamless fallback to offline Séance cache/template below
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   const res = await narrate(
     {
       caseId: "case-1",
       witness,
       cursor,
-      question: { intent },
+      question,
       pins,
-      verdict: null,
+      verdict:
+        verdict === null
+          ? null
+          : {
+              hypothesis: verdict.hypothesis,
+              verdict: verdict.verdict,
+              accusationCursor: verdict.cursor,
+            },
     },
     {
       ledger: session.run.ledger,
@@ -105,6 +239,53 @@ export async function askScadaWitness(params: {
     }
   );
   return res.ok ? res.value : null;
+}
+
+const WITNESS_VOICE_PITCH: Record<Witness, number> = {
+  belt: 0.78,
+  drive: 0.65,
+  stator: 0.62,
+  bearing: 0.72,
+  logbook: 0.96,
+  "day-shift": 0.9,
+  "night-watch": 0.82,
+};
+
+export function stopWitnessSpeech(): void {
+  if (typeof window !== "undefined" && "speechSynthesis" in window) {
+    window.speechSynthesis.cancel();
+  }
+}
+
+/**
+ * Lets Line 3 machine & human witnesses literally speak their verified testimony aloud
+ * via Web Speech API while honoring user mute state.
+ */
+export function speakWitnessNarration(
+  narration: Narration | null,
+  witness: Witness,
+  enabled: boolean
+): void {
+  if (!enabled || typeof window === "undefined" || !("speechSynthesis" in window)) return;
+  window.speechSynthesis.cancel();
+  if (!narration) return;
+
+  const text =
+    narration.kind === "silent"
+      ? `${WITNESS_NAMES[witness]} is silent at this timestamp.`
+      : narration.claims.map((c) => c.text).join(" ");
+  if (!text.trim()) return;
+
+  try {
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = "en-US";
+    utter.pitch = WITNESS_VOICE_PITCH[witness] ?? 0.85;
+    utter.rate = 0.96;
+    utter.volume = 0.72;
+    window.speechSynthesis.speak(utter);
+  } catch {
+    // Graceful no-op if speechSynthesis is blocked
+  }
 }
 
 export function evaluateScadaHypothesis(params: {

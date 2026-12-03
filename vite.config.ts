@@ -9,7 +9,8 @@ export default defineConfig({
   test: {
     testTimeout: 120_000,
     pool: "forks",
-    maxWorkers: 2,
+    fileParallelism: false,
+    maxWorkers: 1,
     setupFiles: ["./src/test-setup.ts"],
   },
 });

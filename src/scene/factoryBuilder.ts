@@ -1,5 +1,19 @@
 import * as THREE from "three";
 import { createRoundedBoxGeometry } from "./propsBuilder";
+import {
+  MIST_BOUNDS,
+  MIST_COUNT,
+  beaconStateFor,
+  createMistField,
+  mistOpacityFor,
+  stepMist,
+} from "./factoryFx";
+
+/** Feature flag: when false, keeps cones and halo but skips creating the beacon SpotLight. */
+const BEACON_SPOTLIGHT = true;
+/** 8 degrees down, in radians. */
+const BEACON_TILT = 0.14;
+const BEACON_POS = { x: -16.75, y: 2.47, z: -3.9 } as const;
 
 export interface FactoryRig {
   group: THREE.Group;
@@ -11,6 +25,10 @@ export interface FactoryRig {
   overrideLedMat: THREE.MeshBasicMaterial;
   factoryLights: THREE.PointLight[];
   torqueBeacon: THREE.MeshBasicMaterial;
+  mist: THREE.Points;
+  beaconRotor: THREE.Group;
+  beaconSpot: THREE.SpotLight | null;
+  disposeFx: () => void;
   update: (timeSec: number, dt: number, opts: {
     conveyorRunning: boolean;
     motorHot: boolean;
@@ -45,8 +63,28 @@ function createScadaScreenTexture(): THREE.CanvasTexture {
     ctx.fillText("40004 TORQUE_WARN: UNACKED", 14, 114);
     ctx.fillStyle = "#fde047";
     ctx.fillText("PRESS [E] TO REPLAY & DIAGNOSE", 14, 152);
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "11px monospace";
+    ctx.fillText("SIMULATED TRAINING DATA", 14, 176);
   }
   tex.magFilter = THREE.NearestFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createSoftDotTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, "rgba(255,255,255,1)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
   tex.needsUpdate = true;
   return tex;
 }
@@ -202,13 +240,80 @@ export function buildFactoryLine3Wing(
   motorLight.position.set(-17.4, 1.35, -4.2);
   group.add(motorBody, motorCoil, motorBase, motorLight);
 
-  // Torque warning strobe beacon above Line 3
+  // Torque warning beacon at head height (2.47 m) with rotor cones, halo and spot
+  const softDot = createSoftDotTexture();
   const torqueBeacon = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
   const beaconMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.22, 10), torqueBeacon);
-  beaconMesh.position.set(-16.75, 1.48, -3.9);
-  const beaconPost = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.65, 8), darkIronMat);
-  beaconPost.position.set(-16.75, 1.1, -3.9);
+  beaconMesh.position.set(BEACON_POS.x, BEACON_POS.y, BEACON_POS.z);
+  const beaconPost = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.62, 8), darkIronMat);
+  beaconPost.position.set(BEACON_POS.x, 1.585, BEACON_POS.z);
   group.add(beaconPost, beaconMesh);
+
+  const beaconRotor = new THREE.Group();
+  beaconRotor.position.set(BEACON_POS.x, BEACON_POS.y, BEACON_POS.z);
+  const coneGeo = new THREE.ConeGeometry(0.34, 1.2, 16, 1, true);
+  coneGeo.translate(0, -0.6, 0);
+  coneGeo.rotateZ(Math.PI / 2 - BEACON_TILT);
+  const coneMat = new THREE.MeshBasicMaterial({
+    color: 0xf59e0b,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    fog: true,
+  });
+  const coneA = new THREE.Mesh(coneGeo, coneMat);
+  const coneB = new THREE.Mesh(coneGeo, coneMat);
+  coneB.rotation.y = Math.PI;
+  beaconRotor.add(coneA, coneB);
+  const haloMat = new THREE.SpriteMaterial({
+    map: softDot,
+    color: 0xf59e0b,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const halo = new THREE.Sprite(haloMat);
+  halo.scale.setScalar(0.75);
+  halo.position.set(BEACON_POS.x, BEACON_POS.y, BEACON_POS.z);
+  group.add(beaconRotor, halo);
+
+  // Fixed light count: never toggled visible=false, switched off via intensity = 0
+  let beaconSpot: THREE.SpotLight | null = null;
+  const beaconTarget = new THREE.Object3D();
+  beaconTarget.position.set(BEACON_POS.x + 3, 2.05, BEACON_POS.z);
+  group.add(beaconTarget);
+  if (BEACON_SPOTLIGHT) {
+    beaconSpot = new THREE.SpotLight(0xf59e0b, 0, 9, Math.PI / 9, 0.55, 1.7);
+    beaconSpot.castShadow = false;
+    beaconSpot.position.set(BEACON_POS.x, BEACON_POS.y, BEACON_POS.z);
+    beaconSpot.target = beaconTarget;
+    group.add(beaconSpot);
+  }
+
+  // Cold-chain mist field (seeded for reproducible screenshots)
+  const mistField = createMistField(MIST_COUNT, 47, MIST_BOUNDS);
+  const mistGeo = new THREE.BufferGeometry();
+  mistGeo.setAttribute(
+    "position",
+    new THREE.BufferAttribute(mistField.positions, 3).setUsage(THREE.DynamicDrawUsage)
+  );
+  mistGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(-17.65, 0.45, -0.35), 7.9);
+  const mistMat = new THREE.PointsMaterial({
+    map: softDot,
+    color: 0xcfe3f0,
+    size: 0.6,
+    sizeAttenuation: true,
+    transparent: true,
+    opacity: 0.14,
+    depthWrite: false,
+    fog: true,
+  });
+  const mist = new THREE.Points(mistGeo, mistMat);
+  mist.renderOrder = 2;
+  group.add(mist);
 
   // --- SCADA / PLC WIRE-TAP TERMINAL DESK (-14.0, 0, -4.4) ---
   const desk = new THREE.Mesh(createRoundedBoxGeometry(1.5, 0.86, 0.85, 0.03), steelMat);
@@ -218,7 +323,8 @@ export function buildFactoryLine3Wing(
   plcCab.position.set(-12.95, 0.825, -4.85);
   const scadaCasing = new THREE.Mesh(createRoundedBoxGeometry(0.76, 0.56, 0.42, 0.025), darkIronMat);
   scadaCasing.position.set(-14.0, 1.16, -4.5);
-  const scadaScreenMat = new THREE.MeshBasicMaterial({ map: createScadaScreenTexture() });
+  const scadaTexture = createScadaScreenTexture();
+  const scadaScreenMat = new THREE.MeshBasicMaterial({ map: scadaTexture });
   const scadaScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.64, 0.44), scadaScreenMat);
   scadaScreen.position.set(-14.0, 1.16, -4.28);
   group.add(desk, plcCab, scadaCasing, scadaScreen);
@@ -268,6 +374,7 @@ export function buildFactoryLine3Wing(
   scene.add(group);
 
   let slatOffset = 0;
+  let rotorAngle = 0;
   return {
     group,
     slats,
@@ -278,6 +385,19 @@ export function buildFactoryLine3Wing(
     overrideLedMat,
     factoryLights,
     torqueBeacon,
+    mist,
+    beaconRotor,
+    beaconSpot,
+    disposeFx: () => {
+      mistGeo.dispose();
+      mistMat.dispose();
+      softDot.dispose();
+      coneGeo.dispose();
+      coneMat.dispose();
+      haloMat.dispose();
+      scadaTexture.dispose();
+      beaconSpot?.dispose();
+    },
     update: (timeSec, dt, opts) => {
       if (opts.conveyorRunning) {
         slatOffset = (slatOffset + dt * 1.45) % 0.38;
@@ -291,8 +411,27 @@ export function buildFactoryLine3Wing(
 
       motorCoilMat.emissiveIntensity = opts.motorHot ? 0.8 + Math.sin(timeSec * 5) * 0.35 : 0.12;
       motorLight.intensity = opts.motorHot ? 2.6 + Math.sin(timeSec * 6) * 0.8 : 0.2;
-      torqueBeacon.color.setHex(
-        Math.floor(timeSec * 3) % 2 === 0 && !opts.scadaSolved ? 0xf59e0b : 0x451a03
+
+      stepMist(mistField, dt, timeSec, MIST_BOUNDS);
+      (mistGeo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+      mistMat.opacity = mistOpacityFor(opts);
+
+      const st = beaconStateFor(opts);
+      rotorAngle = (rotorAngle + dt * st.revPerSec * Math.PI * 2) % (Math.PI * 2);
+      beaconRotor.rotation.y = rotorAngle;
+      coneMat.color.setHex(st.color);
+      coneMat.opacity = st.coneOpacity;
+      haloMat.color.setHex(st.color);
+      haloMat.opacity = st.haloOpacity;
+      torqueBeacon.color.setHex(st.color);
+      if (beaconSpot) {
+        beaconSpot.color.setHex(st.color);
+        beaconSpot.intensity = st.spotIntensity;
+      }
+      beaconTarget.position.set(
+        BEACON_POS.x + Math.cos(rotorAngle) * 3,
+        2.05,
+        BEACON_POS.z - Math.sin(rotorAngle) * 3
       );
       overrideLedMat.color.setHex(opts.scadaSolved ? 0x22c55e : 0xef4444);
 

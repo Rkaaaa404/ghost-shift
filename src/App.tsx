@@ -1,17 +1,30 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MicStealthSensor } from "./audio/micSensor";
 import { soundEngine } from "./audio/soundEngine";
+import { GHOST_IMAGE_SIZE, GHOST_IMAGE_URLS, preloadGhostImages } from "./scene/jumpscarePreload";
 import { WorldCanvas, type InteractTarget } from "./scene/WorldCanvas";
+import { GateKeypadModal } from "./ui/GateKeypadModal";
 import { ScadaTerminalModal } from "./ui/ScadaTerminalModal";
+import {
+  appendGateCodeSms,
+  evaluateGateKeypad,
+  keypadNoiseFloor,
+  KEYPAD_ERROR_TEXT,
+  KEYPAD_INSPECT_TEXT,
+  KEYPAD_NOISE_LEVEL,
+  KEYPAD_NOISE_MS,
+  KEYPAD_PHASES,
+  type KeypadOutcome,
+} from "./sim/gateKeypad";
 import {
   allMundaneTasksDone,
   canFlipFactoryOverride,
-  canUnlockBackGate,
   classifyShiftPace,
   computeNoiseLevel,
   createInitialState,
   DIALOGUE_TREE,
   formatClock,
+  GATE_PADLOCK_CODE,
   getActiveObjective,
   getShiftProgress,
   stepBlackoutSurvival,
@@ -22,6 +35,13 @@ import {
   type EndingId,
   type GameState,
 } from "./sim/gameState";
+import {
+  bearingTo,
+  classifyPrompt,
+  formatGoalStrip,
+  getObjectiveGuide,
+  PROMPT_TAG_TEXT,
+} from "./sim/objectiveGuide";
 import {
   createDirectorState,
   JUMPSCARE_SCENARIOS,
@@ -46,8 +66,8 @@ const ENDING_COPY: Record<
   },
   hero_breaker: {
     badge: "ENDING 3 / 4 • FLOODLIGHTS ON",
-    title: "BREAKER RESTORED & ALARM TRIGGERED",
-    desc: "With the front glass locked, you flipped the breakroom breaker. Blinding canopy floodlights and the store siren drove the stalker back into the night.",
+    title: "LINE 3 OVERRIDE & ALARM TRIGGERED",
+    desc: "With the front glass locked and Line 3 SCADA solved, you threw the Factory Floodlight Override Breaker. Canopy floodlights and the store siren drove the stalker back into the night.",
   },
   caught_stalker: {
     badge: "ENDING 4 / 4 • SIGNAL LOST",
@@ -145,6 +165,8 @@ export function App() {
   });
   const [interactTarget, setInteractTarget] = useState<InteractTarget>(null);
   const [interactLabel, setInteractLabel] = useState<string | null>(null);
+  const [muted, setMuted] = useState<boolean>(false);
+  const [renderError, setRenderError] = useState<string | null>(null);
   const [director, setDirector] = useState<DirectorState>(() => {
     const base = createDirectorState();
     if (typeof window !== "undefined") {
@@ -170,7 +192,19 @@ export function App() {
   });
 
   const cctvFeedRef = useRef(0);
+  const scareTimersRef = useRef<number[]>([]);
   const micRef = useRef<MicStealthSensor | null>(null);
+  const [gateKeypadOpen, setGateKeypadOpen] = useState(false);
+  const gateKeypadOpenRef = useRef(false);
+  const keypadNoiseUntilRef = useRef(0);
+  const phaseRef = useRef(state.phase);
+  useEffect(() => {
+    gateKeypadOpenRef.current = gateKeypadOpen;
+  }, [gateKeypadOpen]);
+  useEffect(() => {
+    phaseRef.current = state.phase;
+    if (!KEYPAD_PHASES.includes(state.phase)) setGateKeypadOpen(false);
+  }, [state.phase]);
   const clockRef = useRef(state.clockSeconds);
   clockRef.current = state.clockSeconds;
   const motionRef = useRef({
@@ -178,6 +212,14 @@ export function App() {
     isSprinting: false,
     wantsSprint: false,
     isHidden: false,
+  } as {
+    isMoving: boolean;
+    isSprinting: boolean;
+    wantsSprint: boolean;
+    isHidden: boolean;
+    x?: number;
+    z?: number;
+    yaw?: number;
   });
   const chaseRef = useRef({ playerZ: -0.5, chaserZ: 14.0 });
 
@@ -196,9 +238,32 @@ export function App() {
     });
   }, []);
 
+  const scheduleJumpscare = useCallback(
+    (ev: JumpscareTriggerEvent, delayMs: number) => {
+      if (typeof window === "undefined") return;
+      const id = window.setTimeout(() => {
+        scareTimersRef.current = scareTimersRef.current.filter((t) => t !== id);
+        triggerJumpscareEvent(ev);
+      }, delayMs);
+      scareTimersRef.current.push(id);
+    },
+    [triggerJumpscareEvent]
+  );
+
+  const clearScheduledJumpscares = useCallback(() => {
+    if (typeof window === "undefined") return;
+    for (const id of scareTimersRef.current) {
+      window.clearTimeout(id);
+    }
+    scareTimersRef.current = [];
+  }, []);
+
   const startShift = useCallback(() => {
+    clearScheduledJumpscares();
+    soundEngine.unlockFromGesture();
     soundEngine.stopChaseBgm();
     soundEngine.startAmbientHum();
+    soundEngine.startCalmTheme();
     soundEngine.playClick(320);
     setDirector(createDirectorState());
     setChecklistOpen(false);
@@ -208,6 +273,14 @@ export function App() {
       subtitle:
         "10:00 PM (Hour 1/8) — Press [Tab] for Shift Checklist & 4-Ending Tree. Talk to Maya [E] first.",
     }));
+  }, [clearScheduledJumpscares]);
+
+  const toggleMute = useCallback(() => {
+    setMuted((prev) => {
+      const next = !prev;
+      soundEngine.setMuted(next);
+      return next;
+    });
   }, []);
 
   const toggleMic = useCallback(async () => {
@@ -243,6 +316,9 @@ export function App() {
       isSprinting: boolean;
       wantsSprint: boolean;
       isHidden: boolean;
+      x?: number;
+      z?: number;
+      yaw?: number;
     }) => {
       motionRef.current = sample;
     },
@@ -259,6 +335,13 @@ export function App() {
   const handleInteract = useCallback(
     (target: InteractTarget) => {
       if (!target) return;
+      if (target === "back_gate") {
+        if (!KEYPAD_PHASES.includes(phaseRef.current)) return;
+        soundEngine.playClick(300);
+        document.exitPointerLock?.();
+        setGateKeypadOpen(true);
+        return;
+      }
       setState((prev) => {
         if (
           prev.phase === "title" ||
@@ -312,7 +395,7 @@ export function App() {
 
         if (target === "spare_key" && !prev.tasks.hasSpareKey) {
           soundEngine.playClick(760);
-          setTimeout(() => triggerJumpscareEvent("pickup_key"), 250);
+          scheduleJumpscare("pickup_key", 250);
           return {
             ...prev,
             tasks: { ...prev.tasks, hasSpareKey: true },
@@ -357,34 +440,11 @@ export function App() {
           };
         }
 
-        if (target === "back_gate") {
-          if (prev.phase === "blackout" && canUnlockBackGate(prev.tasks)) {
-            soundEngine.playDoorOpenClose();
-            soundEngine.stopChaseBgm();
-            return triggerEnding(
-              {
-                ...prev,
-                clockSeconds: Math.max(prev.clockSeconds, 25 * 3600), // ~01:00 AM Speedrun (~3h shift)
-              },
-              "escaped_backdoor",
-              "escaped_backdoor"
-            );
-          }
-          soundEngine.playClick(180);
-          return {
-            ...prev,
-            subtitle:
-              prev.phase !== "blackout"
-                ? "Factory Loading Gate padlocked (Spare Key + Code 4703 needed in emergency)."
-                : "Locked! Need Spare Key (Breakroom) + Padlock Code (Arthur or Foreman).",
-          };
-        }
-
         if (target === "fridge") {
           const nextOpen = !prev.fridgeOpen;
           soundEngine.playDoorOpenClose();
           if (!nextOpen) {
-            setTimeout(() => triggerJumpscareEvent("fridge_close"), 180);
+            scheduleJumpscare("fridge_close", 180);
           }
           return {
             ...prev,
@@ -399,7 +459,7 @@ export function App() {
 
         if (target === "register") {
           soundEngine.playClick(620);
-          setTimeout(() => triggerJumpscareEvent("register_checked"), 450);
+          scheduleJumpscare("register_checked", 450);
           return {
             ...prev,
             clockSeconds: prev.clockSeconds + 1800,
@@ -456,7 +516,7 @@ export function App() {
             "CCTV CAM-03 (LINE 3 FACTORY): Conveyor belt vibration elevated near guide rail!",
           ];
           if (cctvFeedRef.current === 1 && prev.phase !== "mundane") {
-            setTimeout(() => triggerJumpscareEvent("register_checked"), 350);
+            scheduleJumpscare("register_checked", 350);
           }
           return { ...prev, subtitle: feeds[cctvFeedRef.current] };
         }
@@ -511,7 +571,7 @@ export function App() {
 
         if (target === "mirror") {
           soundEngine.playClick(300);
-          setTimeout(() => triggerJumpscareEvent("enter_hallway"), 220);
+          scheduleJumpscare("enter_hallway", 220);
           return {
             ...prev,
             subtitle:
@@ -549,12 +609,48 @@ export function App() {
         return prev;
       });
     },
-    [triggerJumpscareEvent]
+    [scheduleJumpscare]
+  );
+
+  const playKeypadDigit = useCallback(() => soundEngine.playKeypadBeep("digit"), []);
+
+  const handleGateKeypadSubmit = useCallback(
+    (entry: string): KeypadOutcome => {
+      const outcome = evaluateGateKeypad(entry, state.tasks, state.phase);
+      if (outcome.kind === "unlock") {
+        soundEngine.playKeypadBeep("ok");
+        soundEngine.playDoorOpenClose();
+        soundEngine.stopChaseBgm();
+        setGateKeypadOpen(false);
+        setState((prev) =>
+          evaluateGateKeypad(entry, prev.tasks, prev.phase).kind === "unlock"
+            ? triggerEnding(
+                { ...prev, clockSeconds: Math.max(prev.clockSeconds, 25 * 3600) },
+                "escaped_backdoor",
+                "escaped_backdoor"
+              )
+            : prev
+        );
+      } else if (outcome.kind === "not_emergency") {
+        soundEngine.playKeypadBeep("ok");
+        setState((prev) => ({ ...prev, subtitle: KEYPAD_INSPECT_TEXT }));
+      } else if (outcome.kind === "rejected") {
+        soundEngine.playKeypadBeep("err");
+        keypadNoiseUntilRef.current = Date.now() + KEYPAD_NOISE_MS;
+        setState((prev) => ({
+          ...prev,
+          noiseLevel: Math.max(prev.noiseLevel, KEYPAD_NOISE_LEVEL),
+          subtitle: KEYPAD_ERROR_TEXT,
+        }));
+      }
+      return outcome;
+    },
+    [state.tasks, state.phase]
   );
 
   const handleDialogueOption = useCallback((opt: DialogueOption) => {
     soundEngine.playClick(460);
-    setState((prev) => {
+    const resolve = (prev: GameState): GameState => {
       const node = prev.dialogueNodeId ? DIALOGUE_TREE[prev.dialogueNodeId] : null;
       const nextSuspicion = prev.strangerSuspicion + opt.suspicionDelta;
 
@@ -613,8 +709,14 @@ export function App() {
         tasks: { ...prev.tasks, hasGateCode: grantCode },
         strangerSuspicion: nextSuspicion,
       };
+    };
+    const learnsCode = Boolean(opt.grantGateCode) && !state.tasks.hasGateCode;
+    setState((prev) => {
+      const node = prev.dialogueNodeId ? DIALOGUE_TREE[prev.dialogueNodeId] : null;
+      return appendGateCodeSms(prev, resolve(prev), node?.npcId ?? null);
     });
-  }, []);
+    if (learnsCode) soundEngine.playPhonePing();
+  }, [state.tasks.hasGateCode]);
 
   const handleCall911 = useCallback(() => {
     soundEngine.playPhonePing();
@@ -640,17 +742,48 @@ export function App() {
     });
   }, []);
 
-  // Keyboard shortcuts: F (Flashlight), C (Crouch), Tab (Indie Paper Checklist), P (Phone)
+  // Keyboard shortcuts: F (Flashlight), C (Crouch), M (Mute), Tab (Checklist), P (Phone)
+  useEffect(() => {
+    void preloadGhostImages();
+  }, []);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT")
+      ) {
+        if (e.code === "Escape") {
+          target.blur();
+          setState((prev) => ({ ...prev, scadaOpen: false }));
+        }
+        return;
+      }
+
+      if (gateKeypadOpenRef.current && e.code !== "Escape" && e.code !== "KeyM") return;
+
       if (e.code === "KeyF") {
         soundEngine.playClick(580);
         setState((prev) => ({ ...prev, flashlightOn: !prev.flashlightOn }));
       } else if (e.code === "KeyC") {
         setState((prev) => ({ ...prev, crouching: !prev.crouching }));
+      } else if (e.code === "KeyM") {
+        toggleMute();
       } else if (e.code === "Escape") {
+        setGateKeypadOpen(false);
         setChecklistOpen(false);
-        setState((prev) => ({ ...prev, phoneOpen: false, scadaOpen: false }));
+        setState((prev) => ({
+          ...prev,
+          phoneOpen: false,
+          scadaOpen: false,
+          dialogueNodeId:
+            prev.dialogueNodeId && !prev.dialogueNodeId.startsWith("stranger")
+              ? null
+              : prev.dialogueNodeId,
+        }));
       } else if (e.code === "Tab") {
         e.preventDefault();
         soundEngine.playClick(380);
@@ -679,7 +812,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [toggleMute]);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -743,13 +876,13 @@ export function App() {
           prev.micEnabled && micRef.current
             ? micRef.current.sampleNormalized()
             : 0;
-        const noise = computeNoiseLevel({
+        const noise = Math.max(computeNoiseLevel({
           micDbNormalized: micDb,
           isMoving: motionRef.current.isMoving,
           isSprinting: motionRef.current.isSprinting,
           isCrouching: prev.crouching,
           micEnabled: prev.micEnabled,
-        });
+        }), keypadNoiseFloor(nowMs, keypadNoiseUntilRef.current));
 
         const stam = stepStamina({
           stamina: prev.stamina,
@@ -765,8 +898,15 @@ export function App() {
           exhausted: stam.exhausted,
         };
 
+        const modalPaused =
+          baseWithStamina.phoneOpen ||
+          baseWithStamina.scadaOpen ||
+          baseWithStamina.dialogueNodeId !== null;
+
         if (baseWithStamina.phase === "blackout") {
-          soundEngine.startChaseBgm();
+          if (modalPaused) {
+            return baseWithStamina;
+          }
           if (Math.random() < 0.025) {
             triggerJumpscareEvent("blackout_sweep");
           }
@@ -786,7 +926,6 @@ export function App() {
         }
 
         if (baseWithStamina.phase === "chase") {
-          soundEngine.startChaseBgm();
           const next = stepChaseSequence(baseWithStamina, {
             playerZ: chaseRef.current.playerZ,
             chaserZ: chaseRef.current.chaserZ,
@@ -813,12 +952,28 @@ export function App() {
   }, [triggerJumpscareEvent]);
 
   useEffect(() => {
-    return () => {
-      micRef.current?.stop();
-      soundEngine.stopAmbientHum();
+    if (muted) {
+      soundEngine.stopAll();
+      return;
+    }
+    if (state.phase === "mundane" || state.phase === "visitor") {
       soundEngine.stopChaseBgm();
+      soundEngine.startAmbientHum();
+      soundEngine.startCalmTheme();
+    } else if (state.phase === "blackout" || state.phase === "chase") {
+      soundEngine.startChaseBgm();
+    } else {
+      soundEngine.stopAll();
+    }
+  }, [state.phase, muted]);
+
+  useEffect(() => {
+    return () => {
+      clearScheduledJumpscares();
+      micRef.current?.stop();
+      soundEngine.stopAll();
     };
-  }, []);
+  }, [clearScheduledJumpscares]);
 
   const currentDialogue = state.dialogueNodeId
     ? DIALOGUE_TREE[state.dialogueNodeId]
@@ -851,11 +1006,27 @@ export function App() {
     state.phase === "caught" ||
     state.phoneOpen ||
     state.scadaOpen ||
+    gateKeypadOpen ||
     checklistOpen ||
     currentDialogue !== null;
 
   const endingInfo = state.endingId ? ENDING_COPY[state.endingId] : null;
   const shiftProgress = getShiftProgress(state.clockSeconds);
+  const guide = getObjectiveGuide(
+    state,
+    motionRef.current.x !== undefined
+      ? { x: motionRef.current.x, z: motionRef.current.z ?? 0 }
+      : undefined
+  );
+  const pose =
+    motionRef.current.x !== undefined
+      ? {
+          x: motionRef.current.x,
+          z: motionRef.current.z ?? 0,
+          yaw: motionRef.current.yaw ?? 0,
+        }
+      : null;
+  const promptInfo = classifyPrompt(interactLabel, interactTarget, guide);
 
   const missionItems = [
     {
@@ -895,7 +1066,7 @@ export function App() {
     },
     {
       id: "survive",
-      text: "Survive till Dawn (911 + Chase / Override / Gate 4703)",
+      text: `Survive till Dawn (911 + Chase / Override / ${state.tasks.hasGateCode ? `Gate ${GATE_PADLOCK_CODE}` : "Gate PIN"})`,
       done: state.tasks.called911 || state.tasks.breakerRestored || state.phase === "survived",
     },
   ];
@@ -910,6 +1081,15 @@ export function App() {
       }}
     >
       <WorldCanvas
+        goalMarker={
+          guide.primary?.worldPos
+            ? {
+                pos: guide.primary.worldPos,
+                urgent: guide.primary.urgent,
+                followNpc: guide.primary.followNpc,
+              }
+            : null
+        }
         phase={state.phase}
         fridgeOpen={state.fridgeOpen}
         flashlightOn={state.flashlightOn}
@@ -928,6 +1108,8 @@ export function App() {
         activeJumpscare={director.activeJumpscare}
         staminaExhausted={state.exhausted}
         paused={isPaused}
+        activeDialogueNpc={currentDialogue?.npcId ?? null}
+        onRenderError={setRenderError}
         onTargetChange={handleTargetChange}
         onInteract={handleInteract}
         onZoneEvent={triggerJumpscareEvent}
@@ -939,28 +1121,41 @@ export function App() {
 
       <div className="vhs-scanlines" />
       <div className="vhs-vignette" />
-      {director.activeJumpscare && (
-        <>
-          <div
-            style={{
-              position: "fixed",
-              inset: 0,
-              zIndex: 23,
-              pointerEvents: "none",
-              background:
-                "radial-gradient(circle, rgba(239,68,68,0.16) 15%, rgba(127,29,29,0.62) 100%)",
-              mixBlendMode: "screen",
-            }}
-          />
-          {director.activeJumpscare.id !== "hallway_jumpsuit" && (
-            <img
-              src={director.activeJumpscare.ghostImage}
-              alt="Jumpscare Apparition"
-              className="jumpscare-ghost-img"
-            />
-          )}
-        </>
+      {renderError && (
+        <div
+          style={{
+            position: "fixed",
+            top: 72,
+            left: "50%",
+            transform: "translateX(-50%)",
+            zIndex: 60,
+            background: "rgba(127,29,29,0.92)",
+            border: "1px solid #fca5a5",
+            color: "#fef2f2",
+            padding: "10px 16px",
+            borderRadius: 6,
+            fontSize: 12,
+          }}
+        >
+          {renderError}
+        </div>
       )}
+      <div className="jumpscare-layer" aria-hidden="true">
+        <div className={`jumpscare-tint${director.activeJumpscare ? " is-active" : ""}`} />
+        <div className={`jumpscare-glow${director.activeJumpscare ? " is-active" : ""}`} />
+        {GHOST_IMAGE_URLS.map((url) => (
+          <img
+            key={url}
+            src={url}
+            width={GHOST_IMAGE_SIZE[url].w}
+            height={GHOST_IMAGE_SIZE[url].h}
+            alt=""
+            loading="eager"
+            decoding="async"
+            className={`jumpscare-ghost-img${director.activeJumpscare?.ghostImage === url ? " is-active" : ""}`}
+          />
+        ))}
+      </div>
 
       {state.phase !== "title" && (
         <div
@@ -999,6 +1194,23 @@ export function App() {
             <div style={{ marginTop: 6, fontSize: 13, color: "#e4e4e7" }}>
               {getActiveObjective(state)}
             </div>
+            {guide.primary && (
+              <div
+                className="goal-strip"
+                style={{
+                  marginTop: 4,
+                  fontSize: 12,
+                  color: guide.primary.urgent ? "#f87171" : "#fde047",
+                  letterSpacing: "0.04em",
+                  fontVariantNumeric: "tabular-nums",
+                }}
+              >
+                {formatGoalStrip(
+                  guide.primary,
+                  guide.primary.worldPos && pose ? bearingTo(pose, guide.primary.worldPos) : null
+                )}
+              </div>
+            )}
             <div style={{ marginTop: 4, fontSize: 11, color: "#94a3b8" }}>
               SCARES: {director.triggeredIds.length}/7 • SCADA:{" "}
               <span style={{ color: state.tasks.scadaSolved ? "#34d399" : "#fbbf24" }}>
@@ -1021,6 +1233,19 @@ export function App() {
             }}
           >
             <div style={{ display: "flex", gap: 8 }}>
+              <button
+                onClick={toggleMute}
+                style={{
+                  background: muted ? "#7f1d1d" : "rgba(0,0,0,0.7)",
+                  color: "#f4f4f5",
+                  border: "1px solid rgba(255,255,255,0.22)",
+                  padding: "6px 10px",
+                  borderRadius: 6,
+                  fontSize: 12,
+                }}
+              >
+                {muted ? "MUTED [M]" : "AUDIO [M]"}
+              </button>
               <button
                 onClick={() => setChecklistOpen((o) => !o)}
                 style={{
@@ -1187,7 +1412,24 @@ export function App() {
                 fontSize: 12,
               }}
             >
-              {interactLabel}
+              {promptInfo.tag && (
+                <span
+                  style={{
+                    marginRight: 6,
+                    padding: "0 4px",
+                    borderRadius: 2,
+                    fontSize: 10,
+                    ...(promptInfo.tag === "main"
+                      ? { color: "#18181b", background: "#fde047" }
+                      : promptInfo.tag === "branch"
+                        ? { color: "#082f49", background: "#67e8f9" }
+                        : { color: "#a1a1aa", background: "transparent" }),
+                  }}
+                >
+                  {PROMPT_TAG_TEXT[promptInfo.tag]}
+                </span>
+              )}
+              {promptInfo.text}
             </div>
           )}
         </div>
@@ -1221,7 +1463,7 @@ export function App() {
             </div>
           )}
           <div style={{ fontSize: 11, color: "#a1a1aa", textShadow: "1px 1px 0 #000" }}>
-            Click look • WASD Move • Shift Sprint • C Crouch • F Flashlight • E Interact • Tab Missions • P Phone
+            Click look • WASD Move • Shift Sprint • C Crouch • F Flashlight • E Interact • Tab Missions • P Phone • M Audio
           </div>
         </div>
       )}
@@ -1316,16 +1558,30 @@ export function App() {
               <strong style={{ color: "#991b1b" }}>4-ENDING BRANCH TREE (10 PM – 6 AM):</strong>
               <div>1. True Rescue: Solve SCADA + Lock Door + Call 911 [P] + Outrun Corridor</div>
               <div>2. Factory Override: Solve Line 3 SCADA + Flip Factory Override Breaker</div>
-              <div>3. Speedrun Escape (~3h): Get Spare Key + Code (4703) + Rear Loading Gate</div>
+              <div>
+                3. Speedrun Escape (~3h): Get Spare Key +{" "}
+                {state.tasks.hasGateCode ? `Code (${GATE_PADLOCK_CODE})` : "Code (ask Arthur or Ray)"} + Rear Loading Gate Keypad
+              </div>
               <div>4. Signal Lost: Misdiagnose SCADA twice, make noise, or get caught</div>
             </div>
           </div>
         </div>
       )}
 
+      {gateKeypadOpen && (
+        <GateKeypadModal
+          tasks={state.tasks}
+          emergency={state.phase === "blackout"}
+          onSubmit={handleGateKeypadSubmit}
+          onDigitSound={playKeypadDigit}
+          onClose={() => setGateKeypadOpen(false)}
+        />
+      )}
+
       {state.scadaOpen && (
         <ScadaTerminalModal
           solved={state.tasks.scadaSolved}
+          muted={muted}
           onSolve={() => {
             soundEngine.playPhonePing();
             setState((prev) => ({

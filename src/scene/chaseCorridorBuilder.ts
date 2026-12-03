@@ -153,7 +153,8 @@ export interface FirstPersonHandsRig {
     isMoving: boolean,
     isSprinting: boolean,
     exhausted: boolean,
-    showLeftArm: boolean
+    showLeftArm: boolean,
+    opts?: { externalSway?: boolean }
   ) => void;
 }
 
@@ -172,8 +173,8 @@ export function buildFirstPersonChaseHands(): FirstPersonHandsRig {
 
   return {
     root,
-    update: (timeMs, isMoving, isSprinting, exhausted, showLeftArm) => {
-      rigged?.updateMotion(timeMs, isMoving, isSprinting, exhausted, showLeftArm);
+    update: (timeMs, isMoving, isSprinting, exhausted, showLeftArm, opts) => {
+      rigged?.updateMotion(timeMs, isMoving, isSprinting, exhausted, showLeftArm, opts);
     },
   };
 }

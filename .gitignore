@@ -3,4 +3,5 @@ dist
 .env
 .env.local
 *.log
+.kiro/logs/
 .DS_Store

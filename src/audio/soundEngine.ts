@@ -1,37 +1,215 @@
 /**
- * Audio Engine combining the user's real uploaded MP3 tracks:
- * - /audio/jumpscare.mp3 (sudden horror jumpscare stinger)
- * - /audio/door_sfx.mp3 (door creak / open / close / lock)
- * - /audio/chase_bgm.mp3 (blackout pursuit & bad-ending chase soundtrack)
- * plus subtle Web Audio synthesized cues (hum, footsteps, phone ping, siren).
+ * Audio Engine: 100 % procedural Web Audio; no external audio files (calm
+ * midnight night-shift theme, hum, radio static, coffee pour, footsteps,
+ * heartbeat, siren, chase loop, door and jumpscare voices).
  */
-class SoundEngine {
+import {
+  ChaseLoop,
+  playCreakScare,
+  playDoorSequence,
+  playKnockTriplet,
+  playCalmPad,
+  playCelestaNote,
+  playKeypadTone,
+  playShriek,
+  playStingerHit,
+  type CalmVoiceHandle,
+  type KeypadBeepKind,
+} from "./synthVoices";
+
+export type MusicIntent = "calm" | "chase" | "none";
+const GESTURE_EVENTS = ["pointerdown", "pointerup", "touchend", "keydown"] as const;
+const CALM_PAD_PERIOD_MS = 2800;
+/** Two bell notes per chord, an octave above chord tones: [offset s, Hz]. */
+const CALM_MOTIF: readonly (readonly (readonly [number, number])[])[] = [
+  [[0.7, 659.26], [1.9, 987.77]], // Am9: E5, B5
+  [[0.7, 880.0], [1.9, 783.99]], // Fmaj9: A5, G5
+  [[0.7, 698.46], [1.9, 1046.5]], // Dm11: F5, C6
+  [[0.7, 587.33], [1.9, 783.99]], // Em7: D5, G5
+];
+
+const CALM_CHORDS: readonly (readonly number[])[] = [
+  [220.0, 261.63, 329.63, 392.0, 493.88], // Am9
+  [174.61, 220.0, 261.63, 329.63, 392.0], // Fmaj9
+  [146.83, 220.0, 261.63, 329.63, 392.0], // Dm11
+  [164.81, 196.0, 246.94, 293.66, 392.0], // Em7
+];
+
+export class SoundEngine {
   private ctx: AudioContext | null = null;
   private humOsc: OscillatorNode | null = null;
   private humGain: GainNode | null = null;
-  private chaseAudio: HTMLAudioElement | null = null;
-  private doorAudio: HTMLAudioElement | null = null;
-  private jumpscareAudio: HTMLAudioElement | null = null;
+  private calmTimer: number | null = null;
+  private calmPadIdx = 0;
+  private readonly calmVoices = new Set<CalmVoiceHandle>();
+  private musicIntent: MusicIntent = "none";
+  private humIntent = false;
+  private listening = false;
+  private readonly onGesture = (): void => this.unlockFromGesture();
+  private chaseLoop: ChaseLoop | null = null;
+  private sfxBus: DynamicsCompressorNode | null = null;
+  private lastDoorAt = -Infinity;
+  private lastScareAt = -Infinity;
   private radioNode: AudioBufferSourceNode | null = null;
   private radioGain: GainNode | null = null;
+  private muted = false;
+  private unlocked = false;
+
+  constructor() {
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      for (const type of GESTURE_EVENTS) window.addEventListener(type, this.onGesture, { passive: true });
+      this.listening = true;
+    }
+  }
+
+  private detachGestureListeners(): void {
+    if (!this.listening || typeof window === "undefined" || typeof window.removeEventListener !== "function") return;
+    for (const type of GESTURE_EVENTS) window.removeEventListener(type, this.onGesture);
+    this.listening = false;
+  }
+
+  unlockFromGesture(): void {
+    this.unlocked = true;
+    const ctx = this.ensureCtx(); // null while muted
+    if (!ctx) return;
+    if (ctx.state === "running") this.detachGestureListeners();
+    else {
+      void ctx
+        .resume()
+        .then(() => {
+          if (ctx.state === "running") this.detachGestureListeners();
+        })
+        .catch(() => {});
+    }
+    this.applyIntents();
+  }
+
+  private applyIntents(): void {
+    if (this.muted) return;
+    if (this.humIntent) this.startAmbientHum();
+    if (this.musicIntent === "calm") this.startCalmTheme();
+    else if (this.musicIntent === "chase") this.startChaseBgm();
+  }
+
+  getMusicIntent(): MusicIntent {
+    return this.musicIntent;
+  }
+
+  getHumIntent(): boolean {
+    return this.humIntent;
+  }
 
   private ensureCtx(): AudioContext | null {
-    if (typeof window === "undefined") return null;
-    if (!this.ctx) {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext })
-          .webkitAudioContext;
-      if (!AudioCtx) return null;
-      this.ctx = new AudioCtx();
+    if (typeof window === "undefined" || this.muted) return null;
+    if (!this.unlocked && (!this.ctx || this.ctx.state !== "running")) {
+      return null;
     }
-    if (this.ctx.state === "suspended") {
-      void this.ctx.resume();
+    try {
+      if (!this.ctx) {
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext })
+            .webkitAudioContext;
+        if (!AudioCtx) return null;
+        this.ctx = new AudioCtx();
+      }
+      if (this.ctx.state === "suspended") {
+        void this.ctx.resume().catch(() => {});
+      }
+      return this.ctx;
+    } catch {
+      return null;
     }
-    return this.ctx;
+  }
+
+  private getSfxBus(ctx: AudioContext): DynamicsCompressorNode {
+    if (!this.sfxBus) {
+      const bus = ctx.createDynamicsCompressor();
+      bus.threshold.setValueAtTime(-14, ctx.currentTime);
+      bus.knee.setValueAtTime(8, ctx.currentTime);
+      bus.ratio.setValueAtTime(6, ctx.currentTime);
+      bus.attack.setValueAtTime(0.003, ctx.currentTime);
+      bus.release.setValueAtTime(0.2, ctx.currentTime);
+      bus.connect(ctx.destination);
+      this.sfxBus = bus;
+    }
+    return this.sfxBus;
+  }
+
+  isMuted(): boolean {
+    return this.muted;
+  }
+
+  setMuted(nextMuted: boolean): void {
+    this.muted = nextMuted;
+    if (nextMuted) {
+      this.haltCalm();
+      this.haltHum();
+      this.haltChase();
+      if (this.radioNode) {
+        try {
+          this.radioNode.stop();
+          this.radioNode.disconnect();
+          this.radioGain?.disconnect();
+        } catch {
+          // ignore
+        }
+        this.radioNode = null;
+        this.radioGain = null;
+      }
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    } else if (this.unlocked) {
+      this.applyIntents();
+    }
+  }
+
+  /**
+   * 100% original procedural calm midnight theme: overlapping warm pads with
+   * sparse celesta notes. Intent is recorded and replayed on the first gesture.
+   */
+  startCalmTheme(): void {
+    this.musicIntent = "calm";
+    if (this.muted || typeof window === "undefined" || this.calmTimer !== null) return;
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    this.schedulePad(ctx);
+    this.calmTimer = window.setInterval(() => {
+      const c = this.ensureCtx();
+      if (c && !this.muted) this.schedulePad(c);
+    }, CALM_PAD_PERIOD_MS);
+  }
+
+  private schedulePad(ctx: AudioContext): void {
+    const now = ctx.currentTime;
+    for (const h of this.calmVoices) if (h.end < now) this.calmVoices.delete(h);
+    const idx = this.calmPadIdx++;
+    const bus = this.getSfxBus(ctx);
+    const t0 = now + 0.02;
+    this.calmVoices.add(playCalmPad(ctx, bus, t0, CALM_CHORDS[idx % CALM_CHORDS.length]));
+    if (idx % 3 !== 2) {
+      for (const [off, hz] of CALM_MOTIF[idx % CALM_MOTIF.length]) {
+        this.calmVoices.add(playCelestaNote(ctx, bus, t0 + off, hz));
+      }
+    }
+  }
+
+  stopCalmTheme(): void {
+    if (this.musicIntent === "calm") this.musicIntent = "none";
+    this.haltCalm();
+  }
+
+  private haltCalm(): void {
+    if (this.calmTimer !== null && typeof window !== "undefined") window.clearInterval(this.calmTimer);
+    this.calmTimer = null;
+    const at = this.ctx?.currentTime ?? 0;
+    for (const h of this.calmVoices) h.release(at);
+    this.calmVoices.clear();
   }
 
   startAmbientHum(): void {
+    this.humIntent = true;
     const ctx = this.ensureCtx();
     if (!ctx || this.humOsc) return;
     const osc = ctx.createOscillator();
@@ -41,7 +219,7 @@ class SoundEngine {
     const filter = ctx.createBiquadFilter();
     filter.type = "lowpass";
     filter.frequency.value = 140;
-    gain.gain.value = 0.022;
+    gain.gain.value = 0.018;
     osc.connect(filter);
     filter.connect(gain);
     gain.connect(ctx.destination);
@@ -51,9 +229,18 @@ class SoundEngine {
   }
 
   stopAmbientHum(): void {
+    this.humIntent = false;
+    this.haltHum();
+  }
+
+  private haltHum(): void {
     if (this.humOsc) {
-      this.humOsc.stop();
-      this.humOsc.disconnect();
+      try {
+        this.humOsc.stop();
+        this.humOsc.disconnect();
+      } catch {
+        // ignore
+      }
       this.humOsc = null;
     }
     if (this.humGain) {
@@ -63,38 +250,48 @@ class SoundEngine {
   }
 
   startChaseBgm(): void {
-    if (typeof Audio === "undefined") return;
-    if (!this.chaseAudio) {
-      this.chaseAudio = new Audio("/audio/chase_bgm.mp3");
-      this.chaseAudio.loop = true;
-      this.chaseAudio.volume = 0.55;
-    }
-    if (this.chaseAudio.paused) {
-      void this.chaseAudio.play().catch(() => {});
-    }
+    this.musicIntent = "chase";
+    this.haltCalm();
+    if (this.muted || this.chaseLoop?.running) return;
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    this.chaseLoop = new ChaseLoop(ctx, this.getSfxBus(ctx));
+    this.chaseLoop.start();
   }
 
   stopChaseBgm(): void {
-    if (this.chaseAudio) {
-      this.chaseAudio.pause();
-      this.chaseAudio.currentTime = 0;
-    }
+    if (this.musicIntent === "chase") this.musicIntent = "none";
+    this.haltChase();
+  }
+
+  private haltChase(): void {
+    this.chaseLoop?.stop(0.3);
+    this.chaseLoop = null;
+  }
+
+  stopAll(): void {
+    this.musicIntent = "none";
+    this.humIntent = false;
+    this.haltCalm();
+    this.haltHum();
+    this.haltChase();
+  }
+
+  playKeypadBeep(kind: KeypadBeepKind): void {
+    if (this.muted) return;
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    playKeypadTone(ctx, this.getSfxBus(ctx), ctx.currentTime + 0.005, kind);
   }
 
   playDoorOpenClose(): void {
-    if (typeof Audio === "undefined") return;
-    if (!this.doorAudio) {
-      this.doorAudio = new Audio("/audio/door_sfx.mp3");
-      this.doorAudio.volume = 0.72;
-    }
-    this.doorAudio.currentTime = 0;
-    void this.doorAudio.play().catch(() => {});
-    // Trim cleanly after 3.2s so door action stays snappy
-    setTimeout(() => {
-      if (this.doorAudio && !this.doorAudio.paused) {
-        this.doorAudio.pause();
-      }
-    }, 3200);
+    if (this.muted) return;
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    if (now - this.lastDoorAt < 0.15) return;
+    this.lastDoorAt = now;
+    playDoorSequence(ctx, this.getSfxBus(ctx), now + 0.01);
   }
 
   playDoorChime(): void {
@@ -124,7 +321,7 @@ class SoundEngine {
     osc.type = "triangle";
     osc.frequency.setValueAtTime(pitch, now);
     osc.frequency.exponentialRampToValueAtTime(120, now + 0.06);
-    gain.gain.setValueAtTime(0.08, now);
+    gain.gain.setValueAtTime(0.075, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
     osc.connect(gain);
     gain.connect(ctx.destination);
@@ -150,6 +347,7 @@ class SoundEngine {
   }
 
   playPowerCut(): void {
+    this.stopCalmTheme();
     this.stopAmbientHum();
     const ctx = this.ensureCtx();
     if (!ctx) return;
@@ -240,45 +438,45 @@ class SoundEngine {
   }
 
   playJumpscare(kind: "stinger" | "knock" | "creak" | "shriek"): void {
-    if (kind === "creak") {
-      this.playDoorOpenClose();
-    }
-    if (typeof Audio !== "undefined") {
-      if (!this.jumpscareAudio) {
-        this.jumpscareAudio = new Audio("/audio/jumpscare.mp3");
-        this.jumpscareAudio.volume = 0.85;
-      }
-      this.jumpscareAudio.currentTime = 0;
-      void this.jumpscareAudio.play().catch(() => {});
-      return;
-    }
-
+    if (this.muted) return;
     const ctx = this.ensureCtx();
     if (!ctx) return;
     const now = ctx.currentTime;
-    [65, 311, 440].forEach((f) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(f, now);
-      gain.gain.setValueAtTime(0.14, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.76);
-    });
+    if (now - this.lastScareAt < 0.2) return;
+    this.lastScareAt = now;
+    const bus = this.getSfxBus(ctx);
+    const t0 = now + 0.01;
+    switch (kind) {
+      case "stinger":
+        playStingerHit(ctx, bus, t0);
+        break;
+      case "knock":
+        playKnockTriplet(ctx, bus, t0);
+        break;
+      case "creak":
+        playCreakScare(ctx, bus, t0);
+        break;
+      case "shriek":
+        playShriek(ctx, bus, t0);
+        playStingerHit(ctx, bus, t0, { low: true });
+        break;
+    }
   }
+
   toggleRadioStatic(): boolean {
-    const ctx = this.ensureCtx();
     if (this.radioNode) {
-      this.radioNode.stop();
-      this.radioNode.disconnect();
-      this.radioGain?.disconnect();
+      try {
+        this.radioNode.stop();
+        this.radioNode.disconnect();
+        this.radioGain?.disconnect();
+      } catch {
+        // ignore
+      }
       this.radioNode = null;
       this.radioGain = null;
       return false;
     }
+    const ctx = this.ensureCtx();
     if (!ctx) return false;
     const len = ctx.sampleRate * 2;
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);

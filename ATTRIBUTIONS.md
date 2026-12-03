@@ -15,6 +15,4 @@ In accordance with Kiroween 2026 Official Rules §4 (`DEVELOPMENT.md`), incorpor
 ## 3D Models, Textures & Audio
 - **Character & Prop GLBs (`public/models/`)**: Standard Three.js / Mixamo / ReadyPlayerMe / open-license `.glb` models (`Xbot.glb`, `Soldier.glb`, `Michelle.glb`, `readyplayer.glb`, `BoomBox.glb`, `coffeemat.glb`, `coffeeMug.glb`, `LeePerrySmith.glb`, and low-poly store/NPC `.glb` props).
 - **Textures (`public/assets/`)**: Procedurally generated/edited PSX textures (`face_*.png`, `horror_*.png`, `jumpsuit_dirty_tex.png`, tile/wall/shelf textures) created during development.
-- **Audio (`public/audio/`)**:
-  - Procedural Web Audio cues (`soundEngine.ts`): synthesized 58Hz hum, radio static, footsteps, heartbeat, coffee pour, sirens, and crash thuds.
-  - Custom uploaded MP3 cues (`jumpscare.mp3`, `door_sfx.mp3`, `chase_bgm.mp3`): ensure royalty-free / CC0 rights or replace with synthesized Web Audio fallbacks prior to public YouTube submission if copyright status is unverified.
+- **Audio**: All runtime audio is synthesized procedurally with Web Audio in `src/audio/soundEngine.ts` and `src/audio/synthVoices.ts`. This covers the calm theme, chase loop, door sequence, jumpscares, radio static, footsteps, heartbeat, coffee pour, and sirens. `src/` contains no external audio file playback. The legacy MP3 files in `public/audio/` (`chase_bgm.mp3`, `door_sfx.mp3`, `jumpscare.mp3`) are no longer loaded and await final owner cleanup if desired.
