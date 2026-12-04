@@ -1492,6 +1492,66 @@ button[data-guide-active] {
   padding-left: 1.2rem;
 }
 
+/* Export buttons under the coroner's report (coroner-export 7.3): a row with token spacing and no border of its own. */
+.gs-coroner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+/*
+ * Print (coroner-export 10, 11): only the coroner's report prints, on a white
+ * page with black text. The page uses --gs-marker (#ffffff) and the ink uses
+ * --gs-bg (#07090a); print-block.test.ts checks their contrast. The containers
+ * that clip or scroll on screen are released so a long report is not cut off.
+ */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .gs-coroner-print,
+  .gs-coroner-print * {
+    visibility: visible;
+  }
+
+  .gs-room,
+  .gs-side,
+  .gs-side-body,
+  .gs-notebook-page {
+    position: static;
+    height: auto;
+    max-height: none;
+    overflow: visible;
+    contain: none;
+  }
+
+  .gs-coroner-print {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    background: var(--gs-marker);
+    color: var(--gs-bg);
+  }
+
+  .gs-coroner-print * {
+    background: transparent;
+    color: var(--gs-bg);
+  }
+
+  .gs-coroner-print .gs-mono {
+    font-family:
+      ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace;
+    font-size: var(--gs-fs-md);
+  }
+
+  .gs-coroner-actions {
+    display: none;
+  }
+}
+
 .gs-hint-chips {
   margin: 0.25rem 0 0;
   padding: 0;

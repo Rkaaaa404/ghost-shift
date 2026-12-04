@@ -113,7 +113,19 @@ const proofTexts: Labelled[] = [
   },
 ];
 
+/** The coroner export's fixed labels (coroner-export 1.2). The title is checked as a heading, not as sentences. */
+const exportTexts: Labelled[] = [
+  { where: 'coronerExport.simulated', text: copy.coronerExport.simulated },
+  { where: 'coronerExport.revealed', text: copy.coronerExport.revealed },
+  { where: 'coronerExport.pins', text: copy.coronerExport.pins },
+  { where: 'coronerExport.register', text: copy.coronerExport.register },
+  { where: 'coronerExport.scan', text: copy.coronerExport.scan },
+  { where: 'coronerExport.path.supported', text: copy.coronerExport.path.supported },
+  { where: 'coronerExport.path.reveal', text: copy.coronerExport.path.reveal },
+];
+
 const all: Labelled[] = [
+  ...exportTexts,
   ...foremanTexts,
   ...glossaryTexts,
   ...hintTierTexts,
@@ -196,6 +208,7 @@ describe('copy encoding', () => {
 describe('static text reveals nothing of the case (15.4, 17.3)', () => {
   const hypothesisLabels = Object.values(copy.hyp);
   const staticNoCase: Labelled[] = [
+    ...exportTexts,
     ...foremanTexts,
     ...glossaryTexts,
     ...toneTexts,

@@ -263,6 +263,8 @@ export const copy = {
   coroner: {
     reference: 'For reference',
     yourPin: 'your pin',
+    download: 'Download report (.md)',
+    print: 'Print',
   },
 
   /** Should (requirements 23 to 27). */
@@ -704,4 +706,23 @@ export const copy = {
     `Report recorded at ${time}. Return to that time or later to view it.`,
   returnTo: (time: string): string => `Return to ${time}`,
   alarmCrossed: (summary: string): string => summary,
+  /** The Markdown export and print view of the report (coroner-export). Plain sentences, no ids or times. */
+  coronerExport: {
+    caseTitle: 'The 2:00 AM Line Stop',
+    titleSuffix: "coroner's report",
+    simulated: 'This is simulated training data, not a real incident.',
+    caseLine: (caseId: string, seed: number): string =>
+      `Case: ${caseId} · Seed: ${seed}`,
+    digestLine: (digest: string): string => `Ledger digest: ${digest}`,
+    pathLine: (word: string): string => `Path: ${word}`,
+    path: {
+      supported: 'supported',
+      reveal: 'revealed',
+    } as Readonly<Record<'supported' | 'reveal', string>>,
+    revealed:
+      'Revealed: this is the full causal chain, not a record of your pins.',
+    pins: 'Your pins',
+    register: 'register',
+    scan: 'scan',
+  },
 };
