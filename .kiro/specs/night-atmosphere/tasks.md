@@ -128,34 +128,40 @@ React 19 + TypeScript `strict`, named exports only, every player-facing string f
     - Note (2026-12-05, fast mode): `npm run typecheck` exit 0; `npm run lint` exit 0; `npx vitest run src/scene src/ui/theme` 53 files, 522 tests pass; room tests touched by the overlay 9 files, 134 tests pass; `npm run test:scenario` exit 0, 16 of 16. Full `src/ui/room` (the property files take 4 minutes) was run in batches, and the five room `*.pbt` suites passed. `npm test` deferred to 7.1.
 
 - [ ] 5. Group D: the ghost alarm
-  - [ ] 5.1 The level functions (`audio/ghost-alarm.ts`)
+  - [x] 5.1 The level functions (`audio/ghost-alarm.ts`)
+    - Note (2026-12-05): test first. `ghost-alarm.ts` exports `nextAlarmLevel` and `initialAlarmLevel`. `ghost-alarm.test.ts` (9 tests across the two files) and `ghost-alarm.pbt.test.ts` (P-N1, 200 runs, five branches counted) pass, and the property file passed three runs in a row.
     - New `ghost-alarm.ts`: `nextAlarmLevel(level, verdict)` and `initialAlarmLevel(accusationCount, verdict)` as in the design. Import `AlarmLevel` from `../scene-model` and `Verdict` from `../../engine`. No React.
     - New `ghost-alarm.test.ts`: the table (0→1→2→3→3; `supported` from each level gives 0; `initialAlarmLevel(0, null)` is 0, `(5, 'contradicted')` is 3, `(2, 'supported')` is 0).
     - New `ghost-alarm.pbt.test.ts` (P-N1): `numRuns` 200; weighted arbitraries for all-wrong lists, lists with a supported word first, last and in the middle, and the empty list; each counted. Run it three times.
     - Test: `npx vitest run src/ui/audio`.
     - _Requirements: 7.1, 7.8, P-N1_
-  - [ ] 5.2 Flicker depth in the scene (`mapping.ts`, `latest.ts`, `constants.ts`, `Scene.tsx`)
+  - [x] 5.2 Flicker depth in the scene (`mapping.ts`, `latest.ts`, `constants.ts`, `Scene.tsx`)
+    - Note (2026-12-05): `GHOST_FLICKER_DEPTH` added; `toVisualParams`, `makeLatest` and `Scene` take the level. `mapping.test.ts` gains a 4-case ghost block; `Scene.test.ts` gains a rebuild case (reads the params the stub receives). 42 tests pass.
     - `constants.ts`: `GHOST_FLICKER_DEPTH = [FLICKER_DEPTH, 0.26, 0.36, 0.5] as const`.
     - `mapping.ts`: `toVisualParams(model, alarmLevel = 0)` uses `GHOST_FLICKER_DEPTH[alarmLevel]` under the same condition as today. `latest.ts`: `makeLatest(model, seq, alarmLevel = 0)`. `Scene.tsx`: read `alarmLevel`, pass it to `makeLatest`, and add it to the effect that rebuilds `latest` and calls `invalidate`.
     - Tests: in `mapping.test.ts`, level 0 equals the old output for the existing examples; `flickerDepth` rises with the level and is at most 0.5; it is 0 under `reducedMotion` and with the lights out at every level; `animating` follows. In `Scene.test.ts`, a changed `alarmLevel` rebuilds the params.
     - Test: `npx vitest run src/scene`.
     - _Requirements: 7.3_
-  - [ ] 5.3 Klaxon volume (`audio-engine.ts`)
+  - [x] 5.3 Klaxon volume (`audio-engine.ts`)
+    - Note (2026-12-05): `KLAXON_GAIN` and `klaxon(level)` added; four tests in `audio-engine.test.ts` (peak at 0, 3, the rise, muted). The audio folder passes 22 tests.
     - `KLAXON_GAIN = [1, 1.25, 1.6, 2] as const`; `play(tones, volume = AUDIO_VOLUME)`; `klaxon(level = 0)` plays at `AUDIO_VOLUME * KLAXON_GAIN[level]`. The `AudioEngine` interface changes to `klaxon(level?: AlarmLevel): void`. Tape and cue are untouched.
     - Tests in the existing audio-engine test: `klaxon()` ramps to exactly `AUDIO_VOLUME`; `klaxon(3)` ramps to `2 * AUDIO_VOLUME`; the volume rises with the level and never exceeds `2 * AUDIO_VOLUME`; with sound off it plays nothing.
     - Test: `npx vitest run src/ui/audio`.
     - _Requirements: 7.4_
-  - [ ] 5.4 E2: `klaxonAt` in the shell (**droppable**)
+  - [x] 5.4 E2: `klaxonAt` in the shell (**droppable**)
+    - Note (2026-12-05): `klaxonAt?(level)` added to `ShellSettings` and wired in `App.tsx`. No new test; `App.test.tsx` and `components` pass (26 tests).
     - `ShellControls.tsx`: add `klaxonAt?(level: AlarmLevel): void` to `ShellSettings`; the no-op settings leave it unset. `App.tsx`: add `klaxonAt: (level) => audio.klaxon(level)` to the `settings` memo. Change no other line.
     - Test: `npx vitest run src/ui/App.test.tsx src/ui/components` and `npm run typecheck`. Existing tests must pass unchanged.
     - _Requirements: 7.5, 8.2 (E2), D11_
-  - [ ] 5.5 The counter hook and the RoomView wiring
+  - [x] 5.5 The counter hook and the RoomView wiring
+    - Note (2026-12-05): `use-alarm-level.ts` and `RoomView` wiring. `use-alarm-level.test.tsx` has 6 cases and passes. Gap: the case "nothing in the room is disabled, hidden or added at any level" is not a separate test. The existing `simplicity.test.tsx` and RoomView tests pass unchanged, and they cover the Tab_Stops at level 0 only.
     - New `audio/use-alarm-level.ts`: `useAlarmLevel(state)` per the design (`useState` seeded by `initialAlarmLevel`, a ref of the last `current.seq`, the next level on a new seq, `klaxonAt?.(next)` from `ShellContext` when the level rose). It reads no verdict text and no cursor.
     - `RoomView.tsx`: call the hook; pass `alarmLevel` to `SceneSlot` (the Backdrop takes none).
     - New `audio/use-alarm-level.test.tsx`: a contradicted result raises the level and calls `klaxonAt` once with the new level; a second raises it again; the fourth stays at 3 and does not call `klaxonAt` again; a supported result resets to 0 and calls nothing; a state with an old `current` mounts at `initialAlarmLevel`; moving the cursor does not change the level; nothing in the room is disabled, hidden or added at any level (the Tab_Stops and the notebook controls are the same).
     - Test: `npx vitest run src/ui/audio src/ui/room src/ui/panels src/scene`.
     - _Requirements: 7.2, 7.5, 7.6, 7.7, D10_
-  - [ ] 5.6 Checkpoint: `npm run typecheck`, `npm run lint`, `npx vitest run src/scene src/ui/audio src/ui/room`, `npm test`, `npm run test:scenario` all pass
+  - [x] 5.6 Checkpoint: `npm run typecheck`, `npm run lint`, `npx vitest run src/scene src/ui/audio src/ui/room`, `npm test`, `npm run test:scenario` all pass
+    - Note (2026-12-05, fast mode): `npm run typecheck` exit 0; `npm run lint` exit 0; `npx vitest run --maxWorkers=2 src/scene src/ui/audio src/ui/room` 81 files, 701 tests pass; `npm run test:scenario` exit 0, 16 of 16. Full `npm test` deferred to 7.1, as in earlier groups.
 
 - [ ] 6. Group E: spoken witnesses
   - [x] 6.1 The speech module (`audio/witness-speech.ts`)

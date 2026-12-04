@@ -2,7 +2,7 @@ import {
   BELT_RAW_PER_TILE_S,
   DRIFT_M,
   FEATURES,
-  FLICKER_DEPTH,
+  GHOST_FLICKER_DEPTH,
   SHAKE_MAX_PX,
   SPD_MAX_RAW,
   TMP_FULL_SCALE,
@@ -10,7 +10,7 @@ import {
   VIB_FULL_SCALE,
   VIB_IN_BAND_MAX,
 } from './constants';
-import type { SceneViewModel, Witness } from './model';
+import type { AlarmLevel, SceneViewModel, Witness } from './model';
 
 export type CameraPreset = 'investigation' | 'cold-open';
 
@@ -32,7 +32,7 @@ export interface VisualParams {
   // motion fields (all zero if and only if not animating)
   /** Beacon spin in rad/s, 0 or pi. */
   beaconSpin: number;
-  /** 0 or FLICKER_DEPTH. */
+  /** 0 or the flicker depth of the ghost level (GHOST_FLICKER_DEPTH). */
   flickerDepth: number;
   /** 0 or DRIFT_M. */
   driftM: number;
@@ -87,7 +87,10 @@ function noteState(
 }
 
 /** Pure: reads only `model`, allocates a fresh object, uses no clock. */
-export function toVisualParams(model: SceneViewModel): VisualParams {
+export function toVisualParams(
+  model: SceneViewModel,
+  alarmLevel: AlarmLevel = 0,
+): VisualParams {
   const rm = model.reducedMotion === true;
   const inv = model.phase === 'investigation';
   const beaconLit = model.beaconOn === true;
@@ -102,7 +105,8 @@ export function toVisualParams(model: SceneViewModel): VisualParams {
     ? 0
     : SHAKE_MAX_PX * ramp(model.raw.VIB, VIB_IN_BAND_MAX, VIB_FULL_SCALE);
   const beaconSpin = beaconLit && !rm ? Math.PI : 0;
-  const flickerDepth = lightsOn && !rm && FEATURES.flicker ? FLICKER_DEPTH : 0;
+  const flickerDepth =
+    lightsOn && !rm && FEATURES.flicker ? GHOST_FLICKER_DEPTH[alarmLevel] : 0;
   const driftM = camera === 'cold-open' && !rm && FEATURES.drift ? DRIFT_M : 0;
 
   return {

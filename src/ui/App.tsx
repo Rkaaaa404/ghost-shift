@@ -175,6 +175,7 @@ export function App({ deps }: { deps: AppDeps }): React.JSX.Element {
       },
       cue: () => audio.cue(),
       tape: (playing) => audio.tape(playing && !reduceEffects),
+      klaxonAt: (level) => audio.klaxon(level),
     }),
     [audio, soundOn, reduceEffects, view3d, showColdOpen],
   );

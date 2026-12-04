@@ -233,3 +233,38 @@ describe('cold-open preset (6.2, 6.4)', () => {
     }
   });
 });
+
+describe('ghost flicker depth (night-atmosphere 7.3)', () => {
+  it('level 0 keeps the old depth', () => {
+    expect(toVisualParams(makeModel({ lightsOn: true }), 0).flickerDepth).toBe(0.18);
+    expect(toVisualParams(makeModel({ lightsOn: true })).flickerDepth).toBe(0.18);
+  });
+
+  it('rises with the level and never passes 0.5', () => {
+    const depths = ([0, 1, 2, 3] as const).map(
+      (level) => toVisualParams(makeModel({ lightsOn: true }), level).flickerDepth,
+    );
+    expect(depths).toEqual([0.18, 0.26, 0.36, 0.5]);
+    for (let i = 1; i < depths.length; i += 1) {
+      expect(depths[i]).toBeGreaterThan(depths[i - 1] ?? 0);
+    }
+  });
+
+  it('is 0 under Reduced_Motion and with the lights out at every level', () => {
+    for (const level of [0, 1, 2, 3] as const) {
+      expect(
+        toVisualParams(makeModel({ lightsOn: true, reducedMotion: true }), level)
+          .flickerDepth,
+      ).toBe(0);
+      expect(
+        toVisualParams(makeModel({ lightsOn: false }), level).flickerDepth,
+      ).toBe(0);
+    }
+  });
+
+  it('keeps animating true at every level while the flicker runs', () => {
+    for (const level of [0, 1, 2, 3] as const) {
+      expect(toVisualParams(makeModel({ lightsOn: true }), level).animating).toBe(true);
+    }
+  });
+});

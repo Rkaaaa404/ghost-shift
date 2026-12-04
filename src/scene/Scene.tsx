@@ -27,10 +27,11 @@ export function Scene({
   onUnavailable,
   walk = false,
   onWalkExit,
+  alarmLevel = 0,
 }: SceneProps): JSX.Element {
   const rootRef = useRef<HTMLDivElement>(null);
   const [latest] = useState<{ current: LatestModel }>(() => ({
-    current: makeLatest(model, 0),
+    current: makeLatest(model, 0, alarmLevel),
   }));
   const interaction = useRef<{ outline: Witness | null }>({ outline: null });
   const invalidateRef = useRef<(() => void) | null>(null);
@@ -91,9 +92,9 @@ export function Scene({
   }, [canRender, report]);
 
   useEffect(() => {
-    latest.current = makeLatest(model, latest.current.seq + 1);
+    latest.current = makeLatest(model, latest.current.seq + 1, alarmLevel);
     invalidateRef.current?.();
-  }, [model, latest]);
+  }, [model, latest, alarmLevel]);
 
   // Focus and hover changes redraw one demand frame (7.4).
   const investigation = model.phase === 'investigation';

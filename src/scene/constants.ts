@@ -28,6 +28,8 @@ export const FLICKER_DIPS: readonly (readonly [number, number])[] = [
 ];
 /** Overhead level during a dip is 1 - 0.18 = 0.82. */
 export const FLICKER_DEPTH = 0.18;
+/** Flicker depth per ghost level 0 to 3 (night-atmosphere 7.3); level 0 is FLICKER_DEPTH. */
+export const GHOST_FLICKER_DEPTH = [FLICKER_DEPTH, 0.26, 0.36, 0.5] as const;
 /** Cold-open camera drift amplitude in metres (at most 0.5 m per 10 s, 15.3). */
 export const DRIFT_M = 0.25;
 /** Cold-open camera drift period. */

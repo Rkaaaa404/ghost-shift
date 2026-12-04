@@ -1,3 +1,5 @@
+import type { AlarmLevel } from '../scene-model';
+
 /** The slice of the Web Audio API the engine uses, so tests can stub it. */
 export interface AudioNodeLike {
   connect(destination: unknown): unknown;
@@ -26,6 +28,8 @@ export interface AudioContextLike {
 
 /** Low default volume (Should 23.1). */
 export const AUDIO_VOLUME = 0.05;
+/** Klaxon gain per ghost level (night-atmosphere 7.4), times AUDIO_VOLUME. */
+export const KLAXON_GAIN = [1, 1.25, 1.6, 2] as const;
 
 /**
  * Sound for the shell (Should 23.1), synthesized with Web Audio so no asset
@@ -39,8 +43,8 @@ export interface AudioEngine {
   readonly enabled: boolean;
   /** Call from a user gesture. Creates the audio context on first use. */
   setEnabled(on: boolean): void;
-  /** The cold-open alarm: two alternating tones. */
-  klaxon(): void;
+  /** The cold-open alarm: two alternating tones, louder at a higher ghost level (night-atmosphere 7.4). */
+  klaxon(level?: AlarmLevel): void;
   /** A short blip for stepping across an alarm. */
   cue(): void;
   /**
@@ -81,7 +85,7 @@ export function createAudioEngine(
     return context;
   }
 
-  function play(tones: readonly Tone[]): void {
+  function play(tones: readonly Tone[], volume: number = AUDIO_VOLUME): void {
     if (!enabled) return;
     const ctx = context;
     if (ctx === null) return;
@@ -93,7 +97,7 @@ export function createAudioEngine(
         osc.type = 'square';
         osc.frequency.setValueAtTime(frequency, base + start);
         gain.gain.setValueAtTime(0, base + start);
-        gain.gain.linearRampToValueAtTime(AUDIO_VOLUME, base + start + 0.01);
+        gain.gain.linearRampToValueAtTime(volume, base + start + 0.01);
         gain.gain.linearRampToValueAtTime(0, base + start + length);
         osc.connect(gain);
         gain.connect(ctx.destination);
@@ -151,7 +155,8 @@ export function createAudioEngine(
       enabled = on;
       syncTape();
     },
-    klaxon: () => play(KLAXON),
+    klaxon: (level: AlarmLevel = 0) =>
+      play(KLAXON, AUDIO_VOLUME * KLAXON_GAIN[level]),
     cue: () => play(CUE),
     tape(on) {
       tapeWanted = on;
