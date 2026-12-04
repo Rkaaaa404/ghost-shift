@@ -94,6 +94,47 @@ describe('createAudioEngine (Should 23.1)', () => {
   });
 });
 
+describe('klaxon volume (night-atmosphere 7.4)', () => {
+  it('ramps to exactly AUDIO_VOLUME with no level', () => {
+    const { ctx, log } = makeContext();
+    const engine = createAudioEngine(() => ctx);
+    engine.setEnabled(true);
+    engine.klaxon();
+    expect(Math.max(...log.gains)).toBeCloseTo(AUDIO_VOLUME);
+  });
+
+  it('ramps to twice AUDIO_VOLUME at level 3', () => {
+    const { ctx, log } = makeContext();
+    const engine = createAudioEngine(() => ctx);
+    engine.setEnabled(true);
+    engine.klaxon(3);
+    expect(Math.max(...log.gains)).toBeCloseTo(2 * AUDIO_VOLUME);
+  });
+
+  it('rises with the level and never passes twice AUDIO_VOLUME', () => {
+    const peaks = ([0, 1, 2, 3] as const).map((level) => {
+      const { ctx, log } = makeContext();
+      const engine = createAudioEngine(() => ctx);
+      engine.setEnabled(true);
+      engine.klaxon(level);
+      return Math.max(...log.gains);
+    });
+    for (let i = 1; i < peaks.length; i += 1) {
+      expect(peaks[i]).toBeGreaterThan(peaks[i - 1] ?? 0);
+    }
+    for (const peak of peaks) expect(peak).toBeLessThanOrEqual(2 * AUDIO_VOLUME + 1e-9);
+  });
+
+  it('plays nothing at any level while sound is off', () => {
+    const { ctx, log } = makeContext();
+    const engine = createAudioEngine(() => ctx);
+    engine.setEnabled(true);
+    engine.setEnabled(false);
+    engine.klaxon(3);
+    expect(log.oscillators).toBe(0);
+  });
+});
+
 describe('tape loop (Should 30.2)', () => {
   function tapeContext() {
     const log = { started: 0, stopped: 0, contexts: 0, peak: 0 };

@@ -1,6 +1,7 @@
 import { createContext, useContext, useId, useState } from 'react';
 import { Dialog } from '../a11y/Dialog';
 import { copy } from '../copy';
+import type { AlarmLevel } from '../scene-model';
 
 /** The shell's own settings (Should 23, 27). They are not part of the case state. */
 export interface ShellSettings {
@@ -19,6 +20,8 @@ export interface ShellSettings {
   cue(): void;
   /** Asks for the tape sound while Playback runs (Should 30.2); silent unless sound is on and effects are not reduced. */
   tape(playing: boolean): void;
+  /** The klaxon at a ghost level (night-atmosphere 7.5). Missing means a silent shell, as in the no-op settings. */
+  klaxonAt?(level: AlarmLevel): void;
 }
 
 const NOOP_SETTINGS: ShellSettings = {

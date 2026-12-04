@@ -1,5 +1,5 @@
+import type { AlarmLevel, SceneViewModel } from './model';
 import { toVisualParams, type VisualParams } from './mapping';
-import type { SceneViewModel } from './model';
 
 /**
  * What `Scene` hands to the frame callback through a ref (S11): the newest params and the cursor they
@@ -11,10 +11,14 @@ export interface LatestModel {
   cursor: number;
 }
 
-export function makeLatest(model: SceneViewModel, seq: number): LatestModel {
+export function makeLatest(
+  model: SceneViewModel,
+  seq: number,
+  alarmLevel: AlarmLevel = 0,
+): LatestModel {
   return {
     seq,
-    params: toVisualParams(model),
+    params: toVisualParams(model, alarmLevel),
     cursor: Number.isFinite(model.cursor) ? model.cursor : 0,
   };
 }

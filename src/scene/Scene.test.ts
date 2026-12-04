@@ -116,6 +116,21 @@ describe('Scene with WebGL 2 (canvas stubbed)', () => {
   });
 });
 
+describe('Scene ghost level (night-atmosphere 5.2)', () => {
+  it('rebuilds the params when the alarm level changes', async () => {
+    const { Scene } = await load(true);
+    const view = render(createElement(Scene, props(makeModel({ lightsOn: true }))));
+    const latestOf = () =>
+      (control.lastProps?.latest as { current: { params: { flickerDepth: number } } })
+        .current.params;
+    expect(latestOf().flickerDepth).toBe(0.18);
+    view.rerender(
+      createElement(Scene, { ...props(makeModel({ lightsOn: true })), alarmLevel: 3 }),
+    );
+    expect(latestOf().flickerDepth).toBe(0.5);
+  });
+});
+
 describe('Scene failure', () => {
   it('gives up for the session, moves focus to the 2D panel and leaves siblings alone', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);

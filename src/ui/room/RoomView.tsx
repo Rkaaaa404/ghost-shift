@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react';
 import { useReducedMotion } from '../a11y/use-reduced-motion';
+import { useAlarmLevel } from '../audio/use-alarm-level';
 import { ShellContext } from '../components/ShellControls';
 import { copy } from '../copy';
 import type { CaseData } from '../data/load-case';
@@ -120,6 +121,9 @@ export function RoomView({
   }, []);
   const walkHintId = useId();
 
+  // The ghost level counts wrong accusations for the flicker and the klaxon (night-atmosphere D10).
+  const alarmLevel = useAlarmLevel(state);
+
   const selected = state.selectedWitness;
   useLayoutEffect(() => {
     if (sceneStatus !== 'unavailable' || !restoreFocus.current) return;
@@ -156,6 +160,7 @@ export function RoomView({
               onUnavailable={onUnavailable}
               walk={walk}
               onWalkExit={exitWalk}
+              alarmLevel={alarmLevel}
             />
           </div>
           <button
