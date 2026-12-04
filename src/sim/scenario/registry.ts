@@ -1,6 +1,6 @@
 import { CASE_1 } from '../../data/cases/case-1/scenario';
 import { CASE_1_NOTES } from '../../data/cases/case-1/notes';
-import type { CaseId } from './case-id';
+import { isCaseId, type CaseId } from './case-id';
 import type { CaseNote, CaseScript } from './types';
 
 /** What `src/sim` knows about one case: its script and its human notes. */
@@ -17,7 +17,8 @@ const SIM_CASES: Partial<Record<CaseId, SimCase>> = {
 
 /** The only module in src/sim that imports src/data/cases/*. */
 export function getSimCase(caseId: CaseId): SimCase {
-  const sim = SIM_CASES[caseId];
+  // isCaseId first: a plain-object lookup would answer for keys like 'constructor'.
+  const sim = isCaseId(caseId) ? SIM_CASES[caseId] : undefined;
   if (sim === undefined) throw new RangeError(`Unknown case ID: ${caseId}`);
   return sim;
 }

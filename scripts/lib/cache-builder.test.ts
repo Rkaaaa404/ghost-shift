@@ -73,6 +73,23 @@ describe('buildTestimonyCache with the Fake provider', () => {
     expect(text).not.toContain('GEMINI_');
   }, 60_000);
 
+  it('writes the config case id and asks the narrator for that case', async () => {
+    const other = { ...config, caseId: 'case-2' as const };
+    const out = join(dir, 'case-id.json');
+    const provider = createFakeProvider();
+    const summary = await buildTestimonyCache({
+      provider,
+      ledger,
+      config: other,
+      outPath: out,
+      log: () => undefined,
+    });
+    expect(summary.status).toBe('ok');
+    expect(summary.acceptedKeys).toBe(540);
+    const written = JSON.parse(readFileSync(out, 'utf8')) as { caseId: string };
+    expect(written.caseId).toBe(other.caseId);
+  }, 60_000);
+
   it('skips and lists the keys of a group that is rejected twice', async () => {
     const out = join(dir, 'skip.json');
     const summary = await buildTestimonyCache({

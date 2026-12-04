@@ -107,12 +107,17 @@ export async function narrate(
     pins: new Set(pinIds),
     supportedState: supported,
   };
+  // A cache for another case is no cache.
+  const cache =
+    deps.cache !== null && deps.cache.caseId === deps.config.caseId
+      ? deps.cache
+      : null;
   const bucket = bucketFor(deps.config.bucketStarts, cursor);
   const intent = input.intent;
 
   // A. Exact cache match, re-validated.
-  if (deps.cache !== null) {
-    const hit = lookup(deps.cache, witness, bucket, intent);
+  if (cache !== null) {
+    const hit = lookup(cache, witness, bucket, intent);
     if (hit !== undefined) {
       const v = validateResponse(hit, ctx);
       if (v.ok) return ok(testimony(witness, cursor, v.response, 'cache'));
@@ -154,8 +159,8 @@ export async function narrate(
   }
 
   // C. The witness's default-intent cache entry.
-  if (deps.cache !== null && intent !== DEFAULT_INTENT) {
-    const fallback = lookup(deps.cache, witness, bucket, DEFAULT_INTENT);
+  if (cache !== null && intent !== DEFAULT_INTENT) {
+    const fallback = lookup(cache, witness, bucket, DEFAULT_INTENT);
     if (fallback !== undefined) {
       const v = validateResponse(fallback, ctx);
       if (v.ok) {

@@ -83,7 +83,7 @@ export function planGroups(
           ledger,
           config,
           {
-            caseId: 'case-1',
+            caseId: config.caseId,
             witness,
             cursor: bucketStart,
             pins: [],
@@ -285,7 +285,7 @@ export async function buildTestimonyCache(
     }));
   const file = {
     schemaVersion: 1,
-    caseId: 'case-1',
+    caseId: config.caseId,
     seed: config.defaultSeed,
     ledgerDigest: createHash('sha256')
       .update(serializeLedger(ledger))

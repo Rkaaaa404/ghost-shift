@@ -1,4 +1,9 @@
-import { check, narrate, parseTestimonyCache } from '../../src/engine';
+import {
+  check,
+  getEngineCase,
+  narrate,
+  parseTestimonyCache,
+} from '../../src/engine';
 import type {
   AttemptRecord,
   NarrateRequest,
@@ -8,8 +13,8 @@ import type {
   ValidationCheck,
   VerdictContext,
 } from '../../src/engine';
-import { CASE_1_ENGINE } from '../../src/engine/case-1';
-import cacheJson from '../../src/data/cases/case-1/testimony-cache.json';
+import type { CaseId } from '../../src/sim';
+import { COMMITTED_CACHES } from './committed-caches';
 import { readServerConfig } from './config';
 import type { Env, ServerConfig } from './config';
 import { createGeminiProvider } from './gemini-provider';
@@ -51,14 +56,17 @@ export interface HandlerContext {
   cache?: TestimonyCache | null;
 }
 
-let committedCache: TestimonyCache | null | undefined;
+const committedCaches = new Map<CaseId, TestimonyCache | null>();
 
-function loadCommittedCache(): TestimonyCache | null {
-  if (committedCache === undefined) {
-    const parsed = parseTestimonyCache(cacheJson);
-    committedCache = parsed.ok ? parsed.value : null;
+function loadCommittedCache(caseId: CaseId): TestimonyCache | null {
+  let cache = committedCaches.get(caseId);
+  if (cache === undefined) {
+    const json = COMMITTED_CACHES[caseId];
+    const parsed = json === undefined ? null : parseTestimonyCache(json);
+    cache = parsed !== null && parsed.ok ? parsed.value : null;
+    committedCaches.set(caseId, cache);
   }
-  return committedCache;
+  return cache;
 }
 
 const JSON_HEADERS = {
@@ -184,7 +192,9 @@ export async function handleNarrate(
 
   const cfg = readServerConfig(ctx.env, emit);
   const state = ctx.state ?? defaultState;
-  const cache = ctx.cache !== undefined ? ctx.cache : loadCommittedCache();
+  const cache =
+    ctx.cache !== undefined ? ctx.cache : loadCommittedCache(parsed.caseId);
+  const { config } = getEngineCase(parsed.caseId);
 
   try {
     const ledger = getLedger(parsed.caseId);
@@ -194,7 +204,7 @@ export async function handleNarrate(
       parsed.accusation !== undefined &&
       parsed.accusation.cursor <= parsed.cursor
     ) {
-      const checked = check(ledger, parsed.accusation);
+      const checked = check(parsed.caseId, ledger, parsed.accusation);
       if (!checked.ok) return reject({ status: 400, message: 'Bad request' });
       verdict = {
         hypothesis: checked.value.hypothesis,
@@ -233,7 +243,7 @@ export async function handleNarrate(
     };
     const result = await narrate(req, {
       ledger,
-      config: CASE_1_ENGINE,
+      config,
       cache,
       ...(liveOn && provider !== null ? { provider } : {}),
       acquireLiveCall,
@@ -270,7 +280,7 @@ export async function handleNarrate(
         },
         {
           ledger: getLedger(parsed.caseId),
-          config: CASE_1_ENGINE,
+          config,
           cache: null,
         },
       );

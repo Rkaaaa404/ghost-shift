@@ -145,6 +145,9 @@ export async function runGroundingEval(
 
   const fixture = parseEvalFixture(opts.fixtureJson, ledger);
   if (!fixture.ok) return stop(1, `Invalid eval fixture: ${fixture.error}`);
+  if (fixture.value.caseId !== config.caseId) {
+    return stop(1, 'Fixture is for another case.');
+  }
 
   let provider: NarratorProvider;
   try {
@@ -164,7 +167,7 @@ export async function runGroundingEval(
   for (const q of fixture.value.questions) {
     let verdict: VerdictContext | null = null;
     if (q.accusation !== undefined) {
-      const ruled = check(ledger, {
+      const ruled = check(config.caseId, ledger, {
         hypothesis: q.accusation.hypothesis,
         pins: q.accusation.pins,
         cursor: q.cursor,
@@ -179,7 +182,7 @@ export async function runGroundingEval(
     const attempts: AttemptRecord[] = [];
     const narrated = await narrate(
       {
-        caseId: 'case-1',
+        caseId: config.caseId,
         witness: q.witness,
         cursor: q.cursor,
         pins: q.pins,

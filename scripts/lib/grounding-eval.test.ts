@@ -66,6 +66,23 @@ describe('runGroundingEval', () => {
     expect(out.callCount).toBe(0);
   });
 
+  it('stops before any provider call when the fixture is for another case', async () => {
+    let created = 0;
+    const out = await runGroundingEval({
+      fixtureJson,
+      ledger,
+      config: { ...config, caseId: 'case-2' },
+      createProvider: () => {
+        created++;
+        return createFakeProvider();
+      },
+    });
+    expect(out.exitCode).toBe(1);
+    expect(out.message).toBe('Fixture is for another case.');
+    expect(created).toBe(0);
+    expect(out.callCount).toBe(0);
+  });
+
   it('exits 2 when the provider cannot be configured', async () => {
     const { ProviderError } =
       await import('../../src/engine/narrator/providers/provider');

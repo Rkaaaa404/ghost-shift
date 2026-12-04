@@ -1,3 +1,4 @@
+import type { CaseId } from '../../sim/scenario/case-id';
 import type {
   EvidenceEntry,
   EvidenceId,
@@ -23,7 +24,7 @@ export interface VerdictContext {
 }
 
 export interface NarrateRequest {
-  caseId: 'case-1';
+  caseId: CaseId;
   witness: Witness;
   cursor: number;
   pins: readonly string[];

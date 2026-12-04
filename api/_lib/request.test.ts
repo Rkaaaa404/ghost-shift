@@ -109,7 +109,11 @@ describe('parseNarrateBody', () => {
   const bad: [string, unknown][] = [
     ['missing key', { ...VALID, pins: undefined }],
     ['extra key', { ...VALID, extra: 1 }],
-    ['wrong caseId', { ...VALID, caseId: 'case-2' }],
+    ['unregistered caseId', { ...VALID, caseId: 'case-2' }],
+    ['upper-case caseId', { ...VALID, caseId: 'Case-1' }],
+    ['empty caseId', { ...VALID, caseId: '' }],
+    ['numeric caseId', { ...VALID, caseId: 1 }],
+    ['null caseId', { ...VALID, caseId: null }],
     ['unknown witness', { ...VALID, witness: 'ghost' }],
     ['non-string witness', { ...VALID, witness: 3 }],
     ['fractional cursor', { ...VALID, cursor: 1.5 }],

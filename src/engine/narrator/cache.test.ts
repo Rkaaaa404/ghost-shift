@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+﻿import { describe, expect, it } from 'vitest';
 import { cacheKey, lookup, parseTestimonyCache } from './cache';
 
 const response = {
@@ -75,6 +75,17 @@ describe('parseTestimonyCache', () => {
       expect(parseTestimonyCache(b).ok, JSON.stringify(b)?.slice(0, 80)).toBe(
         false,
       );
+    }
+  });
+
+  it('checks the case id against the registry', () => {
+    const ok = parseTestimonyCache(file([], { caseId: 'case-1' }));
+    expect(ok.ok).toBe(true);
+    if (ok.ok) expect(ok.value.caseId).toBe('case-1');
+    for (const caseId of ['case-2', 'Case-1']) {
+      const r = parseTestimonyCache(file([], { caseId }));
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error.message).toBe('Unknown case.');
     }
   });
 });

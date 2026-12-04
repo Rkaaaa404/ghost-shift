@@ -1,5 +1,6 @@
+import { getEngineCase, isRegisteredCase } from '../../src/engine';
 import type { Question, QuestionIntent } from '../../src/engine';
-import type { Witness } from '../../src/sim';
+import type { CaseId, Witness } from '../../src/sim';
 import { err, ok } from '../../src/engine/result';
 import type { Result } from '../../src/engine/result';
 import { QUESTION_INTENTS } from '../../src/engine/narrator/intents';
@@ -18,7 +19,7 @@ export interface ParsedAccusation {
 }
 
 export interface ParsedNarrateBody {
-  caseId: 'case-1';
+  caseId: CaseId;
   witness: Witness;
   cursor: number;
   pins: string[];
@@ -51,8 +52,10 @@ function hasKeys(
   );
 }
 
-function isCursor(v: unknown): v is number {
-  return Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 900;
+function isCursor(v: unknown, windowEndT: number): v is number {
+  return (
+    Number.isInteger(v) && (v as number) >= 0 && (v as number) <= windowEndT
+  );
 }
 
 function parsePins(v: unknown): string[] | null {
@@ -80,7 +83,10 @@ function parseQuestion(v: unknown): Question | null {
   return null;
 }
 
-function parseAccusation(v: unknown): ParsedAccusation | null {
+function parseAccusation(
+  v: unknown,
+  windowEndT: number,
+): ParsedAccusation | null {
   if (!isObject(v) || !hasKeys(v, ['hypothesis', 'pins', 'cursor'])) {
     return null;
   }
@@ -89,7 +95,7 @@ function parseAccusation(v: unknown): ParsedAccusation | null {
     typeof v.hypothesis !== 'string' ||
     v.hypothesis.length > MAX_HYPOTHESIS_CHARS ||
     pins === null ||
-    !isCursor(v.cursor)
+    !isCursor(v.cursor, windowEndT)
   ) {
     return null;
   }
@@ -153,13 +159,16 @@ export async function parseNarrateBody(
     return err(REJECT_400);
   }
   const { caseId, witness, cursor } = json;
+  if (typeof caseId !== 'string' || !isRegisteredCase(caseId)) {
+    return err(REJECT_400);
+  }
+  const { windowEndT } = getEngineCase(caseId).config;
   const pins = parsePins(json.pins);
   const question = parseQuestion(json.question);
   if (
-    caseId !== 'case-1' ||
     typeof witness !== 'string' ||
     !(WITNESSES as readonly string[]).includes(witness) ||
-    !isCursor(cursor) ||
+    !isCursor(cursor, windowEndT) ||
     pins === null ||
     question === null
   ) {
@@ -173,7 +182,7 @@ export async function parseNarrateBody(
     question,
   };
   if ('accusation' in json) {
-    const accusation = parseAccusation(json.accusation);
+    const accusation = parseAccusation(json.accusation, windowEndT);
     if (accusation === null) return err(REJECT_400);
     body.accusation = accusation;
   }

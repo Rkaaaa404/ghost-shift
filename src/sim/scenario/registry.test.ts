@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CASE_1_NOTES } from '../../data/cases/case-1/notes';
 import { CASE_1 } from '../../data/cases/case-1/scenario';
-import { CASE_IDS } from './case-id';
+import { CASE_IDS, type CaseId } from './case-id';
 import { getCaseNotes, getCaseScript, getSimCase } from './registry';
 
 describe('sim registry', () => {
@@ -26,4 +26,10 @@ describe('sim registry', () => {
       expect(() => getCaseNotes(id)).toThrow(new RangeError(message));
     },
   );
+});
+
+describe('prototype keys', () => {
+  it('rejects keys such as constructor instead of answering from Object.prototype', () => {
+    expect(() => getSimCase('constructor' as CaseId)).toThrow(RangeError);
+  });
 });
