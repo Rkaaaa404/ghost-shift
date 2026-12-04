@@ -13,7 +13,8 @@ import { describe, expect, it } from 'vitest';
  * scrolled 12 px wide. Paint containment and an opacity-only entrance fix both.
  */
 
-const css = readFileSync(new URL('./app.css', import.meta.url), 'utf8');
+// Normalise CRLF so a Windows checkout (core.autocrlf=true) parses like the LF original.
+const css = readFileSync(new URL('./app.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const noComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
 
 /** The declarations of the first rule whose selector is exactly `selector`. */
