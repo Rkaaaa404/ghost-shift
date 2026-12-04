@@ -150,17 +150,17 @@ React 19 + TypeScript `strict`, named exports only, every player-facing string f
   - [ ] 5.6 Checkpoint: `npm run typecheck`, `npm run lint`, `npx vitest run src/scene src/ui/audio src/ui/room`, `npm test`, `npm run test:scenario` all pass
 
 - [ ] 6. Group E: spoken witnesses
-  - [ ] 6.1 The speech module (`audio/witness-speech.ts`)
+  - [x] 6.1 The speech module (`audio/witness-speech.ts`)
     - New `witness-speech.ts`: `WITNESS_PITCH`, `speakWitnessNarration(deps, witness, body)`, `stopWitnessSpeech(deps)`, `browserSpeechDeps()`, ported from task 1.2 and typed as in the design. It reads only a `testimony` body, joins the claim texts, cancels before speaking and never throws.
     - New `witness-speech.test.ts` with a fake `SpeechLike`: a testimony body speaks the claims joined by a space with the pitch of that witness; no evidence ID is ever in the spoken text (also for a body whose claim text contains none); `silent` and `no-answer` speak nothing; a second call cancels first; `stop` cancels; `synth: null` and a throwing synth are silent no-ops; the table has all seven witnesses, every pitch within 0 to 2, at least two values.
     - Test: `npx vitest run src/ui/audio`.
     - _Requirements: 5.1, 5.2, 5.3, 5.5_
-  - [ ] 6.2 The hook (`audio/use-witness-speech.ts`)
+  - [x] 6.2 The hook (`audio/use-witness-speech.ts`)
     - New `use-witness-speech.ts`: `useWitnessSpeech({ cursor, pending, deps? })` per the design. `speak` does nothing when `soundOn` is false or `askedAt > cursor`. `stop` runs when `soundOn` turns false, when `pending` becomes non-null, when `cursor < askedAt` of the spoken reply, and on unmount.
     - New `use-witness-speech.test.tsx` with a fake `SpeechLike` and a `ShellContext` wrapper: speaks when sound is on; silent when off (the default); muting cancels; a pending question cancels; unmounting cancels; scrubbing before the reply cancels; a reply asked later than the cursor is not spoken.
     - Test: `npx vitest run src/ui/audio`.
     - _Requirements: 5.3, 5.4, 5.6, D12_
-  - [ ] 6.3 E3: the call site in the Witness_Sheet (**droppable**)
+  - [x] 6.3 E3: the call site in the Witness_Sheet (**droppable**)
     - Find the one place in `src/ui/room/witness/` where a new reply is first shown. If there is more than one place, or the sheet does not receive `state.pending` and the cursor, stop and report.
     - Add the `useWitnessSpeech` call and one `speak` call for a reply that is new (not one shown again). Change nothing else in the sheet.
     - Test: `npx vitest run src/ui/room/witness` (existing tests unchanged) and one new case in the sheet's test file: with a fake speech in `ShellContext`-wrapped render and sound on, a new reply is spoken once and a reply shown again is not.

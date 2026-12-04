@@ -1,9 +1,10 @@
-import { screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Narration } from '../../../engine';
 import { WITNESS_NAMES } from '../../../engine';
 import type { Witness } from '../../../sim';
 import { copy } from '../../copy';
+import { ShellContext, type ShellSettings } from '../../components/ShellControls';
 import { useDispatch } from '../../state/context';
 import type { Action } from '../../state/actions';
 import type { QuestionLabel, UiState } from '../../state/state';
@@ -14,6 +15,7 @@ import {
   readyState,
 } from '../../test-support/arbitraries';
 import { renderPanel, renderWithReducer } from '../../test-support/render';
+import { roomAskDecision } from '../room-ask';
 import { WitnessSheet } from './WitnessSheet';
 
 const data = caseDataFor();
@@ -322,5 +324,81 @@ describe('WitnessSheet Conversation_Log (3.5, 3.7)', () => {
     await user.click(screen.getByRole('button', { name: 'step' }));
     expect(liveRegions()).toBe(0);
     expect(screen.queryByRole('status')).toBeNull();
+  });
+});
+
+function soundSettings(soundOn: boolean): ShellSettings {
+  return {
+    soundAvailable: true,
+    soundOn,
+    toggleSound: () => undefined,
+    reduceEffects: false,
+    toggleReduceEffects: () => undefined,
+    view3d: false,
+    toggleView3d: () => undefined,
+    replayColdOpen: () => undefined,
+    cue: () => undefined,
+    tape: () => undefined,
+  };
+}
+
+describe('WitnessSheet speech (5.6, E3)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('speaks a new reply once and does not speak a reply shown again', () => {
+    const speak = vi.fn();
+    vi.stubGlobal('speechSynthesis', { speak, cancel: vi.fn() });
+    vi.stubGlobal(
+      'SpeechSynthesisUtterance',
+      class {
+        pitch = 1;
+        rate = 1;
+        volume = 1;
+        lang = '';
+        constructor(public text: string) {}
+      },
+    );
+    let send: ((action: Action) => void) | null = null;
+    function Grab() {
+      send = useDispatch();
+      return null;
+    }
+    const start = readyState(data, { cursor: 660, selectedWitness: 'belt' });
+    renderWithReducer(
+      (state) => (
+        <ShellContext.Provider value={soundSettings(true)}>
+          <Grab />
+          <WitnessSheet state={state} data={data} ask={noop} onClose={noop} />
+        </ShellContext.Provider>
+      ),
+      { state: start, data },
+    );
+    expect(speak).not.toHaveBeenCalled();
+
+    const ask = (seq: number) =>
+      exchange(seq, 'belt', 660, { kind: 'text', text: 'anything' });
+    act(() => {
+      for (const action of ask(1)) send?.(action);
+    });
+    expect(speak).toHaveBeenCalledTimes(1);
+    expect(speak.mock.calls[0]?.[0]).toMatchObject({
+      text: 'It looked steady.',
+    });
+
+    // Shown again: the room asks for the existing exchange, which adds no record.
+    act(() => {
+      const again = roomAskDecision(
+        applyActions(start, ...ask(1)),
+        'belt',
+      );
+      send?.({
+        type: 'roomWitnessActivated',
+        witness: 'belt',
+        reuse: again,
+      });
+    });
+    expect(speak).toHaveBeenCalledTimes(1);
   });
 });

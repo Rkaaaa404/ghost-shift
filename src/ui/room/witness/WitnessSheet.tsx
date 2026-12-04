@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { WITNESS_NAMES } from '../../../engine';
+import { useWitnessSpeech } from '../../audio/use-witness-speech';
 import { WITNESS_SHEET_ID } from '../../constants';
 import { copy } from '../../copy';
 import type { CaseData } from '../../data/load-case';
@@ -54,6 +55,24 @@ export function WitnessSheet({
     onFirstPinMissing?.(first === null);
     return () => first?.removeAttribute('data-guide-active');
   });
+
+  // A reply stored now is spoken once (5.6). Replies that were already stored
+  // when the sheet mounted, and replies shown again, are not new.
+  const speech = useWitnessSpeech({
+    cursor: state.cursor,
+    pending: state.pending,
+  });
+  const newest = state.testimony[0] ?? null;
+  const newestSeq = newest?.seq ?? null;
+  const seenSeq = useRef<{ seq: number | null } | null>(null);
+  useEffect(() => {
+    const prev = seenSeq.current;
+    seenSeq.current = { seq: newestSeq };
+    if (prev === null || newest === null || newest.witness !== witness) return;
+    if (prev.seq !== null && newest.seq <= prev.seq) return;
+    speech.speak(newest.witness, newest.body, newest.cursor);
+    // Only a new reply (a new seq) triggers speech.
+  }, [newestSeq]);
 
   return (
     <section
