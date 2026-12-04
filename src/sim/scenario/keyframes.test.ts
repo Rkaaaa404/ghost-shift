@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CASE_1 } from '../../data/cases/case-1/scenario';
 import { evalKeyframes } from './keyframes';
 import { getCaseNotes, getCaseScript } from './registry';
+import type { CaseId } from './case-id';
 
 describe('evalKeyframes', () => {
   it('speedProfile: held, linear, and held again', () => {
@@ -35,7 +36,7 @@ describe('registry', () => {
   it('maps case-1 and rejects unknown IDs', () => {
     expect(getCaseScript('case-1')).toBe(CASE_1);
     expect(getCaseNotes('case-1')).toHaveLength(3);
-    expect(() => getCaseScript('case-9')).toThrow();
-    expect(() => getCaseNotes('case-9')).toThrow();
+    expect(() => getCaseScript('case-9' as CaseId)).toThrow();
+    expect(() => getCaseNotes('case-9' as CaseId)).toThrow();
   });
 });

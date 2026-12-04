@@ -1,3 +1,4 @@
+import type { CaseId } from '../scenario/case-id';
 import type {
   EvidenceEntry,
   WireTapRecord,
@@ -5,7 +6,7 @@ import type {
 
 /** Messages the main thread sends to the PLC worker. */
 export type WorkerRequest =
-  | { type: 'load'; caseId: 'case-1'; seed: number }
+  | { type: 'load'; caseId: CaseId; seed: number }
   | { type: 'fc03'; t: number; frame: Uint8Array };
 
 /** Messages the PLC worker sends back. */

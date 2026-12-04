@@ -18,6 +18,7 @@ import type { PlcEvent } from '../plc/plc';
 import { BIT_RUN, hasBit } from '../plc/status';
 import type { NoiseDraws } from '../plc/registers';
 import { assertValidSeed, nextIntInRange } from '../prng';
+import type { CaseId } from './case-id';
 import { getCaseNotes, getCaseScript } from './registry';
 
 export interface RunCaseOptions {
@@ -37,7 +38,7 @@ export interface PollSnapshot {
 }
 
 export interface CaseRun {
-  caseId: string;
+  caseId: CaseId;
   seed: number;
   noise: 'seeded' | 'off';
   /** PLC events in emission order; every event carries its `scanMs`. */
@@ -90,7 +91,7 @@ function eventEntry(
  * then one PLC scan. Pure and deterministic.
  */
 export function runCase(
-  caseId: string,
+  caseId: CaseId,
   seed: number,
   options: RunCaseOptions = {},
 ): CaseRun {

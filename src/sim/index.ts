@@ -1,4 +1,6 @@
 export { runCase } from './scenario/run-case';
+export { CASE_IDS, DEFAULT_CASE_ID, isCaseId } from './scenario/case-id';
+export type { CaseId } from './scenario/case-id';
 export type {
   CaseRun,
   PollSnapshot,

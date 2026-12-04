@@ -1,3 +1,5 @@
+import type { CaseId } from './case-id';
+
 /** Linear between keyframes; held at the first value before and the last value after. */
 export interface Keyframe {
   ms: number;
@@ -21,7 +23,7 @@ export interface CaseNote {
 }
 
 export interface CaseScript {
-  caseId: 'case-1';
+  caseId: CaseId;
   defaultSeed: number;
   /** Last poll t (inclusive). */
   windowEndT: number;
