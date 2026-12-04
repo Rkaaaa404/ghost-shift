@@ -10,11 +10,12 @@ inclusion: always
 /                          repository root (public GitHub repo)
 ├─ .kiro/
 │  ├─ steering/            these files
-│  ├─ specs/               incident-sim, investigation-engine, investigation-ui, investigation-scene, investigation-room, room-simplification, scene-assets, deploy, gameplay-clarity
+│  ├─ specs/               incident-sim, investigation-engine, investigation-ui, investigation-scene, investigation-room, room-simplification, scene-assets, deploy, gameplay-clarity, case-modules
 │  └─ hooks/
 ├─ api/
 │  ├─ narrate.ts           adapter → src/engine/narrator (server side only), served by `server/` on the VM
 │  └─ _lib/                server-only: Gemini provider, config, rate limiter, request handling, logging
+│     └─ committed-caches.ts  case-modules: the server's static testimony caches, by CaseId
 ├─ server/                 deploy: Node shell around api/narrate.ts, SSR build config, tests
 ├─ deploy/                 deploy: Caddyfile, systemd unit, env template, deploy.ps1, runbook
 ├─ dist-server/            generated server bundle, git-ignored, never inside dist/
@@ -27,14 +28,21 @@ inclusion: always
 │  ├─ sim/                 Spec 1: incident-sim
 │  │  ├─ prng.ts           seeded PRNG
 │  │  ├─ scenario/         ground-truth event scripts per case
+│  │  │  ├─ case-id.ts        case-modules: CaseId
+│  │  │  └─ registry.ts       case-modules: SimCase registry
 │  │  ├─ plant/            physics: speed, current, temperature, vibration
 │  │  ├─ plc/              scan cycle, interlocks, register writes (runs in a Web Worker)
 │  │  ├─ modbus/           MBAP/FC03 encode/decode
 │  │  └─ historian/        poller → evidence ledger
 │  ├─ engine/              Spec 2: investigation-engine
+│  │  ├─ case-config.ts    case-modules: CaseConfig
+│  │  ├─ case-registry.ts  case-modules: EngineCase registry
 │  │  ├─ checker/          hypotheses, rules, verdicts
+│  │  │  ├─ case-1-table.ts   case-modules: per-case rule table
+│  │  │  └─ case-rules.ts     case-modules: rule table types
 │  │  └─ narrator/         contract, schema, validator, cache lookup, templates, prompts/
 │  ├─ ui/                  Spec 3: investigation-ui (2D components, screens, theme)
+│  │  ├─ cases/            case-modules: UiCase registry, CaseModule, hook
 │  │  ├─ room/             Spec 5: investigation-room (room screen, replay deck, 2D backdrop)
 │  │  │  └─ witness/        room-simplification: Witness_Sheet, readings, conversation, ask box
 │  │  ├─ notebook/         Spec 5: notebook shell and pages; proof-slots.ts (gameplay-clarity: proof board)
@@ -69,6 +77,7 @@ inclusion: always
 - Nothing imports from `planning/`.
 - `server/` may import `api/narrate` (and Node built-ins). It never imports `src/ui` or `src/scene`. Nothing imports from `server/`.
 - `src/scene/assets` loads `public/models/line3.glb` by URL at runtime and never imports the GLB file.
+- The three registries (`src/sim/scenario/registry.ts`, `src/engine/case-registry.ts`, `src/ui/cases/registry.ts`) are keyed by `CaseId` from `src/sim/scenario/case-id.ts`. A case's `SimCase`, `EngineCase` and `UiCase` together are its CaseModule, assembled in `src/ui/cases/case-module.ts`. No layer imports a registry above it. `src/ui/cases/` may import `src/sim`, `src/engine`, `src/data` (a case's testimony cache, by dynamic import only) and other `src/ui` modules.
 
 ## Spec ownership
 
@@ -84,6 +93,7 @@ inclusion: always
 | `scene-assets` | `art/**`, `public/models/**`, `src/scene/assets/**`, `src/scene/test-support/{glb-json,line3-disk,line3-stats}.ts`. In `src/scene` it may also change `resources.ts`, `CanvasContent.tsx`, `look.ts` (group colours and `BEACON_LAMP_AT` only), `health/fail-reason.ts`, `geometry/**` (extract `overlays.ts`, delete `builders.ts`) and the tests that read geometry, group colours or copied room constants: `resources.test.ts`, `picking.test.ts`, `lights-out.test.ts`, `framing.test.ts`, `source-rules.test.ts`. Also the test-support block of `eslint.config.js` and its case in `scripts/lint-rules.test.ts`, the README Credits section, and `.gitignore` (`art/previews/`). It never changes `src/sim`, `src/engine`, `src/data`, `api`, `src/ui`, other `scripts/`, `mapping.ts`, `animation.ts`, `animator.ts`, `transitions.ts`, `constants.ts`, `picking.ts`, `witness-parts.ts`, `materials/**` or `WitnessList.tsx`. |
 | `deploy` | `server/**`, `deploy/**`, `dist-server/` (generated). It may also change: `.gitignore` (`dist-server/`, `deploy/*.local.*`); `tsconfig.server.json` (`include` gains `server`); `eslint.config.js` (`ignores` gains `dist-server`, and the Node-server block's `files` gains `server/**/*.ts`); the `node` project `include` of `vite.config.ts` (gains `server/**/*.test.ts`); the Hosting line of `tech.md` and the word "serverless" in its LLM bullet; and the layout (including the `api/narrate.ts` line, reworded to drop "serverless") and dependency rules of `structure.md`. It consumes `POST` and `GET` from `api/narrate.ts` and never changes `api` (including its comment, which `investigation-engine` owns), `src`, `scripts`, `tests`, `package.json` or `.kiro/hooks`. |
 | `gameplay-clarity` | `src/ui/**`, `src/main.tsx`, `index.html`. In `src/scene` only `WitnessList.tsx`, `Scene.tsx`, `projection.ts`, `scene.css`, `model.ts` and their tests (`WitnessList.test.ts`, `witness-row.test.ts`, `projection.test.ts`, `Scene.test.ts`). It never changes `src/sim`, `src/engine`, `src/data`, `api`, `server`, `scripts`, `deploy`, `tests` or `package.json`. |
+| `case-modules` | `src/sim/scenario/{case-id,registry,types,run-case}.ts`, `src/sim/plc/worker-{protocol,handler}.ts` and `src/sim/index.ts` (case id, registry, typing and re-export only); `src/engine/case-config.ts`, `src/engine/case-registry.ts`, `src/engine/checker/**`, and in `src/engine/narrator/{types,cache,narrate}.ts` only the case id and the cache-case check; `api/_lib/{request,ledger-memo,handler,committed-caches}.ts`; `scripts/lib/{eval-fixture,cache-builder,grounding-eval}.ts`, `scripts/eval-grounding.ts` and `scripts/build-testimony-cache.ts` (types and the case id only); `src/ui/**`; `tests/contract/**`. It never changes `src/data/**`, `src/scene/**`, `server/**`, `deploy/**`, `package.json`, `.kiro/hooks`, prompts, `blocked-terms.ts` or the validator. |
 
 A task in one spec must not rewrite another spec's files except to consume a published type. If a change is needed across specs, update the owning spec first.
 
