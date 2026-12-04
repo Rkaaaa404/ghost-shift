@@ -37,10 +37,12 @@ inclusion: always
 │  ├─ ui/                  Spec 3: investigation-ui (2D components, screens, theme)
 │  │  ├─ room/             Spec 5: investigation-room (room screen, replay deck, 2D backdrop)
 │  │  │  └─ witness/        room-simplification: Witness_Sheet, readings, conversation, ask box
+│  │  ├─ audio/             night-atmosphere: ghost-alarm.ts (ghost level), witness-speech.ts (spoken replies)
 │  │  ├─ notebook/         Spec 5: notebook shell and pages; proof-slots.ts (gameplay-clarity: proof board)
 │  │  └─ onboarding/       Spec 5: guided first case, glossary, hints
 │  ├─ scene/               Spec 4: investigation-scene (3D PSX scene, shaders, lazy-loaded); projection.ts (gameplay-clarity: marker projection)
-│  │  └─ assets/        scene-assets: GLB loader and group names (loads public/models/line3.glb by URL)
+│  │  ├─ assets/        scene-assets: GLB loader and group names (loads public/models/line3.glb by URL)
+│  │  └─ walk/            night-atmosphere: Walk mode (pure motion, collision, proximity, keys; DOM input hook)
 │  ├─ data/cases/case-1/   scenario parameters, human notes, cached testimony
 │  └─ main.tsx
 ├─ scripts/
@@ -84,6 +86,7 @@ inclusion: always
 | `scene-assets` | `art/**`, `public/models/**`, `src/scene/assets/**`, `src/scene/test-support/{glb-json,line3-disk,line3-stats}.ts`. In `src/scene` it may also change `resources.ts`, `CanvasContent.tsx`, `look.ts` (group colours and `BEACON_LAMP_AT` only), `health/fail-reason.ts`, `geometry/**` (extract `overlays.ts`, delete `builders.ts`) and the tests that read geometry, group colours or copied room constants: `resources.test.ts`, `picking.test.ts`, `lights-out.test.ts`, `framing.test.ts`, `source-rules.test.ts`. Also the test-support block of `eslint.config.js` and its case in `scripts/lint-rules.test.ts`, the README Credits section, and `.gitignore` (`art/previews/`). It never changes `src/sim`, `src/engine`, `src/data`, `api`, `src/ui`, other `scripts/`, `mapping.ts`, `animation.ts`, `animator.ts`, `transitions.ts`, `constants.ts`, `picking.ts`, `witness-parts.ts`, `materials/**` or `WitnessList.tsx`. |
 | `deploy` | `server/**`, `deploy/**`, `dist-server/` (generated). It may also change: `.gitignore` (`dist-server/`, `deploy/*.local.*`); `tsconfig.server.json` (`include` gains `server`); `eslint.config.js` (`ignores` gains `dist-server`, and the Node-server block's `files` gains `server/**/*.ts`); the `node` project `include` of `vite.config.ts` (gains `server/**/*.test.ts`); the Hosting line of `tech.md` and the word "serverless" in its LLM bullet; and the layout (including the `api/narrate.ts` line, reworded to drop "serverless") and dependency rules of `structure.md`. It consumes `POST` and `GET` from `api/narrate.ts` and never changes `api` (including its comment, which `investigation-engine` owns), `src`, `scripts`, `tests`, `package.json` or `.kiro/hooks`. |
 | `gameplay-clarity` | `src/ui/**`, `src/main.tsx`, `index.html`. In `src/scene` only `WitnessList.tsx`, `Scene.tsx`, `projection.ts`, `scene.css`, `model.ts` and their tests (`WitnessList.test.ts`, `witness-row.test.ts`, `projection.test.ts`, `Scene.test.ts`). It never changes `src/sim`, `src/engine`, `src/data`, `api`, `server`, `scripts`, `deploy`, `tests` or `package.json`. |
+| `night-atmosphere` | `src/scene/**` (new `src/scene/walk/`), `src/ui/audio/**`, the VHS rules of `src/ui/theme/app.css`, `src/ui/room/RoomView.tsx`, the `SceneSlot` wiring, the `walk` and `vhs` keys of `src/ui/copy.ts`. Four small additive exceptions: the type-only `SceneProps` additions in `src/ui/scene-model.ts`; one optional `klaxonAt` entry in `ShellControls.tsx` and `App.tsx`; one call site in `WitnessSheet.tsx`; the Tab_Stop list in the room tests. It never changes `src/sim`, `src/engine`, `src/data`, `api`, `server`, `scripts`, `deploy`, `tests`, the reducer, the checker, the narrator, the notebook or `package.json`. |
 
 A task in one spec must not rewrite another spec's files except to consume a published type. If a change is needed across specs, update the owning spec first.
 

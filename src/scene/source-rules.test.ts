@@ -73,6 +73,12 @@ const PURE_MODULES = [
   'materials/psx-material.ts',
   'materials/upscale.ts',
   'resources.ts',
+  'walk/walk-constants.ts',
+  'walk/player-motion.ts',
+  'walk/collision.ts',
+  'walk/proximity.ts',
+  'walk/keys.ts',
+  'walk/walk-copy.ts',
 ];
 
 /** Listed modules that later tasks create (groups 7 and 8); until then they are pending, not skipped. */
