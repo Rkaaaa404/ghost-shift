@@ -45,10 +45,12 @@ inclusion: always
 │  │  ├─ cases/            case-modules: UiCase registry, CaseModule, hook
 │  │  ├─ room/             Spec 5: investigation-room (room screen, replay deck, 2D backdrop)
 │  │  │  └─ witness/        room-simplification: Witness_Sheet, readings, conversation, ask box
+│  │  ├─ audio/             night-atmosphere: ghost-alarm.ts (ghost level), witness-speech.ts (spoken replies)
 │  │  ├─ notebook/         Spec 5: notebook shell and pages; proof-slots.ts (gameplay-clarity: proof board)
 │  │  └─ onboarding/       Spec 5: guided first case, glossary, hints
 │  ├─ scene/               Spec 4: investigation-scene (3D PSX scene, shaders, lazy-loaded); projection.ts (gameplay-clarity: marker projection)
-│  │  └─ assets/        scene-assets: GLB loader and group names (loads public/models/line3.glb by URL)
+│  │  ├─ assets/        scene-assets: GLB loader and group names (loads public/models/line3.glb by URL)
+│  │  └─ walk/            night-atmosphere: Walk mode (pure motion, collision, proximity, keys; DOM input hook)
 │  ├─ data/cases/case-1/   scenario parameters, human notes, cached testimony
 │  └─ main.tsx
 ├─ scripts/
@@ -94,6 +96,7 @@ inclusion: always
 | `deploy` | `server/**`, `deploy/**`, `dist-server/` (generated). It may also change: `.gitignore` (`dist-server/`, `deploy/*.local.*`); `tsconfig.server.json` (`include` gains `server`); `eslint.config.js` (`ignores` gains `dist-server`, and the Node-server block's `files` gains `server/**/*.ts`); the `node` project `include` of `vite.config.ts` (gains `server/**/*.test.ts`); the Hosting line of `tech.md` and the word "serverless" in its LLM bullet; and the layout (including the `api/narrate.ts` line, reworded to drop "serverless") and dependency rules of `structure.md`. It consumes `POST` and `GET` from `api/narrate.ts` and never changes `api` (including its comment, which `investigation-engine` owns), `src`, `scripts`, `tests`, `package.json` or `.kiro/hooks`. |
 | `gameplay-clarity` | `src/ui/**`, `src/main.tsx`, `index.html`. In `src/scene` only `WitnessList.tsx`, `Scene.tsx`, `projection.ts`, `scene.css`, `model.ts` and their tests (`WitnessList.test.ts`, `witness-row.test.ts`, `projection.test.ts`, `Scene.test.ts`). It never changes `src/sim`, `src/engine`, `src/data`, `api`, `server`, `scripts`, `deploy`, `tests` or `package.json`. |
 | `case-modules` | `src/sim/scenario/{case-id,registry,types,run-case}.ts`, `src/sim/plc/worker-{protocol,handler}.ts` and `src/sim/index.ts` (case id, registry, typing and re-export only); `src/engine/case-config.ts`, `src/engine/case-registry.ts`, `src/engine/checker/**`, and in `src/engine/narrator/{types,cache,narrate}.ts` only the case id and the cache-case check; `api/_lib/{request,ledger-memo,handler,committed-caches}.ts`; `scripts/lib/{eval-fixture,cache-builder,grounding-eval}.ts`, `scripts/eval-grounding.ts` and `scripts/build-testimony-cache.ts` (types and the case id only); `src/ui/**`; `tests/contract/**`. It never changes `src/data/**`, `src/scene/**`, `server/**`, `deploy/**`, `package.json`, `.kiro/hooks`, prompts, `blocked-terms.ts` or the validator. |
+| `night-atmosphere` | `src/scene/**` (new `src/scene/walk/`), `src/ui/audio/**`, the VHS rules of `src/ui/theme/app.css`, `src/ui/room/RoomView.tsx`, the `SceneSlot` wiring, the `walk` and `vhs` keys of `src/ui/copy.ts`. Four small additive exceptions: the type-only `SceneProps` additions in `src/ui/scene-model.ts`; one optional `klaxonAt` entry in `ShellControls.tsx` and `App.tsx`; one call site in `WitnessSheet.tsx`; the Tab_Stop list in the room tests. It never changes `src/sim`, `src/engine`, `src/data`, `api`, `server`, `scripts`, `deploy`, `tests`, the reducer, the checker, the narrator, the notebook or `package.json`. |
 
 A task in one spec must not rewrite another spec's files except to consume a published type. If a change is needed across specs, update the owning spec first.
 
