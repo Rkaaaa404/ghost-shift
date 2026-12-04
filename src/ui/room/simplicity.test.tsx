@@ -17,6 +17,7 @@ import { openRoom, scrubTo } from '../test-support/room';
 function classify(el: HTMLElement): string {
   const name = (el.getAttribute('aria-label') ?? el.textContent ?? '').trim();
   if (el.closest('.gs-backdrop') !== null) return 'witness';
+  if (el.classList.contains('gs-walk-toggle')) return 'walk';
   if (el.closest('[role="toolbar"]') !== null) return 'alarms';
   if (el.getAttribute('role') === 'slider') return 'track';
   if (name === copy.room.notebook) return 'notebook';

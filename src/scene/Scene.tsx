@@ -10,8 +10,10 @@ import { useVisible } from './health/use-visible';
 import { probeWebGL2 } from './health/webgl2';
 import { makeLatest, type LatestModel } from './latest';
 import type { SceneProps, Witness } from './model';
-import { outlineTarget } from './picking';
+import { outlineTarget, selectTarget } from './picking';
 import { SceneBoundary } from './SceneBoundary';
+import { WalkPrompt } from './walk/WalkPrompt';
+import { useWalkInput, type WalkInputState } from './walk/use-walk-input';
 import { WitnessList } from './WitnessList';
 import './scene.css';
 
@@ -23,6 +25,8 @@ export function Scene({
   model,
   onSelectWitness,
   onUnavailable,
+  walk = false,
+  onWalkExit,
 }: SceneProps): JSX.Element {
   const rootRef = useRef<HTMLDivElement>(null);
   const [latest] = useState<{ current: LatestModel }>(() => ({
@@ -57,6 +61,29 @@ export function Scene({
   });
   const [focused, setFocused] = useState<Witness | null>(null);
   const [hovered, setHovered] = useState<Witness | null>(null);
+  // Walk_Mode (night-atmosphere D1, D2): the input hook writes walkRef; the frame callback
+  // writes the witness within reach. nearestRef is what E reads; nearest drives the prompt.
+  const walkRef = useRef<WalkInputState>({
+    active: false,
+    held: new Set<string>(),
+    look: { yaw: 0, pitch: 0 },
+  });
+  const nearestRef = useRef<Witness | null>(null);
+  const [nearest, setNearest] = useState<Witness | null>(null);
+  const onNearest = useCallback((witness: Witness | null) => {
+    nearestRef.current = witness;
+    setNearest(witness);
+  }, []);
+  useWalkInput({
+    rootRef,
+    walkRef,
+    nearestRef,
+    active: walk,
+    selectWitness: (witness) => selectTarget(latest.current.params, witness),
+    onSelectWitness,
+    onWalkExit: () => onWalkExit?.(),
+    invalidate: () => invalidateRef.current?.(),
+  });
 
   // Without WebGL 2 (or after an earlier failure this session) the scene never draws.
   useEffect(() => {
@@ -84,6 +111,11 @@ export function Scene({
   useEffect(() => {
     setHovered(null);
   }, [model.selectedWitness]);
+  // Walk_Mode turns the pointer off (D4): clear any hover, then redraw once so the camera changes.
+  useEffect(() => {
+    if (walk) setHovered(null);
+    invalidateRef.current?.();
+  }, [walk]);
 
   // Set first on unmount so r3f's own context release is not read as a failure.
   useEffect(
@@ -111,6 +143,11 @@ export function Scene({
   );
 
   if (!canRender || failed) return <></>;
+
+  const nearestName =
+    walk && nearest !== null
+      ? (model.witnesses.find((w) => w.witness === nearest)?.name ?? null)
+      : null;
 
   return (
     <div ref={rootRef} className="gs-scene">
@@ -147,9 +184,11 @@ export function Scene({
               onFail={failOnce}
               unmounting={unmounting}
               interaction={interaction}
-              proxiesActive={investigation}
+              proxiesActive={investigation && !walk}
               onSelectWitness={onSelectWitness}
               onHover={setHovered}
+              walkRef={walkRef}
+              onNearest={onNearest}
             />
           </Canvas>
         </SceneBoundary>
@@ -160,7 +199,9 @@ export function Scene({
         onSelectWitness={onSelectWitness}
         onFocusChange={setFocused}
         toolbarRef={toolbarRef}
+        walking={walk}
       />
+      <WalkPrompt name={nearestName} />
     </div>
   );
 }

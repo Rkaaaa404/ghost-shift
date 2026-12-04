@@ -1,6 +1,7 @@
 import {
   useCallback,
   useContext,
+  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -106,6 +107,19 @@ export function RoomView({
     setSceneStatus('unavailable');
   }, []);
 
+  // Walk_Mode is session-only state (night-atmosphere D8). It ends when the scene goes away.
+  const [walk, setWalk] = useState(false);
+  useEffect(() => {
+    if (!showScene) setWalk(false);
+  }, [showScene]);
+  const toggleWalk = useCallback(() => {
+    setWalk((on) => !on);
+  }, []);
+  const exitWalk = useCallback(() => {
+    setWalk(false);
+  }, []);
+  const walkHintId = useId();
+
   const selected = state.selectedWitness;
   useLayoutEffect(() => {
     if (sceneStatus !== 'unavailable' || !restoreFocus.current) return;
@@ -133,19 +147,45 @@ export function RoomView({
       </h2>
       <GuideTag target="room-witness" />
       {showScene ? (
-        <div ref={slotRef} className="gs-room-slot">
-          <SceneSlot
-            model={sceneModel}
-            onSelectWitness={onSelectWitness}
-            loader={sceneLoader}
-            onUnavailable={onUnavailable}
-          />
-        </div>
+        <>
+          <div ref={slotRef} className="gs-room-slot">
+            <SceneSlot
+              model={sceneModel}
+              onSelectWitness={onSelectWitness}
+              loader={sceneLoader}
+              onUnavailable={onUnavailable}
+              walk={walk}
+              onWalkExit={exitWalk}
+            />
+          </div>
+          <button
+            type="button"
+            className="gs-walk-toggle"
+            aria-pressed={walk}
+            aria-describedby={walkHintId}
+            data-walk-toggle="true"
+            onClick={toggleWalk}
+          >
+            {copy.walk.toggle}
+          </button>
+          <span id={walkHintId} className="gs-visually-hidden">
+            {copy.walk.hint}
+          </span>
+        </>
       ) : (
         <div ref={backdropRef} className="gs-room-slot">
           <Backdrop model={backdropModel} onSelectWitness={onSelectWitness} />
         </div>
       )}
+      <div className="gs-vhs" aria-hidden="true">
+        <div className="gs-vhs-scan" />
+        <div className="gs-vhs-vignette" />
+        <div className="gs-vhs-rec">
+          <span className="gs-vhs-dot" />
+          {copy.vhs.rec}
+          <span>{model.clock}</span>
+        </div>
+      </div>
     </main>
   );
 }

@@ -12,7 +12,7 @@ import type { ComponentType, ReactNode } from 'react';
 import { INITIAL_CURSOR } from '../constants';
 import type { CaseData } from '../data/load-case';
 import { deriveSceneViewModel } from '../scene-model';
-import type { SceneProps, SceneViewModel } from '../scene-model';
+import type { AlarmLevel, SceneProps, SceneViewModel } from '../scene-model';
 
 /** Loads the scene module; the module exports a named `Scene` component (U6). */
 export type SceneLoader = () => Promise<unknown>;
@@ -76,6 +76,12 @@ interface SceneSlotProps {
   onUnavailable?: () => void;
   /** Shown while the scene chunk loads (4.2). Defaults to nothing. */
   placeholder?: ReactNode;
+  /** Walk_Mode is on (night-atmosphere 1.3). */
+  walk?: boolean;
+  /** Called when the scene asks Walk_Mode to end. */
+  onWalkExit?: () => void;
+  /** The ghost level for the scene's flicker (night-atmosphere 7.3). Missing means 0. */
+  alarmLevel?: AlarmLevel;
 }
 
 /**
@@ -89,6 +95,9 @@ export function SceneSlot({
   loader = DEFAULT_SCENE_LOADER,
   onUnavailable,
   placeholder = null,
+  walk,
+  onWalkExit,
+  alarmLevel,
 }: SceneSlotProps): React.JSX.Element | null {
   const [webgl2] = useState(() => (loader === undefined ? false : hasWebgl2()));
   const Scene = useMemo(
@@ -119,6 +128,9 @@ export function SceneSlot({
             model={model}
             onSelectWitness={onSelectWitness}
             onUnavailable={report}
+            walk={walk}
+            onWalkExit={onWalkExit}
+            alarmLevel={alarmLevel}
           />
         </Suspense>
       </SceneBoundary>

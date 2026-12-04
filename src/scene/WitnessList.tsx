@@ -12,6 +12,8 @@ export interface WitnessListProps {
   /** Reports the witness whose button has focus, or null when focus leaves a button. */
   onFocusChange: (witness: Witness | null) => void;
   toolbarRef?: RefObject<HTMLDivElement | null>;
+  /** Walk_Mode: the list is a compact row with no inline positions (night-atmosphere D5). */
+  walking?: boolean;
 }
 
 /** The Witness_Marker shapes: an empty diamond until a reply, a check mark after (D6). */
@@ -48,6 +50,7 @@ export function WitnessList({
   onSelectWitness,
   onFocusChange,
   toolbarRef,
+  walking = false,
 }: WitnessListProps): JSX.Element | null {
   const buttons = useRef<Partial<Record<Witness, HTMLButtonElement | null>>>(
     {},
@@ -123,7 +126,7 @@ export function WitnessList({
   return (
     <div
       ref={setToolbar}
-      className="gs-scene-witnesses"
+      className={walking ? 'gs-scene-witnesses gs-scene-witnesses--walk' : 'gs-scene-witnesses'}
       role="toolbar"
       aria-label="Scene witnesses"
       aria-orientation="horizontal"
@@ -144,8 +147,10 @@ export function WitnessList({
             aria-describedby={`${idBase}-${w}`}
             data-gs-scene-witness={w}
             data-checked={checked ? 'true' : 'false'}
-            data-side={left > LABEL_LEFT_THRESHOLD ? 'left' : undefined}
-            style={{ left: `${left}%`, top: `${top}%` }}
+            data-side={
+              !walking && left > LABEL_LEFT_THRESHOLD ? 'left' : undefined
+            }
+            style={walking ? undefined : { left: `${left}%`, top: `${top}%` }}
             aria-pressed={model.selectedWitness === w ? true : undefined}
             tabIndex={w === tabStop ? 0 : -1}
             data-hover={hovered === w ? 'true' : undefined}

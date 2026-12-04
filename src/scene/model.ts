@@ -3,6 +3,7 @@
  * `src/ui/scene-model.ts` exists, so this re-exports its types (type-only, no runtime export).
  */
 export type {
+  AlarmLevel,
   SceneFlags,
   SceneProps,
   SceneViewModel,

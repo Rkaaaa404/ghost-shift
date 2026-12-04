@@ -47,11 +47,20 @@ export interface SceneViewModel {
   reducedMotion: boolean;
 }
 
+/** The ghost level: 0 quiet, 3 loudest (night-atmosphere D10). */
+export type AlarmLevel = 0 | 1 | 2 | 3;
+
 export interface SceneProps {
   model: SceneViewModel;
   onSelectWitness(witness: Witness): void;
   /** Called at most once per mount when the scene cannot render or applies its Fallback. */
   onUnavailable?(): void;
+  /** Ghost level from the counter hook; missing means 0. */
+  alarmLevel?: AlarmLevel;
+  /** Walk_Mode is on: the player moves with the keys and the proxies are off. */
+  walk?: boolean;
+  /** Called when Walk_Mode should end (Escape or the pointer lock is lost). */
+  onWalkExit?(): void;
 }
 
 type RawCode = keyof SceneViewModel['raw'];

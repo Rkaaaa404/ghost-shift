@@ -704,4 +704,11 @@ export const copy = {
     `Report recorded at ${time}. Return to that time or later to view it.`,
   returnTo: (time: string): string => `Return to ${time}`,
   alarmCrossed: (summary: string): string => summary,
+  walk: {
+    toggle: 'Walk',
+    hint: 'Walk with W A S D or the arrow keys, question with E, and press Escape to leave.',
+  },
+  vhs: {
+    rec: 'REC',
+  },
 };
