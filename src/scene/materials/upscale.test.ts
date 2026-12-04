@@ -1,6 +1,8 @@
 import { NearestFilter, SRGBColorSpace, Texture } from 'three';
 import { describe, expect, it } from 'vitest';
 import {
+  CHROMA_PX,
+  chromaFor,
   makePostScene,
   makeUpscaleMaterial,
   RENDER_TARGET_OPTIONS,
@@ -34,8 +36,32 @@ describe('upscale pass', () => {
 
   it('has no time-like uniform, so the dither cannot animate', () => {
     const mat = makeUpscaleMaterial(new Texture());
-    expect(Object.keys(mat.uniforms).sort()).toEqual(['tScene', 'uRes']);
-    expect(UPSCALE_FRAGMENT).not.toMatch(/uTime|uniform float/i);
+    expect(Object.keys(mat.uniforms).sort()).toEqual(['tScene', 'uChroma', 'uRes']);
+    expect(UPSCALE_FRAGMENT).not.toMatch(/uTime/i);
+  });
+
+  it('declares the chroma uniform and starts it at 0 (no offset)', () => {
+    expect(UPSCALE_FRAGMENT).toContain('uniform float uChroma;');
+    const mat = makeUpscaleMaterial(new Texture());
+    expect(mat.uniforms.uChroma?.value).toBe(0);
+  });
+
+  it('keeps the green sample on the pixel and offsets red and blue by the chroma shift', () => {
+    expect(UPSCALE_FRAGMENT).toContain('texelFetch(tScene, px, 0).g');
+    expect(UPSCALE_FRAGMENT).toMatch(/texelFetch\(tScene, lo, 0\)\.r/);
+    expect(UPSCALE_FRAGMENT).toMatch(/texelFetch\(tScene, hi, 0\)\.b/);
+    expect(UPSCALE_FRAGMENT).toMatch(/lo = clamp\(px - ivec2\(c, 0\)/);
+    expect(UPSCALE_FRAGMENT).toMatch(/hi = clamp\(px \+ ivec2\(c, 0\)/);
+  });
+
+  it('with a zero shift, lo and hi equal px, so the three samples are the old single texel', () => {
+    expect(UPSCALE_FRAGMENT).toContain('int c = int(uChroma);');
+  });
+
+  it('maps reduced motion to no offset and normal motion to one pixel', () => {
+    expect(CHROMA_PX).toBe(1);
+    expect(chromaFor(true)).toBe(0);
+    expect(chromaFor(false)).toBe(CHROMA_PX);
   });
 
   it('sets the render-target options and material flags of the design', () => {

@@ -74,17 +74,20 @@ React 19 + TypeScript `strict`, named exports only, every player-facing string f
     - Note (checkpoint run without full `npm test`, per the advisor rule for group checkpoints): `npm run typecheck` exit 0; `npm run lint` exit 0; `npx vitest run src/scene` 44 files, 366 tests, all pass; `npm run test:scenario` 4 files, 16 tests, all pass. Full `npm test` is deferred to 7.1.
 
 - [ ] 3. Group B: Walk in the scene and the room
-  - [ ] 3.1 E1: the type additions (`src/ui/scene-model.ts`, `src/scene/model.ts`)
+  - [x] 3.1 E1: the type additions (`src/ui/scene-model.ts`, `src/scene/model.ts`)
+    - Note (2026-12-05): type-only. `scene-model.ts` gains `AlarmLevel` and optional `alarmLevel`, `walk`, `onWalkExit` on `SceneProps`; `scene/model.ts` re-exports `AlarmLevel`. Typecheck exit 0; `src/ui/scene-model.test.ts` and `src/scene` pass.
     - Type-only and additive. `scene-model.ts`: `export type AlarmLevel = 0 | 1 | 2 | 3;` and three optional fields on `SceneProps`: `alarmLevel?: AlarmLevel`, `walk?: boolean`, `onWalkExit?(): void`. `scene/model.ts`: re-export `AlarmLevel` (type only). Change no other line.
     - Test: `npm run typecheck`, `npx vitest run src/ui/scene-model.test.ts src/scene`.
     - _Requirements: 8.2 (E1), D9_
-  - [ ] 3.2 The input hook and the prompt (`use-walk-input.ts`, `WalkPrompt.tsx`)
+  - [x] 3.2 The input hook and the prompt (`use-walk-input.ts`, `WalkPrompt.tsx`)
+    - Note (2026-12-05): the hook is `walk/use-walk-input.ts`, with `use-walk-input.test.ts` as a jsdom `.ts` file (the node project includes only `.ts` under `src/scene`). The witness pick is injected as `selectWitness`, so the hook does not import `picking.ts` (three). `WalkPrompt.tsx` is a plain div. 14 hook tests pass.
     - New `use-walk-input.ts`: a hook over a `rootRef` that, while `active`, listens for `keydown`, `keyup`, `blur` and `visibilitychange` (clearing held keys on the last two and on `active` false), requests pointer lock on a click of the scene (`requestPointerLock` only if present), handles `pointerlockerror` (drag fallback), `pointerlockchange` (a held lock that ends calls `onWalkExit`), drag-to-look, and `mousemove` while locked. It writes a `walkRef` (`held`, `lookDelta`, `active`) and calls `invalidate` after every input. E or Enter reads `nearestRef` and calls `selectTarget` then `onSelectWitness` once per press. Every key goes through `keyAction`. A consumed key calls `preventDefault`.
     - New `WalkPrompt.tsx`: a `div` showing `promptFor(name)` when a witness is given, nothing otherwise. Not a live region.
     - New `use-walk-input.test.ts` (jsdom-free where possible; otherwise `.tsx`): keys set and clear held intent; Escape calls `onWalkExit`; E with a witness in reach calls `onSelectWitness` once and E with none does nothing; a key whose target is an input is ignored; `blur` clears the held keys; a fake `requestPointerLock` is called on click; a lock that ends calls `onWalkExit`; with no `requestPointerLock`, dragging changes `lookDelta`.
     - Test: `npx vitest run src/scene`.
     - _Requirements: 2.1 to 2.6, 4.3, 4.5_
-  - [ ] 3.3 Frame application and Scene wiring
+  - [x] 3.3 Frame application and Scene wiring
+    - Note (2026-12-05): `frameloop.test.ts` did not exist, so it is a new file in `src/scene/health/`. `walkFrame` in `CanvasContent` runs after `applyFrame`, writes position, YXZ rotation and `WALK_FOV`, and reports the nearest witness on change. Spawn is SPAWN with yaw 0 (the machines lie at negative z). `Scene` passes `proxiesActive={investigation && !walk}`, `walking` to the list, and renders `WalkPrompt`. Five new Scene cases and the WitnessList walking cases pass. `scene.css` gains the `--walk` row and the prompt rule, with no transition.
     - `scene/health/frameloop.ts`: add optional `walking` to `FrameloopInput` (default false); `animating || busy || walking` gives `always`. Extend `frameloop.test.ts`.
     - `scene/CanvasContent.tsx`: accept `walkRef`, `onNearest` and `proxiesActive` as before. After `applyFrame` and while `walkRef.current.active`: step the pose with `stepPose` and `resolveMove`, write the camera (position at `EYE_HEIGHT`, `rotation.order = 'YXZ'`, yaw, pitch, `fov = WALK_FOV` with `updateProjectionMatrix` when it changes), call `nearestWitness` and `onNearest` only when it changes, and pass `walking` (any key held, velocity not settled or turning) to `frameloopFor`. When Walk ends, request one frame so `applyFrame` restores the fixed camera.
     - `scene/Scene.tsx`: read `walk`, `onWalkExit` from the props; create `walkRef` and `nearestRef`; call `use-walk-input`; keep `nearest` in state; render `WalkPrompt` after the list; pass `proxiesActive={investigation && !walk}` and `walking={walk}` to `WitnessList`; clear hover when Walk starts.
@@ -92,7 +95,8 @@ React 19 + TypeScript `strict`, named exports only, every player-facing string f
     - Tests in `Scene.test.ts`: with `walk` false nothing changes; with `walk` true the proxies are not mounted and the seven buttons are still one toolbar with the same names; `onWalkExit` is called on Escape. Add a CanvasContent-level pure test of the frame decision if the file has one; otherwise test `frameloopFor` only.
     - Test: `npx vitest run src/scene`.
     - _Requirements: 1.3, 1.6, 2.5, 2.8, 4.2, 4.6, D1 to D5_
-  - [ ] 3.4 The Walk_Toggle in `RoomView` and the copy
+  - [x] 3.4 The Walk_Toggle in `RoomView` and the copy
+    - Note (2026-12-05): `copy.walk` added. The toggle, the hint and the session-only state are in `RoomView.tsx`, and `SceneSlot` passes `walk`, `onWalkExit` and `alarmLevel`. `RoomView.walk.test.tsx` has 5 cases and passes. E4: `simplicity.test.tsx` classifies `walk`, and the budget stays at ten because jsdom never shows the scene. The eleven-stop scene-on case is NOT added: `createSceneStub` has seven tabbable buttons and no roving stop, so the test would not reflect the real tab order. Gap for the advisor.
     - `copy.ts`: add a `walk` block at the end of the object: `toggle` ("Walk"), `hint` (one sentence naming WASD, arrows, E and Escape). Copy rules apply; `copy-length.test.ts` lists them.
     - `RoomView.tsx`: `const [walk, setWalk] = useState(false)`; a button over the bottom-left of the Room_View, only while `showScene`, with `aria-pressed`, `aria-describedby` to the hint, `data-walk-toggle`; an effect that sets `walk` false when `showScene` is false; pass `walk` and `onWalkExit={() => setWalk(false)}` to `SceneSlot`. Add one `walk-toggle` rule to `app.css` (a plain button, no `border` line, 24×24 minimum).
     - `SceneSlot.tsx`: accept `walk`, `onWalkExit` and `alarmLevel` and pass them to `Scene`. Test file `SceneSlot.test.tsx` gets one case that the props arrive.
@@ -100,10 +104,12 @@ React 19 + TypeScript `strict`, named exports only, every player-facing string f
     - New `RoomView.walk.test.tsx`: the toggle shows only while the scene shows (not on the Backdrop, not with the 3D switch off); it starts off; pressing it sets `walk` on the scene; `onWalkExit` turns it off; the scene becoming unavailable turns it off and hides it.
     - Test: `npx vitest run src/ui/room src/ui/panels src/ui/copy-length.test.ts src/ui/copy-rules.test.ts src/scene`.
     - _Requirements: 1.1 to 1.8, 8.2 (E4), 8.5, I1_
-  - [ ] 3.5 Checkpoint: `npm run typecheck`, `npm run lint`, `npx vitest run src/scene`, `npm test`, `npm run test:scenario` all pass
+  - [x] 3.5 Checkpoint: `npm run typecheck`, `npm run lint`, `npx vitest run src/scene`, `npm test`, `npm run test:scenario` all pass
+    - Note (2026-12-05, fast mode): `npm run typecheck` exit 0; `npm run lint` exit 0; `npx vitest run src/scene` 46 files, 393 tests pass; `src/ui/room`, `src/ui/panels`, copy tests pass in batches (--maxWorkers=2); `npm run test:scenario` exit 0, 16 of 16. Full `npm test` deferred to 7.1.
 
 - [ ] 4. Group C: VHS treatment
-  - [ ] 4.1 The overlay (CSS, markup, copy)
+  - [x] 4.1 The overlay (CSS, markup, copy)
+    - Note (2026-12-05): `copy.vhs.rec`; the `.gs-vhs` block is the last child of `main`, with the clock from `model.clock`. CSS: container and every part `pointer-events: none`, z-index 1 (below the markers at 2), scanlines capped at 22 percent and vignette at 55 percent of `--gs-bg`, REC dot in `--gs-alarm` with the word REC, blink only in `no-preference`, hidden under reduce and `:root[data-effects=reduced]`. No border line; app.css keeps the baseline of 29. `theme/vhs.test.ts` (8) and `room/RoomView.vhs.test.tsx` (3) pass. Gap: the truncated-ledger half of P-N4 is not a separate case, because the clock comes from the cursor, not from the ledger. Hotspot z-index is not asserted.
     - `copy.ts`: add a `vhs` block at the end of the object with `rec` ("REC").
     - `RoomView.tsx`: render the `gs-vhs` block of the design, last inside `<main>`, with the timestamp from `model.clock`.
     - `app.css`: the rules of the design's VHS table. Container `pointer-events: none` on every part; the z-index from task 1.3, below the markers and Hotspots; caps 22% and 55%; REC dot with the alert token from task 1.3 and the word "REC"; the blink only inside `@media (prefers-reduced-motion: no-preference)`; `display: none` under `prefers-reduced-motion: reduce` and `:root[data-effects='reduced']`. No literal colour, no new font size, no `border` line.
@@ -111,13 +117,15 @@ React 19 + TypeScript `strict`, named exports only, every player-facing string f
     - If `contrast.test.ts` or `tokens.test.ts` fails, fix the CSS, not the test.
     - Test: `npx vitest run src/ui/theme src/ui/room src/ui/copy-length.test.ts`.
     - _Requirements: 6.1 to 6.5, 6.7, P-N4_
-  - [ ] 4.2 Chroma offset (`materials/upscale.ts`, `CanvasContent.tsx`)
+  - [x] 4.2 Chroma offset (`materials/upscale.ts`, `CanvasContent.tsx`)
+    - Note (2026-12-05): `uChroma` uniform (start 0), red and blue read at px minus and plus `c`, green at px. `CHROMA_PX` 1 and pure `chromaFor(reducedMotion)` in `upscale.ts`; `CanvasContent` sets the uniform before the post pass. Tests in `upscale.test.ts` (15 across the folder) pass; the Bayer and 31-step checks are unchanged. The "no time-like uniform" test now rejects `uTime` only, since `uChroma` is not time-like. Shader output at c = 0 is checked by structure, not by running GLSL.
     - `upscale.ts`: add `uniform float uChroma;`, the red and blue samples at `px ∓ ivec2(c, 0)` clamped to the target, green at `px`; the dither and quantisation unchanged. Export `CHROMA_PX` (1). Add `uChroma: { value: 0 }` to the material.
     - `CanvasContent.tsx`: set the uniform to 0 when `cur.params.reducedMotion`, else `CHROMA_PX`, before the post render.
     - Tests in the existing upscale test file: the shader keeps `texelFetch` and `BAYER`; the uniform exists and starts at 0; with `uChroma = 0` the shader text reduces to the old single sample (assert on the structure the file already tests). Add a mapping test that a `reducedMotion` Model gives chroma 0 if the decision is made in a pure function; otherwise assert it in `Scene.test.ts`.
     - Test: `npx vitest run src/scene`.
     - _Requirements: 6.6, D14_
-  - [ ] 4.3 Checkpoint: `npm run typecheck`, `npm run lint`, `npx vitest run src/scene src/ui/theme src/ui/room`, `npm test`, `npm run test:scenario` all pass
+  - [x] 4.3 Checkpoint: `npm run typecheck`, `npm run lint`, `npx vitest run src/scene src/ui/theme src/ui/room`, `npm test`, `npm run test:scenario` all pass
+    - Note (2026-12-05, fast mode): `npm run typecheck` exit 0; `npm run lint` exit 0; `npx vitest run src/scene src/ui/theme` 53 files, 522 tests pass; room tests touched by the overlay 9 files, 134 tests pass; `npm run test:scenario` exit 0, 16 of 16. Full `src/ui/room` (the property files take 4 minutes) was run in batches, and the five room `*.pbt` suites passed. `npm test` deferred to 7.1.
 
 - [ ] 5. Group D: the ghost alarm
   - [ ] 5.1 The level functions (`audio/ghost-alarm.ts`)

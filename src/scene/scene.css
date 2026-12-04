@@ -114,3 +114,30 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Walk_Mode: the same seven buttons as a compact row at the top, with no inline positions (night-atmosphere D5). */
+.gs-scene-witnesses--walk {
+  inset: 0 0 auto 0;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px;
+}
+
+.gs-scene-witnesses--walk button {
+  position: relative;
+  transform: none;
+}
+
+/* Walk_Prompt: bottom-centre, above the Replay_Deck's edge (night-atmosphere D5). Not a live region. */
+.gs-walk-prompt {
+  position: absolute;
+  left: 50%;
+  bottom: 56px;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  white-space: nowrap;
+  color: var(--gs-text, #e8f6ff);
+  background: var(--gs-raised, #141c17);
+  pointer-events: none;
+}

@@ -22,13 +22,44 @@ import type { LatestModel } from './latest';
 import type { Witness } from './model';
 import { PART_ORDER } from './witness-parts';
 import { selectTarget } from './picking';
-import { makeRenderTarget } from './materials/upscale';
+import { chromaFor, makeRenderTarget } from './materials/upscale';
 import {
   applyFrame,
   buildSceneResources,
   disposeAll,
   resizeResources,
 } from './resources';
+import { WALK_OBSTACLES } from './walk/collision';
+import { intentFromKeys } from './walk/keys';
+import { nearestWitness } from './walk/proximity';
+import {
+  createPlayerMotion,
+  stepPose,
+  type PlayerPose,
+} from './walk/player-motion';
+import {
+  EYE_HEIGHT,
+  REACH,
+  ROOM_BOUNDS,
+  SPAWN,
+  WALK_FOV,
+} from './walk/walk-constants';
+import type { WalkInputState } from './walk/use-walk-input';
+
+/** The walk pose settles when no axis moves more than this in a frame (metres or radians). */
+const WALK_SETTLE = 1e-4;
+const WALK_WORLD = { obstacles: WALK_OBSTACLES, bounds: ROOM_BOUNDS };
+
+/** Yaw 0 looks down −z, and the line lies that way from SPAWN. */
+function spawnPose(): PlayerPose {
+  return {
+    x: SPAWN.x,
+    z: SPAWN.z,
+    yaw: 0,
+    pitch: 0,
+    motion: createPlayerMotion(EYE_HEIGHT),
+  };
+}
 
 export interface CanvasContentProps {
   /** Newest params from `Scene`; the r3f tree never re-renders on a Model change (S11). */
@@ -40,11 +71,16 @@ export interface CanvasContentProps {
   unmounting: MutableRefObject<boolean>;
   /** Whose outline to draw (focus wins over hover); written by Scene, read each frame. */
   interaction: MutableRefObject<{ outline: Witness | null }>;
-  /** Hit proxies are mounted only in the investigation phase (7.8). */
+  /** Hit proxies are mounted only in the investigation phase (7.8) and not in Walk_Mode (D4). */
   proxiesActive: boolean;
   onSelectWitness: (witness: Witness) => void;
   onHover: (witness: Witness | null) => void;
+  /** Walk_Mode input, written by the DOM hook; the frame callback reads it (D1). */
+  walkRef: MutableRefObject<WalkInputState>;
+  /** The witness within reach while walking; called on change only. */
+  onNearest: (witness: Witness | null) => void;
 }
+
 
 /** Inside `<Canvas>`: waits for the shed's GLB, then mounts the scene; nothing is drawn before that. */
 export function CanvasContent(props: CanvasContentProps): JSX.Element | null {
@@ -66,6 +102,8 @@ function LoadedScene({
   proxiesActive,
   onSelectWitness,
   onHover,
+  walkRef,
+  onNearest,
   parts,
 }: LoadedSceneProps): JSX.Element {
   const [res] = useState(() => buildSceneResources(makeRenderTarget, parts));
@@ -81,10 +119,57 @@ function LoadedScene({
   const visibleRef = useRef(visible);
   const failedRef = useRef(false);
   const fps = useRef<FpsState>(initFps());
+  const walkPose = useRef<PlayerPose | null>(null);
+  const walkClock = useRef<number | null>(null);
+  const nearestSeen = useRef<Witness | null>(null);
   const wake = useRef<{
     at: number;
     timer: ReturnType<typeof setTimeout>;
   } | null>(null);
+
+  // Walk_Mode (night-atmosphere D1): runs after applyFrame, so the walk camera is the only
+  // writer while walking. Returns true while the player moves or turns.
+  const walkFrame = (camera: PerspectiveCamera, now: number): boolean => {
+    const walk = walkRef.current;
+    if (!walk.active) {
+      walkPose.current = null;
+      walkClock.current = null;
+      if (nearestSeen.current !== null) {
+        nearestSeen.current = null;
+        onNearest(null);
+      }
+      return false;
+    }
+    const prev = walkPose.current ?? spawnPose();
+    const dt =
+      walkClock.current === null ? 0 : (now - walkClock.current) / 1000;
+    walkClock.current = now;
+    const intent = intentFromKeys(walk.held);
+    const look = walk.look;
+    walk.look = { yaw: 0, pitch: 0 };
+    const next = stepPose(prev, intent, look, dt, WALK_WORLD);
+    walkPose.current = next;
+    camera.position.set(next.x, EYE_HEIGHT, next.z);
+    camera.rotation.order = 'YXZ';
+    camera.rotation.set(next.pitch, next.yaw, 0);
+    if (camera.fov !== WALK_FOV) {
+      camera.fov = WALK_FOV;
+      camera.updateProjectionMatrix();
+    }
+    const near = nearestWitness(next, REACH);
+    if (near !== nearestSeen.current) {
+      nearestSeen.current = near;
+      onNearest(near);
+    }
+    const keysDown =
+      intent.forward !== 0 || intent.strafe !== 0 || intent.turn !== 0;
+    const turning = look.yaw !== 0 || look.pitch !== 0;
+    const settled =
+      Math.abs(next.x - prev.x) + Math.abs(next.z - prev.z) < WALK_SETTLE &&
+      Math.abs(next.yaw - prev.yaw) < WALK_SETTLE &&
+      Math.abs(next.pitch - prev.pitch) < WALK_SETTLE;
+    return keysDown || turning || !settled;
+  };
 
   // Fog and clear colour are constant for the scene's lifetime.
   useEffect(() => {
@@ -119,9 +204,12 @@ function LoadedScene({
         interaction.current.outline,
       );
 
+      const walking = walkFrame(state.camera as PerspectiveCamera, now);
       state.gl.setRenderTarget(res.target);
       state.gl.render(state.scene, state.camera);
       state.gl.setRenderTarget(null);
+      const chroma = res.post.quad.material.uniforms.uChroma;
+      if (chroma !== undefined) chroma.value = chromaFor(cur.params.reducedMotion);
       state.gl.render(res.post.scene, res.post.camera);
 
       busyRef.current = step.frame.busy;
@@ -143,6 +231,7 @@ function LoadedScene({
         visible: visibleRef.current,
         animating: cur.params.animating,
         busy: step.frame.busy,
+        walking,
       });
       if (next !== state.frameloop) state.setFrameloop(next);
 

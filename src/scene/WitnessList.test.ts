@@ -247,3 +247,41 @@ describe('WitnessList', () => {
     expect(buttons().map((b) => b.style.left)).toEqual(before);
   });
 });
+
+describe('WitnessList in Walk_Mode (night-atmosphere D5)', () => {
+  it('keeps the seven buttons, their names and one tab stop', () => {
+    const { buttons } = mount({ walking: true });
+    expect(buttons()).toHaveLength(7);
+    expect(buttons().filter((b) => b.tabIndex === 0)).toHaveLength(1);
+    for (const b of buttons()) {
+      expect(b.getAttribute('aria-label')).toMatch(/, /);
+    }
+  });
+
+  it('places no button by inline left or top', () => {
+    const { buttons } = mount({ walking: true });
+    for (const b of buttons()) {
+      expect(b.style.left).toBe('');
+      expect(b.style.top).toBe('');
+    }
+  });
+
+  it('marks the toolbar with the walk class and keeps it out of the normal layout', () => {
+    const { view } = mount({ walking: true });
+    const bar = view.container.querySelector('.gs-scene-witnesses');
+    expect(bar?.classList.contains('gs-scene-witnesses--walk')).toBe(true);
+  });
+
+  it('leaves the normal layout without the walking flag', () => {
+    const { view, buttons } = mount();
+    const bar = view.container.querySelector('.gs-scene-witnesses');
+    expect(bar?.classList.contains('gs-scene-witnesses--walk')).toBe(false);
+    expect(buttons()[0]?.style.left).not.toBe('');
+  });
+
+  it('still selects a witness by click in Walk_Mode', () => {
+    const { buttons, onSelectWitness } = mount({ walking: true });
+    fireEvent.click(buttons()[2] as HTMLButtonElement);
+    expect(onSelectWitness).toHaveBeenCalledWith(witnessOf(buttons()[2] as HTMLButtonElement));
+  });
+});

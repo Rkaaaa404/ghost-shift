@@ -725,4 +725,11 @@ export const copy = {
     register: 'register',
     scan: 'scan',
   },
+  walk: {
+    toggle: 'Walk',
+    hint: 'Walk with W A S D or the arrow keys, question with E, and press Escape to leave.',
+  },
+  vhs: {
+    rec: 'REC',
+  },
 };

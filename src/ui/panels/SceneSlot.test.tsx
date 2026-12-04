@@ -31,6 +31,34 @@ function TestScene({ model, onSelectWitness }: SceneProps): React.JSX.Element {
 
 const testSceneLoader = () => Promise.resolve({ Scene: TestScene });
 
+describe('SceneSlot walk props (night-atmosphere 1.3, 7.5)', () => {
+  it('passes the walk flag, the exit callback and the alarm level to the scene', async () => {
+    stubWebgl2(true);
+    const seen: SceneProps[] = [];
+    function Capture(props: SceneProps): React.JSX.Element {
+      seen.push(props);
+      return <div data-testid="capture" />;
+    }
+    const onWalkExit = vi.fn();
+    render(
+      <SceneSlot
+        model={MODEL}
+        onSelectWitness={vi.fn()}
+        loader={() => Promise.resolve({ Scene: Capture })}
+        walk
+        onWalkExit={onWalkExit}
+        alarmLevel={2}
+      />,
+    );
+    await screen.findByTestId('capture');
+    const last = seen[seen.length - 1];
+    expect(last?.walk).toBe(true);
+    expect(last?.alarmLevel).toBe(2);
+    last?.onWalkExit?.();
+    expect(onWalkExit).toHaveBeenCalledTimes(1);
+  });
+});
+
 function stubWebgl2(available: boolean): void {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(((
     kind: string,
