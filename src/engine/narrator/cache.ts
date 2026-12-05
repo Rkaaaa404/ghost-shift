@@ -1,4 +1,6 @@
 import type { Witness } from '../../sim';
+import type { CaseId } from '../../sim/scenario/case-id';
+import { isRegisteredCase } from '../case-registry';
 import { err, ok } from '../result';
 import type { Result } from '../result';
 import { WITNESSES } from '../witnesses';
@@ -16,7 +18,7 @@ export interface TestimonyCacheEntry {
 
 export interface TestimonyCache {
   schemaVersion: 1;
-  caseId: 'case-1';
+  caseId: CaseId;
   seed: number;
   ledgerDigest: string;
   promptVersion: string;
@@ -79,7 +81,7 @@ export function parseTestimonyCache(
     return bad('Cache has the wrong shape.');
   }
   if (value.schemaVersion !== 1) return bad('Unsupported schemaVersion.');
-  if (value.caseId !== 'case-1') return bad('Unknown case.');
+  if (!isRegisteredCase(value.caseId)) return bad('Unknown case.');
   const { seed, ledgerDigest, promptVersion, model, entries } = value;
   if (typeof seed !== 'number' || !Number.isInteger(seed)) {
     return bad('Bad seed.');
@@ -134,7 +136,7 @@ export function parseTestimonyCache(
   }
   return ok({
     schemaVersion: 1,
-    caseId: 'case-1',
+    caseId: value.caseId,
     seed,
     ledgerDigest,
     promptVersion,

@@ -51,3 +51,9 @@ export { WITNESSES, WITNESS_NAMES, SIGNALS_BY_WITNESS } from './witnesses';
 export { QUESTION_INTENTS } from './narrator/intents';
 export { formatValue, wallClock } from './format';
 export { effectiveVerdict } from './narrator/types';
+export {
+  getEngineCase,
+  isRegisteredCase,
+  registeredCaseIds,
+} from './case-registry';
+export type { EngineCase } from './case-registry';

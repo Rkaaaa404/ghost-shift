@@ -1,4 +1,5 @@
-import type { EvidenceLedger, Witness } from '../../src/sim';
+import type { CaseId, EvidenceLedger, Witness } from '../../src/sim';
+import { isRegisteredCase } from '../../src/engine/case-registry';
 import { HYPOTHESIS_IDS } from '../../src/engine/checker/types';
 import type { HypothesisId } from '../../src/engine/checker/types';
 import {
@@ -25,7 +26,7 @@ export interface EvalQuestion {
 
 export interface EvalFixture {
   schemaVersion: 1;
-  caseId: 'case-1';
+  caseId: CaseId;
   seed: number;
   questions: EvalQuestion[];
 }
@@ -61,7 +62,7 @@ export function parseEvalFixture(
     return fail('Fixture has the wrong shape.');
   }
   if (json.schemaVersion !== 1) return fail('Unsupported schemaVersion.');
-  if (json.caseId !== 'case-1') return fail('Unknown case.');
+  if (!isRegisteredCase(json.caseId)) return fail('Unknown case.');
   if (typeof json.seed !== 'number' || !Number.isInteger(json.seed)) {
     return fail('Bad seed.');
   }
@@ -185,6 +186,11 @@ export function parseEvalFixture(
   }
   return {
     ok: true,
-    value: { schemaVersion: 1, caseId: 'case-1', seed: json.seed, questions },
+    value: {
+      schemaVersion: 1,
+      caseId: json.caseId,
+      seed: json.seed,
+      questions,
+    },
   };
 }

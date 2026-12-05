@@ -241,7 +241,8 @@ describe('fallbacks return a normal-looking 200', () => {
 
   it('serves the template with 200 when narrate throws unexpectedly', async () => {
     const h = harness([]);
-    h.ctx.cache = {} as unknown as TestimonyCache;
+    // Right case, no index: the cache lookup throws inside narrate().
+    h.ctx.cache = { caseId: 'case-1' } as unknown as TestimonyCache;
     const { res, json, text } = await run(h, body);
     expect(res.status).toBe(200);
     expect(json.source).toBe('template');

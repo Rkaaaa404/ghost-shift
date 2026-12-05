@@ -140,3 +140,18 @@ describe('parseEvalFixture rejects', () => {
     expect(parseEvalFixture([], ledger).ok).toBe(false);
   });
 });
+
+describe('parseEvalFixture and the case id', () => {
+  it('keeps the registered case id', () => {
+    const r = parseEvalFixture(fixtureJson, ledger);
+    expect(r.ok && r.value.caseId).toBe('case-1');
+  });
+
+  it.each(['case-2', 'Case-1', '', 1, null])(
+    'rejects caseId %j with Unknown case.',
+    (caseId) => {
+      const r = parseEvalFixture({ ...fixtureJson, caseId }, ledger);
+      expect(r).toEqual({ ok: false, error: 'Unknown case.' });
+    },
+  );
+});

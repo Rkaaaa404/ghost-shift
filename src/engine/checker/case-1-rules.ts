@@ -1,24 +1,13 @@
-import type { EvidenceEntry, EvidenceId } from '../../sim';
+import type { EvidenceEntry } from '../../sim';
 import { CASE_1_BANDS } from '../../data/cases/case-1/scenario';
+import { compareEntries, sortedIds } from './entries';
 
 const B = CASE_1_BANDS;
 
 /** The `case-1.md` ordering time for H3: a time, not a threshold. */
 export const H3_ORDER_T = 370;
 
-/** Orders entries by t, then by ID string. */
-export function compareEntries(a: EvidenceEntry, b: EvidenceEntry): number {
-  if (a.t !== b.t) return a.t - b.t;
-  if (a.id < b.id) return -1;
-  return a.id > b.id ? 1 : 0;
-}
-
-/** Sorted, deduplicated IDs of the given entries. */
-export function sortedIds(entries: readonly EvidenceEntry[]): EvidenceId[] {
-  const unique = new Map<string, EvidenceEntry>();
-  for (const e of entries) unique.set(e.id, e);
-  return [...unique.values()].sort(compareEntries).map((e) => e.id);
-}
+export { compareEntries, sortedIds };
 
 /** Earliest entry by (t, id), or undefined. */
 export function earliest(

@@ -176,7 +176,11 @@ describe('export scan', () => {
     expect(byFile.map(([f]) => f.replace(/\\/g, '/'))).toEqual([
       'checker/check.ts',
     ]);
-    expect([...(byFile[0]?.[1] ?? [])].sort()).toEqual(['check', 'reveal']);
+    // Overloads of one function are listed once each (the transitional ones too).
+    expect([...new Set(byFile[0]?.[1] ?? [])].sort()).toEqual([
+      'check',
+      'reveal',
+    ]);
   });
 });
 
